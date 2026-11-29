@@ -11,11 +11,11 @@ data "aws_iam_policy_document" "glue_assume_role" {
 }
 
 resource "aws_iam_role" "glue" {
-  name               = "${local.name_prefix}-glue-role"
+  name               = "${var.name_prefix}-glue-role"
   assume_role_policy = data.aws_iam_policy_document.glue_assume_role.json
 
   tags = {
-    Name = "${local.name_prefix}-glue-role"
+    Name = "${var.name_prefix}-glue-role"
   }
 }
 
@@ -30,7 +30,7 @@ data "aws_iam_policy_document" "glue_storage" {
     ]
 
     resources = [
-      module.storage.bucket_arn
+      var.bucket_arn
     ]
   }
 
@@ -43,12 +43,12 @@ data "aws_iam_policy_document" "glue_storage" {
     ]
 
     resources = [
-      "${module.storage.bucket_arn}/landing/*",
-      "${module.storage.bucket_arn}/bronze/*",
-      "${module.storage.bucket_arn}/silver/*",
-      "${module.storage.bucket_arn}/gold/*",
-      "${module.storage.bucket_arn}/artifacts/*",
-      "${module.storage.bucket_arn}/quarantine/*"
+      "${var.bucket_arn}/landing/*",
+      "${var.bucket_arn}/bronze/*",
+      "${var.bucket_arn}/silver/*",
+      "${var.bucket_arn}/gold/*",
+      "${var.bucket_arn}/artifacts/*",
+      "${var.bucket_arn}/quarantine/*"
     ]
   }
 
@@ -62,17 +62,17 @@ data "aws_iam_policy_document" "glue_storage" {
     ]
 
     resources = [
-      "${module.storage.bucket_arn}/bronze/*",
-      "${module.storage.bucket_arn}/silver/*",
-      "${module.storage.bucket_arn}/gold/*",
-      "${module.storage.bucket_arn}/quarantine/*",
-      "${module.storage.bucket_arn}/artifacts/temp/*"
+      "${var.bucket_arn}/bronze/*",
+      "${var.bucket_arn}/silver/*",
+      "${var.bucket_arn}/gold/*",
+      "${var.bucket_arn}/quarantine/*",
+      "${var.bucket_arn}/artifacts/temp/*"
     ]
   }
 }
 
 resource "aws_iam_policy" "glue_storage" {
-  name        = "${local.name_prefix}-glue-storage"
+  name        = "${var.name_prefix}-glue-storage"
   description = "Storage permissions for Ceiba Glue jobs"
   policy      = data.aws_iam_policy_document.glue_storage.json
 }
@@ -94,13 +94,13 @@ data "aws_iam_policy_document" "glue_logs" {
     ]
 
     resources = [
-      "arn:aws:logs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:log-group:/aws-glue/*"
+      "arn:aws:logs:${var.aws_region}:${var.account_id}:log-group:/aws-glue/*"
     ]
   }
 }
 
 resource "aws_iam_role_policy" "glue_logs" {
-  name   = "${local.name_prefix}-glue-logs"
+  name   = "${var.name_prefix}-glue-logs"
   role   = aws_iam_role.glue.id
   policy = data.aws_iam_policy_document.glue_logs.json
 }
@@ -128,22 +128,19 @@ data "aws_iam_policy_document" "glue_catalog" {
 
     resources = concat(
       [
-        "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:catalog"
+        "arn:aws:glue:${var.aws_region}:${var.account_id}:catalog"
       ],
+      values(var.catalog_database_arns),
       [
-        for database in aws_glue_catalog_database.lakehouse :
-        database.arn
-      ],
-      [
-        for database in aws_glue_catalog_database.lakehouse :
-        "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:table/${database.name}/*"
+        for database_name in values(var.catalog_database_names) :
+        "arn:aws:glue:${var.aws_region}:${var.account_id}:table/${database_name}/*"
       ]
     )
   }
 }
 
 resource "aws_iam_role_policy" "glue_catalog" {
-  name   = "${local.name_prefix}-glue-catalog"
+  name   = "${var.name_prefix}-glue-catalog"
   role   = aws_iam_role.glue.id
   policy = data.aws_iam_policy_document.glue_catalog.json
 }
@@ -162,13 +159,13 @@ data "aws_iam_policy_document" "glue_batch_control" {
     ]
 
     resources = [
-      aws_dynamodb_table.batch_control.arn
+      var.batch_control_table_arn
     ]
   }
 }
 
 resource "aws_iam_role_policy" "glue_batch_control" {
-  name   = "${local.name_prefix}-glue-batches"
+  name   = "${var.name_prefix}-glue-batches"
   role   = aws_iam_role.glue.id
   policy = data.aws_iam_policy_document.glue_batch_control.json
 }
@@ -191,7 +188,7 @@ data "aws_iam_policy_document" "glue_secrets" {
 }
 
 resource "aws_iam_role_policy" "glue_secrets" {
-  name   = "${local.name_prefix}-glue-secrets"
+  name   = "${var.name_prefix}-glue-secrets"
   role   = aws_iam_role.glue.id
   policy = data.aws_iam_policy_document.glue_secrets.json
 }

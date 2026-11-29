@@ -4,7 +4,7 @@
 
 - Project: ceiba-retail-lakehouse
 - Environment: dev
-- AWS region: us-east-1
+- AWS region: us-east-2
 - Infrastructure as Code: Terraform
 - AWS provider: 6.x
 
@@ -77,3 +77,16 @@ No resources deployed yet.
 - Never process lote_03 before the final demonstration.
 - Review costs before executing paid services.
 - Obtain approval before apply or destroy.
+
+## AWS regional restriction
+
+The AWS account home region is us-east-2 (Ohio).
+AWS authentication reported that regional services outside
+the home region are denied.
+
+The deployment region was changed from us-east-1 to us-east-2
+before provisioning any infrastructure.
+
+The existing Neon OLTP database remains in us-east-2.
+The academic budget limit remains USD 20.
+Regional pricing and academic compliance must be verified.

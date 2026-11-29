@@ -75,7 +75,7 @@ Assignments are provisional.
 
 ## Pending decisions
 
-- AWS deployment region selected: us-east-1.
+- AWS deployment region selected: us-east-2.
 - Existing Neon OLTP region: us-east-2.
 - Verify Neon regional requirements.
 - AWS Glue runtime verification.
@@ -100,7 +100,7 @@ Assignments are provisional.
 - Terraform format: passed.
 - Terraform validate: passed.
 - Terraform plan: 22 to add, 0 to change, 0 to destroy.
-- AWS deployment region: us-east-1.
+- AWS deployment region: us-east-2.
 - AWS resources deployed: 0.
 
 ## Next step

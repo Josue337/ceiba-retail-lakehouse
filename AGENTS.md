@@ -81,7 +81,7 @@ Do not process lote_03 before the final demonstration.
 
 ## Infrastructure
 
-AWS deployment region: us-east-1.
+AWS deployment region: us-east-2.
 
 Follow the academic architecture and cost requirements.
 The existing Neon OLTP remains in us-east-2 until its regional requirements are resolved.

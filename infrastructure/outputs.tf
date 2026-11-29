@@ -40,21 +40,17 @@ output "lakehouse_paths" {
 
 output "glue_role_name" {
   description = "Glue execution role name"
-  value       = aws_iam_role.glue.name
+  value       = module.security.glue_role_name
 }
 
 output "glue_role_arn" {
   description = "Glue execution role ARN"
-  value       = aws_iam_role.glue.arn
+  value       = module.security.glue_role_arn
 }
 
 output "glue_databases" {
-  description = "Glue Data Catalog databases by lakehouse layer"
-
-  value = {
-    for layer, database in aws_glue_catalog_database.lakehouse :
-    layer => database.name
-  }
+  description = "Glue Data Catalog databases by layer"
+  value       = module.catalog.database_names
 }
 
 output "glue_log_groups" {
@@ -78,10 +74,10 @@ output "batch_control_table_arn" {
 
 output "neon_oltp_secret_arn" {
   description = "ARN of the Neon OLTP connection secret"
-  value       = aws_secretsmanager_secret.neon_oltp.arn
+  value       = module.security.neon_oltp_secret_arn
 }
 
 output "neon_dw_secret_arn" {
   description = "ARN of the Neon DW connection secret"
-  value       = aws_secretsmanager_secret.neon_dw.arn
+  value       = module.security.neon_dw_secret_arn
 }

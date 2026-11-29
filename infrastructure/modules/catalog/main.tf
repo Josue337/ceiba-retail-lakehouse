@@ -1,5 +1,5 @@
 locals {
-  glue_database_prefix = replace(local.name_prefix, "-", "_")
+  glue_database_prefix = replace(var.name_prefix, "-", "_")
 
   catalog_layers = toset([
     "bronze",
@@ -15,5 +15,5 @@ resource "aws_glue_catalog_database" "lakehouse" {
 
   description = "Ceiba Retail Lakehouse ${each.key} layer"
 
-  location_uri = "s3://${module.storage.bucket_name}/${each.key}/"
+  location_uri = "s3://${var.bucket_name}/${each.key}/"
 }
