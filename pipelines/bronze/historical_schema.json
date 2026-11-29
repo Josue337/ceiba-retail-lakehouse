@@ -1,0 +1,762 @@
+{
+  "caja": {
+    "business_key": [
+      "cod_tienda",
+      "num_caja"
+    ],
+    "fields": [
+      {
+        "name": "cod_tienda",
+        "postgres_type": "character varying(10)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "num_caja",
+        "postgres_type": "smallint",
+        "spark_type": "smallint",
+        "nullable": false
+      },
+      {
+        "name": "tipo",
+        "postgres_type": "character varying(10)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "serial_equipo",
+        "postgres_type": "character varying(30)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "activa",
+        "postgres_type": "boolean",
+        "spark_type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  "canal_venta": {
+    "business_key": [
+      "cod_canal"
+    ],
+    "fields": [
+      {
+        "name": "cod_canal",
+        "postgres_type": "character varying(3)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "nombre",
+        "postgres_type": "character varying(40)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "es_digital",
+        "postgres_type": "boolean",
+        "spark_type": "boolean",
+        "nullable": false
+      }
+    ]
+  },
+  "categoria": {
+    "business_key": [
+      "cod_categoria"
+    ],
+    "fields": [
+      {
+        "name": "cod_categoria",
+        "postgres_type": "character varying(6)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "nombre",
+        "postgres_type": "character varying(60)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "cod_categoria_padre",
+        "postgres_type": "character varying(6)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "nivel",
+        "postgres_type": "smallint",
+        "spark_type": "smallint",
+        "nullable": false
+      }
+    ]
+  },
+  "cliente": {
+    "business_key": [
+      "tipo_documento",
+      "numero_documento"
+    ],
+    "fields": [
+      {
+        "name": "tipo_documento",
+        "postgres_type": "character varying(3)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "numero_documento",
+        "postgres_type": "character varying(15)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "nombres",
+        "postgres_type": "character varying(80)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "apellidos",
+        "postgres_type": "character varying(80)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "razon_social",
+        "postgres_type": "character varying(120)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "email",
+        "postgres_type": "character varying(120)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "celular",
+        "postgres_type": "character varying(15)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "fecha_nacimiento",
+        "postgres_type": "date",
+        "spark_type": "date",
+        "nullable": true
+      },
+      {
+        "name": "genero",
+        "postgres_type": "character(1)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "cod_municipio_dane",
+        "postgres_type": "character(5)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "autoriza_datos",
+        "postgres_type": "boolean",
+        "spark_type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "fecha_registro",
+        "postgres_type": "timestamp with time zone",
+        "spark_type": "timestamp",
+        "nullable": false
+      },
+      {
+        "name": "updated_at",
+        "postgres_type": "timestamp with time zone",
+        "spark_type": "timestamp",
+        "nullable": false
+      }
+    ]
+  },
+  "detalle_factura": {
+    "business_key": [
+      "cod_tienda",
+      "prefijo",
+      "numero",
+      "linea"
+    ],
+    "fields": [
+      {
+        "name": "cod_tienda",
+        "postgres_type": "character varying(10)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "prefijo",
+        "postgres_type": "character varying(4)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "numero",
+        "postgres_type": "bigint",
+        "spark_type": "bigint",
+        "nullable": false
+      },
+      {
+        "name": "linea",
+        "postgres_type": "smallint",
+        "spark_type": "smallint",
+        "nullable": false
+      },
+      {
+        "name": "sku",
+        "postgres_type": "character varying(12)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "cantidad",
+        "postgres_type": "numeric(10,3)",
+        "spark_type": "decimal(10,3)",
+        "nullable": false
+      },
+      {
+        "name": "precio_unitario",
+        "postgres_type": "numeric(12,2)",
+        "spark_type": "decimal(12,2)",
+        "nullable": false
+      },
+      {
+        "name": "descuento_linea",
+        "postgres_type": "numeric(12,2)",
+        "spark_type": "decimal(12,2)",
+        "nullable": true
+      },
+      {
+        "name": "iva_linea",
+        "postgres_type": "numeric(12,2)",
+        "spark_type": "decimal(12,2)",
+        "nullable": false
+      },
+      {
+        "name": "total_linea",
+        "postgres_type": "numeric(14,2)",
+        "spark_type": "decimal(14,2)",
+        "nullable": false
+      }
+    ]
+  },
+  "factura": {
+    "business_key": [
+      "cod_tienda",
+      "prefijo",
+      "numero"
+    ],
+    "fields": [
+      {
+        "name": "cod_tienda",
+        "postgres_type": "character varying(10)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "prefijo",
+        "postgres_type": "character varying(4)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "numero",
+        "postgres_type": "bigint",
+        "spark_type": "bigint",
+        "nullable": false
+      },
+      {
+        "name": "cufe",
+        "postgres_type": "character(96)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "fecha_hora",
+        "postgres_type": "timestamp with time zone",
+        "spark_type": "timestamp",
+        "nullable": false
+      },
+      {
+        "name": "num_caja",
+        "postgres_type": "smallint",
+        "spark_type": "smallint",
+        "nullable": true
+      },
+      {
+        "name": "cod_canal",
+        "postgres_type": "character varying(3)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "cliente_tipo_doc",
+        "postgres_type": "character varying(3)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "cliente_num_doc",
+        "postgres_type": "character varying(15)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "subtotal",
+        "postgres_type": "numeric(14,2)",
+        "spark_type": "decimal(14,2)",
+        "nullable": false
+      },
+      {
+        "name": "descuento",
+        "postgres_type": "numeric(14,2)",
+        "spark_type": "decimal(14,2)",
+        "nullable": false
+      },
+      {
+        "name": "iva",
+        "postgres_type": "numeric(14,2)",
+        "spark_type": "decimal(14,2)",
+        "nullable": false
+      },
+      {
+        "name": "total",
+        "postgres_type": "numeric(14,2)",
+        "spark_type": "decimal(14,2)",
+        "nullable": false
+      },
+      {
+        "name": "estado",
+        "postgres_type": "character(1)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "updated_at",
+        "postgres_type": "timestamp with time zone",
+        "spark_type": "timestamp",
+        "nullable": false
+      }
+    ]
+  },
+  "horario_tienda": {
+    "business_key": [
+      "cod_tienda",
+      "dia_semana",
+      "vigente_desde"
+    ],
+    "fields": [
+      {
+        "name": "cod_tienda",
+        "postgres_type": "character varying(10)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "dia_semana",
+        "postgres_type": "smallint",
+        "spark_type": "smallint",
+        "nullable": false
+      },
+      {
+        "name": "vigente_desde",
+        "postgres_type": "date",
+        "spark_type": "date",
+        "nullable": false
+      },
+      {
+        "name": "hora_apertura",
+        "postgres_type": "time without time zone",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "hora_cierre",
+        "postgres_type": "time without time zone",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "es_24h",
+        "postgres_type": "boolean",
+        "spark_type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "vigente_hasta",
+        "postgres_type": "date",
+        "spark_type": "date",
+        "nullable": true
+      }
+    ]
+  },
+  "marca": {
+    "business_key": [
+      "cod_marca"
+    ],
+    "fields": [
+      {
+        "name": "cod_marca",
+        "postgres_type": "character varying(6)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "nombre",
+        "postgres_type": "character varying(60)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "es_marca_propia",
+        "postgres_type": "boolean",
+        "spark_type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "pais_origen",
+        "postgres_type": "character(2)",
+        "spark_type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  "medio_pago": {
+    "business_key": [
+      "cod_medio_pago"
+    ],
+    "fields": [
+      {
+        "name": "cod_medio_pago",
+        "postgres_type": "character varying(3)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "nombre",
+        "postgres_type": "character varying(40)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "tipo",
+        "postgres_type": "character varying(12)",
+        "spark_type": "string",
+        "nullable": false
+      }
+    ]
+  },
+  "pago_factura": {
+    "business_key": [
+      "cod_tienda",
+      "prefijo",
+      "numero",
+      "secuencia"
+    ],
+    "fields": [
+      {
+        "name": "cod_tienda",
+        "postgres_type": "character varying(10)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "prefijo",
+        "postgres_type": "character varying(4)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "numero",
+        "postgres_type": "bigint",
+        "spark_type": "bigint",
+        "nullable": false
+      },
+      {
+        "name": "secuencia",
+        "postgres_type": "smallint",
+        "spark_type": "smallint",
+        "nullable": false
+      },
+      {
+        "name": "cod_medio_pago",
+        "postgres_type": "character varying(3)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "valor",
+        "postgres_type": "numeric(14,2)",
+        "spark_type": "decimal(14,2)",
+        "nullable": false
+      },
+      {
+        "name": "franquicia",
+        "postgres_type": "character varying(12)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "cuotas",
+        "postgres_type": "smallint",
+        "spark_type": "smallint",
+        "nullable": true
+      },
+      {
+        "name": "num_autorizacion",
+        "postgres_type": "character varying(12)",
+        "spark_type": "string",
+        "nullable": true
+      }
+    ]
+  },
+  "precio_producto": {
+    "business_key": [
+      "sku",
+      "cod_zona",
+      "vigente_desde"
+    ],
+    "fields": [
+      {
+        "name": "sku",
+        "postgres_type": "character varying(12)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "cod_zona",
+        "postgres_type": "character varying(6)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "vigente_desde",
+        "postgres_type": "date",
+        "spark_type": "date",
+        "nullable": false
+      },
+      {
+        "name": "precio_venta",
+        "postgres_type": "numeric(12,2)",
+        "spark_type": "decimal(12,2)",
+        "nullable": false
+      },
+      {
+        "name": "vigente_hasta",
+        "postgres_type": "date",
+        "spark_type": "date",
+        "nullable": true
+      }
+    ]
+  },
+  "producto": {
+    "business_key": [
+      "sku"
+    ],
+    "fields": [
+      {
+        "name": "sku",
+        "postgres_type": "character varying(12)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "ean13",
+        "postgres_type": "character(13)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "descripcion",
+        "postgres_type": "character varying(120)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "cod_categoria",
+        "postgres_type": "character varying(6)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "cod_marca",
+        "postgres_type": "character varying(6)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "unidad_medida",
+        "postgres_type": "character varying(4)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "contenido",
+        "postgres_type": "numeric(10,3)",
+        "spark_type": "decimal(10,3)",
+        "nullable": true
+      },
+      {
+        "name": "es_granel",
+        "postgres_type": "boolean",
+        "spark_type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "tarifa_iva",
+        "postgres_type": "numeric(4,2)",
+        "spark_type": "decimal(4,2)",
+        "nullable": false
+      },
+      {
+        "name": "activo",
+        "postgres_type": "boolean",
+        "spark_type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "fecha_creacion",
+        "postgres_type": "date",
+        "spark_type": "date",
+        "nullable": false
+      }
+    ]
+  },
+  "tienda": {
+    "business_key": [
+      "cod_tienda"
+    ],
+    "fields": [
+      {
+        "name": "cod_tienda",
+        "postgres_type": "character varying(10)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "nombre",
+        "postgres_type": "character varying(80)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "formato",
+        "postgres_type": "character varying(10)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "cod_zona",
+        "postgres_type": "character varying(6)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "cod_municipio_dane",
+        "postgres_type": "character(5)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "direccion",
+        "postgres_type": "character varying(120)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "barrio",
+        "postgres_type": "character varying(60)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "latitud",
+        "postgres_type": "numeric(9,6)",
+        "spark_type": "decimal(9,6)",
+        "nullable": true
+      },
+      {
+        "name": "longitud",
+        "postgres_type": "numeric(9,6)",
+        "spark_type": "decimal(9,6)",
+        "nullable": true
+      },
+      {
+        "name": "area_venta_m2",
+        "postgres_type": "numeric(8,2)",
+        "spark_type": "decimal(8,2)",
+        "nullable": true
+      },
+      {
+        "name": "estado",
+        "postgres_type": "character(1)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "fecha_apertura",
+        "postgres_type": "date",
+        "spark_type": "date",
+        "nullable": false
+      },
+      {
+        "name": "fecha_cierre",
+        "postgres_type": "date",
+        "spark_type": "date",
+        "nullable": true
+      },
+      {
+        "name": "telefono",
+        "postgres_type": "character varying(20)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "updated_at",
+        "postgres_type": "timestamp with time zone",
+        "spark_type": "timestamp",
+        "nullable": false
+      }
+    ]
+  },
+  "zona_comercial": {
+    "business_key": [
+      "cod_zona"
+    ],
+    "fields": [
+      {
+        "name": "cod_zona",
+        "postgres_type": "character varying(6)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "nombre",
+        "postgres_type": "character varying(60)",
+        "spark_type": "string",
+        "nullable": false
+      },
+      {
+        "name": "gerente_zona",
+        "postgres_type": "character varying(80)",
+        "spark_type": "string",
+        "nullable": true
+      },
+      {
+        "name": "activa",
+        "postgres_type": "boolean",
+        "spark_type": "boolean",
+        "nullable": false
+      }
+    ]
+  }
+}
