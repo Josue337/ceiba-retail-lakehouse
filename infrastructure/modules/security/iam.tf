@@ -112,6 +112,9 @@ data "aws_iam_policy_document" "glue_catalog" {
 
     actions = [
       "glue:GetDatabase",
+      "glue:GetDatabases",
+      "glue:GetUserDefinedFunction",
+      "glue:GetUserDefinedFunctions",
       "glue:GetTable",
       "glue:GetTables",
       "glue:CreateTable",

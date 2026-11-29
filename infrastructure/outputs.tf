@@ -81,3 +81,13 @@ output "neon_dw_secret_arn" {
   description = "ARN of the Neon DW connection secret"
   value       = module.security.neon_dw_secret_arn
 }
+
+output "landing_crawler_name" {
+  description = "Glue crawler for historical Landing data"
+  value       = aws_glue_crawler.landing.name
+}
+
+output "landing_crawler_arn" {
+  description = "Landing crawler ARN"
+  value       = aws_glue_crawler.landing.arn
+}

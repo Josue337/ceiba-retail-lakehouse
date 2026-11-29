@@ -90,3 +90,18 @@ before provisioning any infrastructure.
 The existing Neon OLTP database remains in us-east-2.
 The academic budget limit remains USD 20.
 Regional pricing and academic compliance must be verified.
+
+## Foundation deployment readiness
+
+- AWS region: us-east-2 (Ohio).
+- Terraform foundation: 25 planned resources.
+- Storage, Catalog and Security modules validated.
+- Four Glue Data Catalog databases.
+- Landing crawler with 14 historical source targets.
+- Crawler execution is on demand.
+- Monthly AWS budget: USD 20.
+- Actual cost notifications: USD 10 and USD 20.
+- Promotional credits excluded from budget calculation.
+- Terraform state and execution plans must remain private.
+- Infrastructure deployment requires explicit approval.
+- Incremental batch 03 remains reserved for the final demonstration.

@@ -2,6 +2,7 @@ locals {
   glue_database_prefix = replace(var.name_prefix, "-", "_")
 
   catalog_layers = toset([
+    "landing",
     "bronze",
     "silver",
     "gold"

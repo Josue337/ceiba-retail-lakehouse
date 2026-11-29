@@ -20,3 +20,25 @@ variable "aws_region" {
   type        = string
   default     = "us-east-2"
 }
+
+variable "budget_limit_usd" {
+  description = "Monthly AWS budget limit in USD"
+  type        = number
+  default     = 20
+
+  validation {
+    condition     = var.budget_limit_usd > 0 && var.budget_limit_usd <= 20
+    error_message = "Budget must be greater than zero and at most 20 USD."
+  }
+}
+
+variable "budget_alert_email" {
+  description = "Email address for AWS budget notifications"
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[^@ ]+@[^@ ]+\\.[^@ ]+$", var.budget_alert_email))
+    error_message = "A valid notification email is required."
+  }
+}
