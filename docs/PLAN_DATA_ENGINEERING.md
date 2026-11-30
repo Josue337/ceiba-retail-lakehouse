@@ -7,7 +7,7 @@ Fecha de revisión: 2026-11-29. Responsable: Luis. Rama: `feat/bronze-pipeline`.
 - `AGENTS.md`, `README.md`, `PROJECT_STATUS.md`, `CONTRIBUTING.md`, `pyproject.toml`, `.gitignore`, `.env.example` y prueba inicial del repositorio, base `aa0e13e`.
 - Presentación académica `Proyecto final · Lakehouse retail en AWS.pdf`: 19 páginas. El PDF con sufijo `(1)` tiene el mismo texto extraído, aunque sus bytes difieren.
 - Ficha académica `Lakehouse retail en AWS del dato transaccional al tablero de KPIs.docx`.
-- `drive_proyecto_retail.zip`: inventario y `drive/LEEME.md`; encabezados CSV del lote 01 y claves del primer objeto JSONL de cada archivo del lote 02. No se ha realizado perfilado completo ni validación de conteos.
+- `drive_proyecto_retail.zip`: inventario y `drive/LEEME.md`; lote 01 procesado localmente y estructura del lote 02 perfilada. Falta validar la semántica incremental y construir Silver.
 - Diagramas OLTP, estrella, recorrido completo y Step Functions de `pry-fcpd-architecture`. Este paquete contiene cinco PNG, no una implementación.
 
 Los originales permanecen fuera de Git. No se ha leído el contenido de los archivos del lote 03 ni se ha procesado ese lote. Las instrucciones de restauración o despliegue incluidas en los materiales no son autorización para ejecutarlas.
@@ -18,8 +18,8 @@ Los originales permanecen fuera de Git. No se ha leído el contenido de los arch
 - Git y uv disponibles. Cuenta activa en GitHub CLI: `Elluisxd`, con permiso `push` en el repositorio oficial.
 - Python 3.11.18 y `.venv` preparados mediante `uv sync --locked`.
 - Comprobaciones iniciales ejecutadas: Ruff lint correcto; Ruff formato correcto; Pytest: 1 aprobada (versión de Python). No son pruebas de Bronze.
-- WSL Ubuntu y Docker CLI instalados. El motor Linux de Docker no responde; aún no se ha validado Spark. Java activo en Windows: 25.
-- Sin transformaciones implementadas, sin restauración local del dump, sin commits, pushes, PR ni operaciones AWS en esta etapa.
+- Docker Linux y Glue 5.0 funcionan. Java 17 y Spark 3.5.4 están disponibles dentro del contenedor; Java activo en Windows: 25.
+- Bronze histórico y lote 01 procesados localmente, con pruebas. PR borrador #2 abierto. No hay despliegue AWS.
 
 ## Diferencias y decisiones pendientes
 

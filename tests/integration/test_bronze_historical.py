@@ -16,6 +16,7 @@ from pipelines.bronze.historical import (  # noqa: E402
     read_source,
     type_source,
 )
+from pipelines.bronze.lote_01 import process as process_july  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -131,3 +132,26 @@ def test_csv_structure_and_reserved_batch(spark, tmp_path):
             "factura",
             "2026-11-29T00:00:00Z",
         )
+
+
+def test_july_csv_preserves_rows_and_is_idempotent(spark, tmp_path):
+    source = csv_file(
+        tmp_path,
+        "detalle_factura",
+        [detail(descuento_linea=""), detail(descuento_linea="")],
+    )
+    args = (
+        spark,
+        source,
+        tmp_path / "out",
+        "detalle_factura",
+        "2026-07-31T23:00:00-05:00",
+    )
+    first = process_july(*args)
+    assert first["input_rows"] == first["output_rows"] == 2
+    assert process_july(*args)["status"] == "already_processed"
+    parquet = spark.read.parquet(str(tmp_path / "out/fuente=detalle_factura/lote=01"))
+    assert parquet.count() == 2
+    assert parquet.first().descuento_linea is None
+    assert parquet.first().precio_unitario == Decimal("1234567890.12")
+    assert parquet.select("_lote").first()[0] == "01"

@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('test', 'historical')][string]$Mode = 'test',
+    [ValidateSet('test', 'historical', 'lote01')][string]$Mode = 'test',
     [string]$InputDirectory,
     [string]$OutputDirectory,
     [string]$IngestedAt,
@@ -26,11 +26,14 @@ if ($Mode -eq 'test') {
         throw 'Input, output and repository must be separate directories.'
     }
     New-Item -ItemType Directory -Path $outputPath -Force | Out-Null
-    $dockerArgs += @('--mount', "type=bind,source=$inputPath,target=/input,readonly",
+    if ($Mode -eq 'lote01' -and $Table) { throw 'Table is only supported for historical mode.' }
+    $scriptPath = if ($Mode -eq 'lote01') { 'pipelines/bronze/lote_01.py' } else { 'pipelines/bronze/historical.py' }
+    $dockerArgs += @('-e', 'PYTHONPATH=/workspace',
+        '--mount', "type=bind,source=$inputPath,target=/input,readonly",
         '--mount', "type=bind,source=$outputPath,target=/output",
         '--entrypoint', 'spark-submit', $image, '--master', 'local[2]', '--driver-memory', '3g',
         '--conf', 'spark.sql.shuffle.partitions=2', '--conf', 'spark.ui.enabled=false',
-        'pipelines/bronze/historical.py', '--input', '/input', '--output', '/output',
+        $scriptPath, '--input', '/input', '--output', '/output',
         '--ingested-at', $IngestedAt)
     if ($Table) { $dockerArgs += @('--table', $Table) }
 }
