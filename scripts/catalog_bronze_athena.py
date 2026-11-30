@@ -27,7 +27,9 @@ TECHNICAL_FIELDS = (
 def identifier(value):
     if not re.fullmatch(r"[a-z_][a-z0-9_]*", value):
         raise ValueError(f"Invalid catalog identifier: {value}")
-    return f"`{value}`"
+    # Athena's Hive DDL accepts bare database/table names and requires quoting
+    # only for technical columns beginning with an underscore.
+    return f"`{value}`" if value.startswith("_") else value
 
 
 def columns_for_source(name, spec, historical_schema):
