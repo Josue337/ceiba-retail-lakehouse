@@ -4,7 +4,13 @@ version = "0.1.0"
 description = "Retail Lakehouse on AWS for distributed data processing and analytics"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
-dependencies = []
+dependencies = [
+    "boto3>=1.44.14",
+    "botocore[crt]>=1.44.14",
+    "openpyxl>=3.1.5",
+    "psycopg[binary]>=3.3.9",
+    "python-dotenv>=1.2.4",
+]
 
 [dependency-groups]
 dev = [
