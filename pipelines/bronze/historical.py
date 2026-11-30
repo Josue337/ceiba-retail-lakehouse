@@ -13,13 +13,16 @@ import re
 import shutil
 import uuid
 from datetime import datetime
+from importlib.resources import files
 from pathlib import Path
 
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.types import StringType, StructField, StructType
 
-CONTRACTS = json.loads(Path(__file__).with_name("historical_schema.json").read_text())
+CONTRACTS = json.loads(
+    files("pipelines.bronze").joinpath("historical_schema.json").read_text()
+)
 VERSION = "historical-v1"
 
 

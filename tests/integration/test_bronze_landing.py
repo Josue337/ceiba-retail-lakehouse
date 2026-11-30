@@ -2,6 +2,9 @@
 
 import csv
 import io
+import os
+import subprocess
+import sys
 from datetime import datetime
 from decimal import Decimal
 
@@ -13,6 +16,7 @@ from botocore.exceptions import ClientError  # noqa: E402
 from pyspark.sql import SparkSession  # noqa: E402
 
 from pipelines.bronze import landing  # noqa: E402
+from scripts.build_bronze_glue_bundle import build  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -48,6 +52,45 @@ def test_official_contract_reconciles_with_typed_historical_schema():
         "historical",
         "catalogs",
     }
+
+
+def test_glue_job_arguments_are_accepted():
+    args = landing.parse_args(
+        [
+            "--JOB_NAME",
+            "ceiba-bronze",
+            "--TempDir",
+            "s3://test-bucket/temp/",
+            "--bucket",
+            "test-bucket",
+            "--source",
+            "factura",
+        ]
+    )
+    assert (args.bucket, args.source) == ("test-bucket", "factura")
+
+
+def test_glue_bundle_loads_contracts_from_zip(tmp_path):
+    bundle = build(tmp_path / "bundle")
+    assert len(bundle["library_zip_sha256"]) == 64
+    code = (
+        "from pipelines.bronze.landing import load_contract; "
+        "from pipelines.bronze.historical import CONTRACTS; "
+        "assert len(CONTRACTS) == 14; "
+        "assert load_contract()[0]['total_sources'] == 17; "
+        "print(load_contract()[1])"
+    )
+    env = {**os.environ, "PYTHONPATH": bundle["library_zip"]}
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == landing.load_contract()[1]
 
 
 def test_official_csv_null_decimal_timestamp_and_metadata(spark, tmp_path):

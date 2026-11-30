@@ -3,11 +3,25 @@
 Actualizado: 2026-11-29, hora de Colombia. Rama `feat/bronze-pipeline`.
 Este registro distingue pruebas locales de integración completa en AWS.
 
+## Actualización del primer avance — 29 de noviembre
+
+La rama incorpora `main` y el contrato oficial de Landing v1.0.0. El job
+Bronze para las 17 fuentes (14 históricas y tres catálogos) está implementado,
+empaquetado y probado localmente en Glue 5.0. El paquete y el procedimiento
+de entrega a Josue están en `docs/BRONZE_GLUE_HANDOFF.md`.
+
+Última validación: Ruff y formato correctos; Pytest Windows 4 aprobadas y dos
+módulos Spark omitidos; contenedor Glue 5.0 sin red 23 aprobadas. El histórico
+del dump local conserva la evidencia previa de 3.872.362 filas conciliadas.
+El objetivo del Landing oficial es 17 fuentes y 3.872.647 filas, pero Bronze
+todavía no se ha ejecutado sobre S3. Josue aún no ha autorizado la corrida ni
+preparado el job; no se debe marcar la integración AWS como completada.
+
 | Etapa | Estado | Criterio pendiente para cerrarla |
 |---|---|---|
-| Entorno | Verificado localmente | Josue confirma el runtime Glue del equipo |
-| Bronze histórico | 14 tablas y 3.872.362 filas conciliadas localmente | Integrar la extracción real de Landing, publicar en S3 y verificar con catálogo/Athena |
-| Catálogos | Tres XLSX convertidos a CSV localmente | Josue confirma rutas de ingesta/crawler; conservar `BOG025` para la demostración |
+| Entorno | Verificado localmente; Glue 5.0 confirmado por el equipo | Ninguno para desarrollo local |
+| Bronze histórico | 14 tablas y 3.872.362 filas conciliadas localmente; lector oficial S3 preparado | Ejecutar contra el Landing oficial y conciliar Parquet en S3 |
+| Catálogos | Tres XLSX convertidos localmente y tres CSV oficiales incluidos en el contrato Bronze | Ejecutar los tres desde Landing; conservar `BOG025` para la demostración |
 | Bronze lote 01 | Cuatro tablas CSV procesadas localmente | Integrar Landing/S3 y conteos en Athena |
 | Bronze lote 02 | Clientes y ventas JSONL procesados localmente; detalle y pagos expandidos por separado | Integrar Landing/S3 y conteos en Athena |
 | Silver | Pendiente | Dedupe por claves compuestas, versionado, anulaciones, tardíos, DANE, cuarentena y reconciliación histórica + lotes 01/02 |
@@ -41,13 +55,14 @@ falta definir con el equipo si se retienen ambas en cuarentena, se aplica
 una prioridad de fuente verificable o existe otra señal de orden. Elegir
 por orden de archivo o importe sería arbitrario.
 
-Las prioridades inmediatas son: (1) definir y probar Silver con datos reales de
-histórico + lotes 01/02; (2) construir Gold con resultados conciliados; (3)
-coordinar contratos de S3 y DW para llevar la implementación local a AWS.
+La prioridad inmediata del primer avance es coordinar con Josue el job Bronze,
+ejecutar las 17 fuentes oficiales y conciliar sus salidas. Silver con lotes
+01/02, Gold y el DW se retomarán después de cerrar esta entrega.
 Bronze no debe confundirse con ventas nuevas netas: conserva filas repetidas y
 versiones que Silver todavía debe resolver.
 
-Dependencias abiertas: Josue debe confirmar el contrato definitivo de Landing,
-las rutas S3, el runtime y las bases/permisos del DW. Juan David debe confirmar
-las consultas e indicadores que consumirá su API. Nadie debe publicar datos
-personales en Git, Gold ni el tablero.
+El contrato de Landing y Glue 5.0 ya están confirmados. Dependencias abiertas:
+Josue debe revisar IAM, preparar el Glue Job y autorizar su ejecución; después
+se validará la publicación real en S3. Para la siguiente entrega, coordinar
+permisos del DW con Josue y consultas de API con Juan David. Nadie debe
+publicar datos personales en Git, Gold ni el tablero.

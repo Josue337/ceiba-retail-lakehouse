@@ -8,7 +8,7 @@ by a conditional manifest object only after its Parquet is checked.
 import argparse
 import hashlib
 import json
-from pathlib import Path
+from importlib.resources import files
 
 import boto3
 from botocore.exceptions import ClientError
@@ -17,7 +17,9 @@ from pyspark.sql.types import StringType, StructField, StructType
 
 from pipelines.bronze.historical import CONTRACTS, add_metadata, type_source
 
-CONTRACT_PATH = Path(__file__).parents[1] / "ingestion/schemas/landing_contract.json"
+CONTRACT_PATH = files("pipelines.ingestion").joinpath(
+    "schemas", "landing_contract.json"
+)
 
 
 def load_contract():
@@ -44,7 +46,9 @@ def load_contract():
         expected = [f["name"] for f in CONTRACTS[name]["fields"]]
         if actual != expected:
             raise ValueError(f"Landing and Bronze schema differ: {name}")
-    return contract, hashlib.sha256(data).hexdigest()
+    # A semantic digest stays stable across Windows/Linux checkout line endings.
+    canonical = json.dumps(contract, sort_keys=True, separators=(",", ":")).encode()
+    return contract, hashlib.sha256(canonical).hexdigest()
 
 
 def source_schema(spec):
@@ -167,15 +171,23 @@ def publish_source(spark, s3, bucket, name, spec, contract, contract_hash):
         raw.unpersist()
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bucket", required=True)
     parser.add_argument(
         "--source", choices=[*load_contract()[0]["sources"], "all"], default="all"
     )
-    args = parser.parse_args()
+    # Glue also passes its own job arguments (for example JOB_NAME and TempDir).
+    args, glue_args = parser.parse_known_args(argv)
+    if any(arg.startswith(("--bucket", "--source")) for arg in glue_args):
+        parser.error("Unknown Bronze argument")
     if not args.bucket or "/" in args.bucket:
         raise ValueError("Invalid bucket")
+    return args
+
+
+def main():
+    args = parse_args()
     contract, digest = load_contract()
     spark = SparkSession.builder.appName("ceiba-bronze-landing").getOrCreate()
     spark.sparkContext.setLogLevel("ERROR")

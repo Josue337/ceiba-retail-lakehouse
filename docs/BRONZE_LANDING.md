@@ -65,13 +65,20 @@ para el contrato de 17 fuentes, CSV, nulos, decimales, timestamp con offset de
 Bogotá, tres catálogos, metadatos y publicación S3 simulada. La simulación
 comprueba el manifiesto condicional y la idempotencia, sin escribir AWS.
 
-Verificación del 29 de noviembre: `uv run ruff check .` y
+Verificación inicial del 29 de noviembre: `uv run ruff check .` y
 `uv run ruff format --check .` pasaron; `uv run pytest` obtuvo 2 aprobadas y
 2 módulos Spark omitidos en Windows; `scripts/run_glue_local.ps1 -Mode test`
-obtuvo 19 aprobadas dentro de la imagen Glue 5.0.
+obtuvo 19 aprobadas. Después de agregar el paquete y la conciliación de
+manifiestos, las pruebas locales más recientes dieron 4 aprobadas en Windows
+y 23 aprobadas en la imagen Glue 5.0.
+
+El empaquetado reproducible y el procedimiento coordinado de despliegue están
+en `docs/BRONZE_GLUE_HANDOFF.md`. La reconciliación posterior de manifiestos
+se realiza con `scripts/reconcile_bronze_publication.py`; no equivale a una
+lectura independiente de todos los registros Parquet.
 
 Quedan pendientes la revisión de IAM, la preparación del Glue Job por Josue,
 una corrida coordinada sobre S3 y la conciliación real de las 17 salidas
 Parquet contra Landing. No se ha ejecutado este nuevo job en AWS.
-El empaquetado del job debe incluir `historical.py`, `historical_schema.json`
-y `landing_contract.json` junto con `landing.py`.
+El empaquetado del job incluye `historical.py`, `historical_schema.json` y
+`landing_contract.json` junto con `landing.py`.

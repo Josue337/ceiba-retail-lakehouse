@@ -27,7 +27,7 @@ def main():
     report = {"spark": spark.version, "tables": {}, "sums": {}}
     try:
         for table, expected in controls["counts"].items():
-            directory = args.bronze / f"fuente={table}" / "lote=historico"
+            directory = args.bronze / f"fuente={table}" / "lote=historical"
             df = spark.read.parquet(str(directory)).cache()
             try:
                 actual = df.count()
