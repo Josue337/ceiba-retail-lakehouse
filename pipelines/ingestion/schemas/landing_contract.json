@@ -1,0 +1,746 @@
+{
+  "delimiter": ",",
+  "encoding": "UTF-8",
+  "format": "csv",
+  "header": true,
+  "layer": "landing",
+  "multiline": false,
+  "null_marker": "\\N",
+  "partition_column": "fecha_ingesta",
+  "partition_value": "2026-11-29",
+  "quote": "\"",
+  "sources": {
+    "caja": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "cod_tienda",
+          "type": "string"
+        },
+        {
+          "name": "num_caja",
+          "type": "string"
+        },
+        {
+          "name": "tipo",
+          "type": "string"
+        },
+        {
+          "name": "serial_equipo",
+          "type": "string"
+        },
+        {
+          "name": "activa",
+          "type": "string"
+        }
+      ],
+      "expected_records": 1309,
+      "glue_table": "fuente_caja",
+      "origin": "neon",
+      "relative_path": "landing/fuente=caja/fecha_ingesta=2026-11-29/caja.csv"
+    },
+    "canal_venta": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "cod_canal",
+          "type": "string"
+        },
+        {
+          "name": "nombre",
+          "type": "string"
+        },
+        {
+          "name": "es_digital",
+          "type": "string"
+        }
+      ],
+      "expected_records": 4,
+      "glue_table": "fuente_canal_venta",
+      "origin": "neon",
+      "relative_path": "landing/fuente=canal_venta/fecha_ingesta=2026-11-29/canal_venta.csv"
+    },
+    "categoria": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "cod_categoria",
+          "type": "string"
+        },
+        {
+          "name": "nombre",
+          "type": "string"
+        },
+        {
+          "name": "cod_categoria_padre",
+          "type": "string"
+        },
+        {
+          "name": "nivel",
+          "type": "string"
+        }
+      ],
+      "expected_records": 58,
+      "glue_table": "fuente_categoria",
+      "origin": "neon",
+      "relative_path": "landing/fuente=categoria/fecha_ingesta=2026-11-29/categoria.csv"
+    },
+    "cliente": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "tipo_documento",
+          "type": "string"
+        },
+        {
+          "name": "numero_documento",
+          "type": "string"
+        },
+        {
+          "name": "nombres",
+          "type": "string"
+        },
+        {
+          "name": "apellidos",
+          "type": "string"
+        },
+        {
+          "name": "razon_social",
+          "type": "string"
+        },
+        {
+          "name": "email",
+          "type": "string"
+        },
+        {
+          "name": "celular",
+          "type": "string"
+        },
+        {
+          "name": "fecha_nacimiento",
+          "type": "string"
+        },
+        {
+          "name": "genero",
+          "type": "string"
+        },
+        {
+          "name": "cod_municipio_dane",
+          "type": "string"
+        },
+        {
+          "name": "autoriza_datos",
+          "type": "string"
+        },
+        {
+          "name": "fecha_registro",
+          "type": "string"
+        },
+        {
+          "name": "updated_at",
+          "type": "string"
+        }
+      ],
+      "expected_records": 120011,
+      "glue_table": "fuente_cliente",
+      "origin": "neon",
+      "relative_path": "landing/fuente=cliente/fecha_ingesta=2026-11-29/cliente.csv"
+    },
+    "detalle_factura": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "cod_tienda",
+          "type": "string"
+        },
+        {
+          "name": "prefijo",
+          "type": "string"
+        },
+        {
+          "name": "numero",
+          "type": "string"
+        },
+        {
+          "name": "linea",
+          "type": "string"
+        },
+        {
+          "name": "sku",
+          "type": "string"
+        },
+        {
+          "name": "cantidad",
+          "type": "string"
+        },
+        {
+          "name": "precio_unitario",
+          "type": "string"
+        },
+        {
+          "name": "descuento_linea",
+          "type": "string"
+        },
+        {
+          "name": "iva_linea",
+          "type": "string"
+        },
+        {
+          "name": "total_linea",
+          "type": "string"
+        }
+      ],
+      "expected_records": 2360406,
+      "glue_table": "fuente_detalle_factura",
+      "origin": "neon",
+      "relative_path": "landing/fuente=detalle_factura/fecha_ingesta=2026-11-29/detalle_factura.csv"
+    },
+    "divipola_geografia": {
+      "batch_id": "catalogs",
+      "columns": [
+        {
+          "name": "codigo_departamento",
+          "type": "string"
+        },
+        {
+          "name": "nombre_departamento",
+          "type": "string"
+        },
+        {
+          "name": "codigo_municipio",
+          "type": "string"
+        },
+        {
+          "name": "nombre_municipio",
+          "type": "string"
+        },
+        {
+          "name": "region",
+          "type": "string"
+        },
+        {
+          "name": "latitud",
+          "type": "string"
+        },
+        {
+          "name": "longitud",
+          "type": "string"
+        }
+      ],
+      "expected_records": 62,
+      "glue_table": "fuente_divipola_geografia",
+      "origin": "archivo",
+      "relative_path": "landing/fuente=divipola_geografia/fecha_ingesta=2026-11-29/divipola_geografia.csv"
+    },
+    "factura": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "cod_tienda",
+          "type": "string"
+        },
+        {
+          "name": "prefijo",
+          "type": "string"
+        },
+        {
+          "name": "numero",
+          "type": "string"
+        },
+        {
+          "name": "cufe",
+          "type": "string"
+        },
+        {
+          "name": "fecha_hora",
+          "type": "string"
+        },
+        {
+          "name": "num_caja",
+          "type": "string"
+        },
+        {
+          "name": "cod_canal",
+          "type": "string"
+        },
+        {
+          "name": "cliente_tipo_doc",
+          "type": "string"
+        },
+        {
+          "name": "cliente_num_doc",
+          "type": "string"
+        },
+        {
+          "name": "subtotal",
+          "type": "string"
+        },
+        {
+          "name": "descuento",
+          "type": "string"
+        },
+        {
+          "name": "iva",
+          "type": "string"
+        },
+        {
+          "name": "total",
+          "type": "string"
+        },
+        {
+          "name": "estado",
+          "type": "string"
+        },
+        {
+          "name": "updated_at",
+          "type": "string"
+        }
+      ],
+      "expected_records": 648246,
+      "glue_table": "fuente_factura",
+      "origin": "neon",
+      "relative_path": "landing/fuente=factura/fecha_ingesta=2026-11-29/factura.csv"
+    },
+    "festivos_colombia": {
+      "batch_id": "catalogs",
+      "columns": [
+        {
+          "name": "fecha",
+          "type": "string"
+        },
+        {
+          "name": "nombre_del_festivo",
+          "type": "string"
+        },
+        {
+          "name": "tipo",
+          "type": "string"
+        }
+      ],
+      "expected_records": 72,
+      "glue_table": "fuente_festivos_colombia",
+      "origin": "archivo",
+      "relative_path": "landing/fuente=festivos_colombia/fecha_ingesta=2026-11-29/festivos_colombia.csv"
+    },
+    "horario_tienda": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "cod_tienda",
+          "type": "string"
+        },
+        {
+          "name": "dia_semana",
+          "type": "string"
+        },
+        {
+          "name": "vigente_desde",
+          "type": "string"
+        },
+        {
+          "name": "hora_apertura",
+          "type": "string"
+        },
+        {
+          "name": "hora_cierre",
+          "type": "string"
+        },
+        {
+          "name": "es_24h",
+          "type": "string"
+        },
+        {
+          "name": "vigente_hasta",
+          "type": "string"
+        }
+      ],
+      "expected_records": 1246,
+      "glue_table": "fuente_horario_tienda",
+      "origin": "neon",
+      "relative_path": "landing/fuente=horario_tienda/fecha_ingesta=2026-11-29/horario_tienda.csv"
+    },
+    "marca": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "cod_marca",
+          "type": "string"
+        },
+        {
+          "name": "nombre",
+          "type": "string"
+        },
+        {
+          "name": "es_marca_propia",
+          "type": "string"
+        },
+        {
+          "name": "pais_origen",
+          "type": "string"
+        }
+      ],
+      "expected_records": 400,
+      "glue_table": "fuente_marca",
+      "origin": "neon",
+      "relative_path": "landing/fuente=marca/fecha_ingesta=2026-11-29/marca.csv"
+    },
+    "medio_pago": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "cod_medio_pago",
+          "type": "string"
+        },
+        {
+          "name": "nombre",
+          "type": "string"
+        },
+        {
+          "name": "tipo",
+          "type": "string"
+        }
+      ],
+      "expected_records": 7,
+      "glue_table": "fuente_medio_pago",
+      "origin": "neon",
+      "relative_path": "landing/fuente=medio_pago/fecha_ingesta=2026-11-29/medio_pago.csv"
+    },
+    "metas_venta": {
+      "batch_id": "catalogs",
+      "columns": [
+        {
+          "name": "codigo_tienda",
+          "type": "string"
+        },
+        {
+          "name": "tienda",
+          "type": "string"
+        },
+        {
+          "name": "ene_25",
+          "type": "string"
+        },
+        {
+          "name": "feb_25",
+          "type": "string"
+        },
+        {
+          "name": "mar_25",
+          "type": "string"
+        },
+        {
+          "name": "abr_25",
+          "type": "string"
+        },
+        {
+          "name": "may_25",
+          "type": "string"
+        },
+        {
+          "name": "jun_25",
+          "type": "string"
+        },
+        {
+          "name": "jul_25",
+          "type": "string"
+        },
+        {
+          "name": "ago_25",
+          "type": "string"
+        },
+        {
+          "name": "sep_25",
+          "type": "string"
+        },
+        {
+          "name": "oct_25",
+          "type": "string"
+        },
+        {
+          "name": "nov_25",
+          "type": "string"
+        },
+        {
+          "name": "dic_25",
+          "type": "string"
+        },
+        {
+          "name": "ene_26",
+          "type": "string"
+        },
+        {
+          "name": "feb_26",
+          "type": "string"
+        },
+        {
+          "name": "mar_26",
+          "type": "string"
+        },
+        {
+          "name": "abr_26",
+          "type": "string"
+        },
+        {
+          "name": "may_26",
+          "type": "string"
+        },
+        {
+          "name": "jun_26",
+          "type": "string"
+        },
+        {
+          "name": "jul_26",
+          "type": "string"
+        },
+        {
+          "name": "ago_26",
+          "type": "string"
+        },
+        {
+          "name": "sep_26",
+          "type": "string"
+        },
+        {
+          "name": "oct_26",
+          "type": "string"
+        },
+        {
+          "name": "nov_26",
+          "type": "string"
+        },
+        {
+          "name": "dic_26",
+          "type": "string"
+        }
+      ],
+      "expected_records": 151,
+      "glue_table": "fuente_metas_venta",
+      "origin": "archivo",
+      "relative_path": "landing/fuente=metas_venta/fecha_ingesta=2026-11-29/metas_venta.csv"
+    },
+    "pago_factura": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "cod_tienda",
+          "type": "string"
+        },
+        {
+          "name": "prefijo",
+          "type": "string"
+        },
+        {
+          "name": "numero",
+          "type": "string"
+        },
+        {
+          "name": "secuencia",
+          "type": "string"
+        },
+        {
+          "name": "cod_medio_pago",
+          "type": "string"
+        },
+        {
+          "name": "valor",
+          "type": "string"
+        },
+        {
+          "name": "franquicia",
+          "type": "string"
+        },
+        {
+          "name": "cuotas",
+          "type": "string"
+        },
+        {
+          "name": "num_autorizacion",
+          "type": "string"
+        }
+      ],
+      "expected_records": 673044,
+      "glue_table": "fuente_pago_factura",
+      "origin": "neon",
+      "relative_path": "landing/fuente=pago_factura/fecha_ingesta=2026-11-29/pago_factura.csv"
+    },
+    "precio_producto": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "sku",
+          "type": "string"
+        },
+        {
+          "name": "cod_zona",
+          "type": "string"
+        },
+        {
+          "name": "vigente_desde",
+          "type": "string"
+        },
+        {
+          "name": "precio_venta",
+          "type": "string"
+        },
+        {
+          "name": "vigente_hasta",
+          "type": "string"
+        }
+      ],
+      "expected_records": 64008,
+      "glue_table": "fuente_precio_producto",
+      "origin": "neon",
+      "relative_path": "landing/fuente=precio_producto/fecha_ingesta=2026-11-29/precio_producto.csv"
+    },
+    "producto": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "sku",
+          "type": "string"
+        },
+        {
+          "name": "ean13",
+          "type": "string"
+        },
+        {
+          "name": "descripcion",
+          "type": "string"
+        },
+        {
+          "name": "cod_categoria",
+          "type": "string"
+        },
+        {
+          "name": "cod_marca",
+          "type": "string"
+        },
+        {
+          "name": "unidad_medida",
+          "type": "string"
+        },
+        {
+          "name": "contenido",
+          "type": "string"
+        },
+        {
+          "name": "es_granel",
+          "type": "string"
+        },
+        {
+          "name": "tarifa_iva",
+          "type": "string"
+        },
+        {
+          "name": "activo",
+          "type": "string"
+        },
+        {
+          "name": "fecha_creacion",
+          "type": "string"
+        }
+      ],
+      "expected_records": 3465,
+      "glue_table": "fuente_producto",
+      "origin": "neon",
+      "relative_path": "landing/fuente=producto/fecha_ingesta=2026-11-29/producto.csv"
+    },
+    "tienda": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "cod_tienda",
+          "type": "string"
+        },
+        {
+          "name": "nombre",
+          "type": "string"
+        },
+        {
+          "name": "formato",
+          "type": "string"
+        },
+        {
+          "name": "cod_zona",
+          "type": "string"
+        },
+        {
+          "name": "cod_municipio_dane",
+          "type": "string"
+        },
+        {
+          "name": "direccion",
+          "type": "string"
+        },
+        {
+          "name": "barrio",
+          "type": "string"
+        },
+        {
+          "name": "latitud",
+          "type": "string"
+        },
+        {
+          "name": "longitud",
+          "type": "string"
+        },
+        {
+          "name": "area_venta_m2",
+          "type": "string"
+        },
+        {
+          "name": "estado",
+          "type": "string"
+        },
+        {
+          "name": "fecha_apertura",
+          "type": "string"
+        },
+        {
+          "name": "fecha_cierre",
+          "type": "string"
+        },
+        {
+          "name": "telefono",
+          "type": "string"
+        },
+        {
+          "name": "updated_at",
+          "type": "string"
+        }
+      ],
+      "expected_records": 150,
+      "glue_table": "fuente_tienda",
+      "origin": "neon",
+      "relative_path": "landing/fuente=tienda/fecha_ingesta=2026-11-29/tienda.csv"
+    },
+    "zona_comercial": {
+      "batch_id": "historical",
+      "columns": [
+        {
+          "name": "cod_zona",
+          "type": "string"
+        },
+        {
+          "name": "nombre",
+          "type": "string"
+        },
+        {
+          "name": "gerente_zona",
+          "type": "string"
+        },
+        {
+          "name": "activa",
+          "type": "string"
+        }
+      ],
+      "expected_records": 8,
+      "glue_table": "fuente_zona_comercial",
+      "origin": "neon",
+      "relative_path": "landing/fuente=zona_comercial/fecha_ingesta=2026-11-29/zona_comercial.csv"
+    }
+  },
+  "total_records": 3872647,
+  "total_sources": 17,
+  "version": "1.0.0"
+}
