@@ -15,10 +15,13 @@ import {
 import type { ThemeColors } from "@/lib/themes";
 
 interface SalesChartsProps {
-  monthlySales: {
-    month: string;
-    sales: number;
-  }[];
+  trend: {
+    granularity: "daily" | "monthly";
+    data: {
+      period: string;
+      sales: number;
+    }[];
+  };
   citySales: {
     city: string;
     sales: number;
@@ -33,7 +36,7 @@ const currency = new Intl.NumberFormat("es-CO", {
 });
 
 export default function SalesCharts({
-  monthlySales,
+  trend,
   citySales,
   colors,
 }: SalesChartsProps) {
@@ -49,7 +52,7 @@ export default function SalesCharts({
     color: colors.text,
   };
 
-  if (monthlySales.length === 0) {
+  if (trend.data.length === 0) {
     return (
       <section
         className="mt-6 rounded-xl border p-12 text-center"
@@ -78,17 +81,25 @@ export default function SalesCharts({
           className="mb-6 text-lg font-semibold"
           style={{ color: colors.heading }}
         >
-          Evolución mensual de ventas
+          Evolución {trend.granularity === "daily"
+            ? "diaria"
+            : "mensual"} de ventas
         </h3>
 
         <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={monthlySales}>
+          <LineChart data={trend.data}>
             <CartesianGrid
               stroke={colors.border}
               strokeDasharray="3 3"
             />
             <XAxis
-              dataKey="month"
+              dataKey="period"
+              minTickGap={20}
+              tickFormatter={(value) =>
+                trend.granularity === "daily"
+                  ? value.slice(8, 10)
+                  : value
+              }
               stroke={colors.text}
               fontSize={12}
             />
@@ -112,7 +123,7 @@ export default function SalesCharts({
               name="Ventas"
               stroke={colors.accent}
               strokeWidth={3}
-              dot={{ r: 5 }}
+              dot={{ r: trend.granularity === "daily" ? 2 : 5 }}
             />
           </LineChart>
         </ResponsiveContainer>

@@ -96,3 +96,48 @@ export function calculateCitySales(sales: Sale[]) {
     }))
     .sort((a, b) => b.sales - a.sales);
 }
+
+export function calculateDailySales(sales: Sale[]) {
+  const totals = new Map<string, number>();
+
+  for (const sale of sales) {
+    const date = sale.date;
+
+    totals.set(
+      date,
+      (totals.get(date) ?? 0) + sale.amount
+    );
+  }
+
+  return Array.from(totals.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([period, sales]) => ({
+      period,
+      sales,
+    }));
+}
+
+export function calculateSalesTrend(
+  sales: Sale[],
+  filters: SalesFilters
+) {
+  const daily =
+    Boolean(filters.startDate && filters.endDate) &&
+    filters.startDate.slice(0, 7) ===
+      filters.endDate.slice(0, 7);
+
+  return {
+    granularity: daily
+      ? ("daily" as const)
+      : ("monthly" as const),
+
+    data: daily
+      ? calculateDailySales(sales)
+      : calculateMonthlySales(sales).map(
+          ({ month, sales }) => ({
+            period: month,
+            sales,
+          })
+        ),
+  };
+}
