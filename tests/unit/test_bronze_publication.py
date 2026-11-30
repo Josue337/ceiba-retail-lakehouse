@@ -57,6 +57,19 @@ def test_all_official_sources_reconcile_from_manifests():
     assert report["total_rows"] == 3872647
 
 
+def test_pilot_reconciles_only_canal_venta():
+    contract_bytes = CONTRACT.read_bytes()
+    report = reconcile(FakeS3(contract_bytes), "bucket", contract_bytes, "canal_venta")
+    assert report["sources"] == {"canal_venta": 4}
+    assert report["total_rows"] == 4
+
+
+def test_unknown_pilot_source_is_rejected():
+    contract_bytes = CONTRACT.read_bytes()
+    with pytest.raises(ValueError, match="Unknown source"):
+        reconcile(FakeS3(contract_bytes), "bucket", contract_bytes, "inventada")
+
+
 def test_missing_parquet_fails_publication_check():
     contract_bytes = CONTRACT.read_bytes()
     s3 = FakeS3(contract_bytes)

@@ -61,6 +61,13 @@ requieren permisos de escritura en Landing ni acceso a Neon.
 ```powershell
 uv run python scripts/reconcile_bronze_publication.py `
   --bucket <nombre-del-bucket> `
+  --source canal_venta `
+  --profile <perfil-autorizado> `
+  --report <ruta-fuera-del-repositorio>/bronze-pilot.json
+
+uv run python scripts/reconcile_bronze_publication.py `
+  --bucket <nombre-del-bucket> `
+  --source all `
   --profile <perfil-autorizado> `
   --report <ruta-fuera-del-repositorio>/bronze-publication.json
 ```
