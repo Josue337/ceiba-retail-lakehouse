@@ -45,18 +45,22 @@ El job recibe `--bucket` y opcionalmente `--source`. La salida es
 `s3://<bucket>/bronze/fuente=<fuente>/lote=<batch_id>/` en Parquet. Antes de
 leer verifica el checksum SHA-256 que S3 conserva del upload oficial. Tras
 escribir, relee el Parquet, compara filas y verifica que el checksum de Landing
-no cambió. Publica `_published.json` con escritura condicional `IfNoneMatch=*`
-como último paso. El manifiesto guarda versión del contrato, checksum del
+no cambió. Publica `_published.json` como último paso. Glue 5.0 incluye una
+versión de `botocore` que rechaza `IfNoneMatch` en `put_object`; la publicación
+se serializa con `max_concurrent_runs=1` y comprueba antes si existe el marcador.
+El manifiesto guarda versión del contrato, checksum del
 origen, fuente, lote, conteo y ubicación de Parquet. Un reintento idéntico
 devuelve `already_processed`; un origen o contrato diferente falla sin
 sobrescribir lo publicado.
 
 No se usa `rename` para S3. Si falla una escritura o verificación antes del
 manifiesto, la partición puede quedar incompleta; no se considera publicada.
-Debe revisarse y recuperarse con el equipo antes de reintentar, sin borrar
-automáticamente los objetos. Los consumidores deben exigir `_published.json`
-y no consultar una partición incompleta. El crawler y la política de lectura
-de Bronze deben acordarse con Josue antes del despliegue.
+Un prefijo con objetos y sin marcador bloquea el reintento normal. Tras revisar
+la causa, `--resume-existing --source <fuente>` compara esquema y filas en ambas
+direcciones contra la transformación actual, además del conteo y checksum de
+Landing, antes de publicar. No borra ni sobrescribe Parquet. Los consumidores
+deben exigir `_published.json` y no consultar una partición incompleta. El
+crawler y la política de lectura de Bronze deben acordarse con Josue.
 
 ## Pruebas realizadas y pendientes
 
@@ -77,8 +81,13 @@ en `docs/BRONZE_GLUE_HANDOFF.md`. La reconciliación posterior de manifiestos
 se realiza con `scripts/reconcile_bronze_publication.py`; no equivale a una
 lectura independiente de todos los registros Parquet.
 
-Quedan pendientes la revisión de IAM, la preparación del Glue Job por Josue,
-una corrida coordinada sobre S3 y la conciliación real de las 17 salidas
-Parquet contra Landing. No se ha ejecutado este nuevo job en AWS.
+El piloto AWS del 29 de noviembre, run
+`jr_ad312126bb3bb0e05f12138b4959baec13f042f8197c7f7ce32c510a554e5b41`,
+terminó `Failed` tras 1 min 21 s: la comprobación de filas y checksum alcanzó
+la llamada a `put_object`, pero `botocore` rechazó `IfNoneMatch`. S3 contiene
+un Parquet de `canal_venta` y carece de `_published.json`; no se declara Bronze
+publicado todavía. También hubo avisos `cloudwatch:PutMetricData` denegado,
+ajenos a la excepción fatal, para informar a Josue. Quedan pendientes la
+recuperación del piloto, las 17 publicaciones y la conciliación real.
 El empaquetado del job incluye `historical.py`, `historical_schema.json` y
 `landing_contract.json` junto con `landing.py`.

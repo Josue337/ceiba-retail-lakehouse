@@ -2,10 +2,11 @@
 
 ## Estado
 
-El código y el paquete se probaron localmente en la imagen Glue 5.0 sin red.
-No se ha iniciado un job AWS ni publicado Parquet en el bucket. Josue coordina
-IAM, Terraform y la primera ejecución; esta guía define los archivos y las
-comprobaciones de Data Engineering.
+El job AWS está desplegado. El primer piloto `canal_venta` del 29 de noviembre
+falló al publicar `_published.json` por una incompatibilidad de `botocore` con
+`IfNoneMatch` en `put_object`. El Parquet quedó sin manifiesto. La corrección
+local requiere un paquete nuevo; el prefijo `ee8e8c4` sigue siendo el artefacto
+anterior y no debe reutilizarse para repetir el piloto.
 
 ## Archivos para el job
 
@@ -16,12 +17,16 @@ uv run python scripts/build_bronze_glue_bundle.py --output <directorio-nuevo>
 ```
 
 El resultado contiene `ceiba_bronze_job.py` y `ceiba_bronze_lib.zip`, con
-hashes SHA-256 informados por el script. El ZIP incluye el contrato oficial de
+hashes SHA-256 informados por el script. El ZIP corregido generado el 29 de
+noviembre está en `../ceiba-data-local/bronze-glue-bundle-20261129-pilot-fix/`;
+su SHA-256 es
+`ef6c8f2ed3eb129ecb9d2050da21dbf4d52356b25934f9c4cc1d565e22c31043`.
+El ZIP incluye el contrato oficial de
 Landing, el esquema tipado histórico y el código Bronze. No contiene datos,
 credenciales ni un dump PostgreSQL. La generación falla si el directorio ya
 existe para evitar reemplazos accidentales.
 
-Artefacto local vigente de Luis:
+Artefacto local anterior de Luis (no usar para reintento):
 `../ceiba-data-local/bronze-glue-bundle-20261129-v4/`. Se construyó después
 de los últimos ajustes del job. SHA-256 de `ceiba_bronze_job.py`:
 `bb9f664056f05597f903728d99be5b258f1fb53edfdda5da22445a1731046fdd`.
@@ -49,9 +54,13 @@ requieren permisos de escritura en Landing ni acceso a Neon.
 
 1. Josue revisa IAM, destino de artefactos, configuración Glue, presupuesto y
    política de lectura de particiones que exija `_published.json`.
-2. Tras autorización explícita del equipo, ejecutar primero la fuente pequeña
-   `canal_venta` y comprobar sus 4 registros en Parquet y manifiesto.
-3. Ejecutar `all`. Las fuentes ya publicadas se verifican y devuelven
+2. Subir el ZIP corregido bajo un prefijo nuevo. Para recuperar exclusivamente
+   `canal_venta`, iniciar el job con `--source canal_venta`,
+   `--resume-existing` y `--extra-py-files` apuntando al ZIP nuevo. El código
+   compara las filas existentes con la transformación actual antes de publicar
+   el manifiesto. Comprobar los 4 registros en Parquet y el manifiesto.
+3. Ejecutar `all` con el ZIP nuevo y sin `--resume-existing`. Las fuentes ya
+   publicadas se verifican y devuelven
    `already_processed`; el resto debe completar 14 tablas y tres catálogos.
 4. Guardar el ID de ejecución, estado del job y las líneas JSON por fuente de
    CloudWatch. No incluir registros de clientes en la evidencia.
@@ -84,7 +93,7 @@ alcanzado hasta disponer de la corrida real y su reporte.
 El manifiesto `_published.json` es el punto de confirmación. Si un job se
 interrumpe antes de escribirlo, los archivos de esa partición no son válidos
 para consumidores ni para el crawler. No se borran ni sobrescriben
-automáticamente. Josue y Luis deben revisar el prefijo y decidir la
-recuperación antes de reintentar. Un job `all` puede continuar las fuentes que
-siguen sin publicar; si una partición incompleta bloquea la escritura, el job
-fallará de forma visible.
+automáticamente. Un prefijo sin manifiesto exige inspección y recuperación
+explícita de una sola fuente con `--resume-existing`; el proceso compara
+contenido completo antes de publicar. `all` se detiene ante ese prefijo, para
+que la falla no quede oculta.

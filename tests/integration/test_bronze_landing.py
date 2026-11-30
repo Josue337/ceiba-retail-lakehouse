@@ -182,7 +182,13 @@ class FakeS3:
         self.writes = []
 
     def head_object(self, **kwargs):
+        if kwargs["Key"].startswith("bronze/") and kwargs["Key"] not in self.objects:
+            raise ClientError({"Error": {"Code": "404"}}, "HeadObject")
         return {"ChecksumSHA256": "verified-source-checksum"}
+
+    def list_objects_v2(self, **kwargs):
+        keys = [key for key in self.objects if key.startswith(kwargs["Prefix"])]
+        return {"Contents": [{"Key": key} for key in keys[: kwargs["MaxKeys"]]]}
 
     def get_object(self, **kwargs):
         key = kwargs["Key"]
@@ -191,14 +197,18 @@ class FakeS3:
         return {"Body": io.BytesIO(self.objects[key])}
 
     def put_object(self, **kwargs):
-        assert kwargs["IfNoneMatch"] == "*"
         assert kwargs["ServerSideEncryption"] == "AES256"
+        assert "IfNoneMatch" not in kwargs
         self.objects[kwargs["Key"]] = kwargs["Body"]
         self.writes.append(kwargs["Key"])
 
 
 class FakeData:
-    def __init__(self):
+    schema = "same-schema"
+
+    def __init__(self, s3=None, rows=1):
+        self.s3 = s3
+        self.rows = rows
         self.write = self
 
     def cache(self):
@@ -208,7 +218,13 @@ class FakeData:
         return self
 
     def count(self):
-        return 1
+        return self.rows
+
+    def exceptAll(self, other):
+        return FakeData(rows=0)
+
+    def limit(self, count):
+        return self
 
     def mode(self, mode):
         assert mode == "errorifexists"
@@ -216,6 +232,10 @@ class FakeData:
 
     def parquet(self, uri):
         assert uri == "s3://test-bucket/bronze/fuente=canal_venta/lote=historical/"
+        if self.s3 is not None:
+            self.s3.objects[
+                "bronze/fuente=canal_venta/lote=historical/part-0.parquet"
+            ] = b"data"
 
 
 class FakeSpark:
@@ -229,10 +249,10 @@ class FakeSpark:
 def test_s3_publication_marker_and_idempotent_retry(monkeypatch):
     contract, digest = landing.load_contract()
     spec = {**contract["sources"]["canal_venta"], "expected_records": 1}
-    data = FakeData()
+    s3 = FakeS3()
+    data = FakeData(s3)
     monkeypatch.setattr(landing, "read_landing", lambda *args: data)
     monkeypatch.setattr(landing, "transform", lambda *args: data)
-    s3 = FakeS3()
     args = (FakeSpark(), s3, "test-bucket", "canal_venta", spec, contract, digest)
     assert landing.publish_source(*args)["status"] == "processed"
     assert s3.writes == ["bronze/fuente=canal_venta/lote=historical/_published.json"]
@@ -256,3 +276,60 @@ def test_count_mismatch_never_publishes(monkeypatch):
             FakeSpark(), s3, "test-bucket", "canal_venta", spec, contract, digest
         )
     assert not s3.writes
+
+
+def test_completed_parquet_without_marker_is_reverified(monkeypatch):
+    contract, digest = landing.load_contract()
+    spec = {**contract["sources"]["canal_venta"], "expected_records": 1}
+    s3 = FakeS3()
+    prefix = "bronze/fuente=canal_venta/lote=historical/"
+    s3.objects[f"{prefix}part-0.parquet"] = b"data"
+    monkeypatch.setattr(landing, "read_landing", lambda *args: FakeData())
+    monkeypatch.setattr(landing, "transform", lambda *args: FakeData())
+    with pytest.raises(ValueError, match="needs review"):
+        landing.publish_source(
+            FakeSpark(), s3, "test-bucket", "canal_venta", spec, contract, digest
+        )
+    report = landing.publish_source(
+        FakeSpark(),
+        s3,
+        "test-bucket",
+        "canal_venta",
+        spec,
+        contract,
+        digest,
+        resume_existing=True,
+    )
+    assert report == {"source": "canal_venta", "status": "processed", "rows": 1}
+    assert s3.writes == [f"{prefix}_published.json"]
+
+
+def test_different_parquet_stays_unpublished(monkeypatch):
+    contract, digest = landing.load_contract()
+    spec = {**contract["sources"]["canal_venta"], "expected_records": 1}
+    s3 = FakeS3()
+    s3.objects["bronze/fuente=canal_venta/lote=historical/part-0.parquet"] = b"data"
+    monkeypatch.setattr(landing, "read_landing", lambda *args: FakeData())
+
+    class DifferentData(FakeData):
+        def exceptAll(self, other):
+            return FakeData(rows=1)
+
+    monkeypatch.setattr(landing, "transform", lambda *args: DifferentData())
+    with pytest.raises(ValueError, match="data differs"):
+        landing.publish_source(
+            FakeSpark(),
+            s3,
+            "test-bucket",
+            "canal_venta",
+            spec,
+            contract,
+            digest,
+            resume_existing=True,
+        )
+    assert not s3.writes
+
+
+def test_recovery_rejects_all_sources():
+    with pytest.raises(SystemExit):
+        landing.parse_args(["--bucket", "test-bucket", "--resume-existing"])
