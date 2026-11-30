@@ -126,6 +126,28 @@ completo y los Parquet están fuera del repositorio en
 
 ## Alcance pendiente
 
-La limpieza Silver, catálogos Excel, lotes 01/02, Gold, carga DW e integración
-AWS se completan en etapas posteriores. El lote 03 está reservado para la
-demostración y no se monta en el contenedor de procesamiento histórico.
+La limpieza Silver, lotes 01/02, Gold, carga DW e integración AWS se completan
+en etapas posteriores. El lote 03 está reservado para la demostración y no se
+monta en el contenedor de procesamiento histórico.
+
+## Catálogos externos
+
+`scripts/convert_catalogs.py` convierte los tres XLSX originales a CSV UTF-8
+fuera del repositorio, tal como pide la presentación antes del crawler. Es una
+conversión de formato: mantiene el ancho original de metas y las filas con
+valores ausentes. Rellena con ceros a la izquierda los códigos DANE de
+departamento (2 caracteres) y municipio (5 caracteres), y rechaza códigos o
+importes de metas con formato inesperado. No edita las hojas de origen.
+
+```powershell
+uv run --with openpyxl==3.1.5 python scripts/convert_catalogs.py `
+  --input "C:\Users\Luis Vanegas\Downloads\paraq\drive_proyecto_retail\drive\catalogos" `
+  --output "C:\Users\Luis Vanegas\Documents\parajosue\ceiba-data-local\catalogos_csv"
+```
+
+Resultado observado: 62 municipios, 72 festivos y 151 filas de tienda con
+3.509 metas no vacías. Hay 150 tiendas en el dump histórico. La fila adicional
+`BOG025` tiene una meta para septiembre de 2026 y no está en la tabla
+histórica `retail.tienda`; no se carga a Gold antes de verificar las novedades
+de septiembre durante la demostración. Estas filas siguen presentes en el CSV
+de salida, preservando el original para su uso posterior.

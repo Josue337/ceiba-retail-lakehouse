@@ -31,7 +31,8 @@ Los originales permanecen fuera de Git. No se ha leído el contenido de los arch
 | Responsabilidades de Bronze | PDF asigna conversión Parquet y control a Bronze, tipado/estandarización/dedupe a Silver; prompt propone conversión controlada de tipos en Bronze | Acordar qué tipos se conservan desde origen y qué normalización queda para Silver antes de programar el contrato |
 | Runtime | Repositorio exige Python 3.11, pero no fija Glue; equipo propone 5.0 | Preparar propuesta Glue 5.0 y confirmar integración con Josue |
 | Landing | Rutas orientativas, sin extracción histórica CSV disponible en el ZIP | Confirmar formato, delimitador, codificación, nulos, fecha de ingesta, lote, esquemas y conteos con Josue |
-| Catálogos | PDF pide conversión XLSX a CSV antes del crawler; diagrama la ubica en ingesta | Coordinar responsable y rutas derivadas, preservando los XLSX originales |
+| Catálogos | PDF pide conversión XLSX a CSV antes del crawler; diagrama la ubica en ingesta | Conversión local lista; coordinar responsable y rutas S3 con Josue, preservando los XLSX originales |
+| Meta de tienda futura | XLSX tiene 151 tiendas distintas; histórico tiene 150. `BOG025` aparece solo con meta de septiembre de 2026 | No incluirla en Gold antes de validar las novedades del lote 03 en la demostración |
 | Gold y serving | Diagrama usa `fact_ventas`, `fact_pagos`, `fact_metas`, `dim_canal`, `dim_tienda_horario`; prompt propone otros nombres | Acordar contrato con Juan David. No asumir que todos los hechos atómicos se cargarán a Neon |
 
 ## Plan por etapas y evidencia de aceptación
