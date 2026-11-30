@@ -1,0 +1,77 @@
+# Bronze desde Landing oficial — Avance 1
+
+## Contrato y alcance
+
+`pipelines/bronze/landing.py` lee exclusivamente las rutas CSV del contrato
+`pipelines/ingestion/schemas/landing_contract.json` v1.0.0. El inventario es
+14 tablas históricas (3.872.362 filas) y tres catálogos (285 filas), para 17
+fuentes y 3.872.647 filas esperadas. Estos números son criterios del handoff de
+Landing, no un resultado de Bronze en AWS. La evidencia de origen está en
+`docs/ingestion/landing-handoff.md`.
+
+El identificador de lote se toma del contrato: `historical` para las 14 tablas
+y `catalogs` para DIVIPOLA, festivos y metas. Los archivos CSV de Landing
+siguen inmutables. No se hacen extracciones de Neon ni conversiones XLSX en
+este flujo. Lote 03, Silver y Gold quedan fuera del primer avance.
+
+## Transformación
+
+La lectura usa el esquema de columnas ordenadas, UTF-8, encabezado, coma,
+comillas dobles, `\N` como nulo, sin inferencia de tipos y modo `FAILFAST`.
+La comparación de encabezados impide procesar una estructura distinta. Cada
+fuente debe tener exactamente el conteo del contrato.
+
+Las 14 tablas reutilizan `historical.type_source` y el DDL inspeccionado en
+`historical_schema.json`. Se rechazan valores inválidos, desbordamientos y
+fracciones que redondearían importes. Los importes tipados quedan en
+`DecimalType`, sin usar `float`. Spark se configura en UTC: un timestamp
+extraído en `America/Bogota` con offset `-05` conserva su instante al
+convertirse. La agrupación por hora local corresponde a una etapa posterior.
+
+Los tres catálogos conservan las columnas y tipos `string` del contrato de
+Landing. Esto mantiene códigos DANE con ceros a la izquierda, las 24 columnas
+mensuales de metas y sus valores monetarios textuales sin pérdida. La
+interpretación decimal de las metas se definirá con el contrato analítico;
+Bronze no los convierte a punto flotante ni elimina la fila `BOG025`.
+
+Cada fila mantiene cinco columnas técnicas: `_origen`, `_fuente`, `_lote`,
+`_fecha_ingesta` y `_hash_registro`. La fecha es la partición de Landing; el
+hash SHA-256 se calcula sobre el JSON de valores de origen en orden de esquema,
+después de las conversiones del histórico. Bronze no deduplica registros.
+
+## Publicación S3 e idempotencia
+
+El job recibe `--bucket` y opcionalmente `--source`. La salida es
+`s3://<bucket>/bronze/fuente=<fuente>/lote=<batch_id>/` en Parquet. Antes de
+leer verifica el checksum SHA-256 que S3 conserva del upload oficial. Tras
+escribir, relee el Parquet, compara filas y verifica que el checksum de Landing
+no cambió. Publica `_published.json` con escritura condicional `IfNoneMatch=*`
+como último paso. El manifiesto guarda versión del contrato, checksum del
+origen, fuente, lote, conteo y ubicación de Parquet. Un reintento idéntico
+devuelve `already_processed`; un origen o contrato diferente falla sin
+sobrescribir lo publicado.
+
+No se usa `rename` para S3. Si falla una escritura o verificación antes del
+manifiesto, la partición puede quedar incompleta; no se considera publicada.
+Debe revisarse y recuperarse con el equipo antes de reintentar, sin borrar
+automáticamente los objetos. Los consumidores deben exigir `_published.json`
+y no consultar una partición incompleta. El crawler y la política de lectura
+de Bronze deben acordarse con Josue antes del despliegue.
+
+## Pruebas realizadas y pendientes
+
+El contenedor local fijado de Glue 5.0 ejecuta pruebas sintéticas sin red
+para el contrato de 17 fuentes, CSV, nulos, decimales, timestamp con offset de
+Bogotá, tres catálogos, metadatos y publicación S3 simulada. La simulación
+comprueba el manifiesto condicional y la idempotencia, sin escribir AWS.
+
+Verificación del 29 de noviembre: `uv run ruff check .` y
+`uv run ruff format --check .` pasaron; `uv run pytest` obtuvo 2 aprobadas y
+2 módulos Spark omitidos en Windows; `scripts/run_glue_local.ps1 -Mode test`
+obtuvo 19 aprobadas dentro de la imagen Glue 5.0.
+
+Quedan pendientes la revisión de IAM, la preparación del Glue Job por Josue,
+una corrida coordinada sobre S3 y la conciliación real de las 17 salidas
+Parquet contra Landing. No se ha ejecutado este nuevo job en AWS.
+El empaquetado del job debe incluir `historical.py`, `historical_schema.json`
+y `landing_contract.json` junto con `landing.py`.

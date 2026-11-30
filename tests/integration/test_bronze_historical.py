@@ -98,7 +98,7 @@ def test_rejects_lossy_or_invalid_values(spark, tmp_path, change):
         process_table(
             spark, source, tmp_path / "out", "detalle_factura", "2026-11-29T00:00:00Z"
         )
-    assert not (tmp_path / "out/fuente=detalle_factura/lote=historico").exists()
+    assert not (tmp_path / "out/fuente=detalle_factura/lote=historical").exists()
 
 
 def test_idempotence_conflicts_and_corruption(spark, tmp_path):

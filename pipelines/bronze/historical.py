@@ -78,17 +78,27 @@ def type_source(raw, table):
     return raw.select(*converted)
 
 
-def add_metadata(df, table, ingested_at):
-    fields = [f["name"] for f in CONTRACTS[table]["fields"]]
+def add_metadata(
+    df,
+    table,
+    ingested_at,
+    *,
+    origin="neon",
+    batch="historical",
+    fields=None,
+    ingestion_type="timestamp",
+):
+    if fields is None:
+        fields = [f["name"] for f in CONTRACTS[table]["fields"]]
     payload = F.to_json(
         F.struct(*[F.col(n) for n in fields]), {"ignoreNullFields": "false"}
     )
     return (
         df.withColumn("_hash_registro", F.sha2(payload, 256))
-        .withColumn("_origen", F.lit("neon"))
+        .withColumn("_origen", F.lit(origin))
         .withColumn("_fuente", F.lit(table))
-        .withColumn("_lote", F.lit("historico"))
-        .withColumn("_fecha_ingesta", F.lit(ingested_at).cast("timestamp"))
+        .withColumn("_lote", F.lit(batch))
+        .withColumn("_fecha_ingesta", F.lit(ingested_at).cast(ingestion_type))
     )
 
 
@@ -116,9 +126,9 @@ def process_table(spark, source, output, table, ingested_at):
         raise ValueError("Batch 03 is reserved for the final demonstration")
     spark.conf.set("spark.sql.session.timeZone", "UTC")
     spark.conf.set("spark.sql.ansi.enabled", "true")
-    target = output / f"fuente={table}" / "lote=historico"
+    target = output / f"fuente={table}" / "lote=historical"
     target.parent.mkdir(parents=True, exist_ok=True)
-    lock = target.parent / ".historico.lock"
+    lock = target.parent / ".historical.lock"
     lock.mkdir()  # Fail on concurrent execution, rather than race publication.
     stage = target.parent / f".staging-{uuid.uuid4().hex}"
     try:

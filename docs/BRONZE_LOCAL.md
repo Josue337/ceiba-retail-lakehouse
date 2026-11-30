@@ -2,7 +2,8 @@
 
 Este componente transforma una extracción CSV de las 14 tablas del histórico
 en Parquet. No ejecuta deduplicación, ni carga S3, ni modifica Neon. Es una
-implementación local que debe integrarse con el contrato de Landing de Josue.
+implementación local de referencia. El flujo oficial desde Landing se documenta
+en `docs/BRONZE_LANDING.md`.
 
 ## Entorno
 
@@ -81,7 +82,9 @@ omitidos en Windows porque ese entorno no contiene PySpark.
 
 ## Salida y recuperación
 
-Cada salida vive en `fuente=<tabla>/lote=historico/`. Incluye Parquet y un
+Cada salida nueva vive en `fuente=<tabla>/lote=historical/`. Las salidas locales
+previas con `lote=historico` son evidencia heredada y no se migran ni se
+publican en S3. Incluye Parquet y un
 archivo oculto para Spark, `_manifest.json`, con conteos y hashes de origen,
 esquema, pipeline y archivos Parquet. Los errores de conversión muestran
 columnas y cantidades, sin imprimir datos personales.
