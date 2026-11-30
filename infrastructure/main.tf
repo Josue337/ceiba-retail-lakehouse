@@ -28,3 +28,19 @@ module "security" {
 
   batch_control_table_arn = aws_dynamodb_table.batch_control.arn
 }
+
+module "glue" {
+  source = "./modules/glue"
+
+  name_prefix   = local.name_prefix
+  bucket_name   = module.storage.bucket_name
+  glue_role_arn = module.security.glue_role_arn
+
+  bronze_artifact_prefix = "artifacts/bronze/ee8e8c4"
+
+  depends_on = [
+    module.security,
+    aws_cloudwatch_log_group.glue_error,
+    aws_cloudwatch_log_group.glue_output
+  ]
+}
