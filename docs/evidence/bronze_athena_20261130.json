@@ -1,0 +1,109 @@
+{
+  "database": "ceiba_retail_lakehouse_dev_bronze",
+  "sources": {
+    "caja": {
+      "actual_rows": 1309,
+      "expected_rows": 1309,
+      "ddl_query_id": "c2a62a13-5fae-497e-8a75-51972232cb13",
+      "count_query_id": "c2363a0a-10da-4e0e-ba63-85957787df53"
+    },
+    "canal_venta": {
+      "actual_rows": 4,
+      "expected_rows": 4,
+      "ddl_query_id": "adf6bbb0-cc78-48b6-9a5a-fa1570ceab27",
+      "count_query_id": "6392afd6-0680-4d13-9aa1-673f4db86986"
+    },
+    "categoria": {
+      "actual_rows": 58,
+      "expected_rows": 58,
+      "ddl_query_id": "75763202-d329-4243-82e3-8e2eccb654c9",
+      "count_query_id": "dcc3cd71-6f83-40f4-bbb8-2d0a93ad2954"
+    },
+    "cliente": {
+      "actual_rows": 120011,
+      "expected_rows": 120011,
+      "ddl_query_id": "cf813c90-ac76-4859-8a7c-decd77b6c057",
+      "count_query_id": "109666dd-f45d-4525-b8c2-6958efb06658"
+    },
+    "detalle_factura": {
+      "actual_rows": 2360406,
+      "expected_rows": 2360406,
+      "ddl_query_id": "3046c39f-ddba-46c9-9e34-23f726665415",
+      "count_query_id": "1be7ef2d-cf03-4378-92a0-bf3b84542990"
+    },
+    "divipola_geografia": {
+      "actual_rows": 62,
+      "expected_rows": 62,
+      "ddl_query_id": "8da0a463-172e-483d-9e0e-a35f854471aa",
+      "count_query_id": "417a7a11-af39-4b3b-ace3-7f8d0f4ef9d2"
+    },
+    "factura": {
+      "actual_rows": 648246,
+      "expected_rows": 648246,
+      "ddl_query_id": "03187870-5cf7-405d-9690-f2462514fe3c",
+      "count_query_id": "4a10bc0a-eb96-4257-92e1-c0ea927801cc"
+    },
+    "festivos_colombia": {
+      "actual_rows": 72,
+      "expected_rows": 72,
+      "ddl_query_id": "92ff6f4d-03c2-47df-8e14-f475c135fe80",
+      "count_query_id": "1e1273ac-e1a1-4bce-9a74-3fc0843acaff"
+    },
+    "horario_tienda": {
+      "actual_rows": 1246,
+      "expected_rows": 1246,
+      "ddl_query_id": "583afa92-102d-4968-8bae-2adf8fe40628",
+      "count_query_id": "1565af8c-fd0b-464d-9a5a-55657cb5712c"
+    },
+    "marca": {
+      "actual_rows": 400,
+      "expected_rows": 400,
+      "ddl_query_id": "e32f9678-b31f-4c57-8cda-7752cb8371f2",
+      "count_query_id": "74b801fa-1e1b-4f45-9a0c-ac0f0fbabb38"
+    },
+    "medio_pago": {
+      "actual_rows": 7,
+      "expected_rows": 7,
+      "ddl_query_id": "9e71e3fd-4a65-4505-8cb8-6bd07da9cf42",
+      "count_query_id": "864bb928-b253-4150-b653-83e42cccf15f"
+    },
+    "metas_venta": {
+      "actual_rows": 151,
+      "expected_rows": 151,
+      "ddl_query_id": "910da766-a937-460e-9abe-e886769bc768",
+      "count_query_id": "8fb6fbea-0162-4e46-be4e-41c264a2cd33"
+    },
+    "pago_factura": {
+      "actual_rows": 673044,
+      "expected_rows": 673044,
+      "ddl_query_id": "7c828431-d7d9-428f-a1e3-b56cd3246c21",
+      "count_query_id": "ac935a1d-4675-49e5-a73d-38731e55c293"
+    },
+    "precio_producto": {
+      "actual_rows": 64008,
+      "expected_rows": 64008,
+      "ddl_query_id": "541a5e92-6d6c-4cb4-a3d4-f733c52583df",
+      "count_query_id": "91c454f4-bd40-4c7b-ab0c-86f2750f11a5"
+    },
+    "producto": {
+      "actual_rows": 3465,
+      "expected_rows": 3465,
+      "ddl_query_id": "f036271f-3181-4243-8938-60e5cdad9aa1",
+      "count_query_id": "59cc9ab8-c836-4b40-abd0-53f35a0f96af"
+    },
+    "tienda": {
+      "actual_rows": 150,
+      "expected_rows": 150,
+      "ddl_query_id": "c37cf02a-8975-4e50-832f-77c47821d085",
+      "count_query_id": "17ca9a31-61c3-41e9-9b4f-049eb58a751e"
+    },
+    "zona_comercial": {
+      "actual_rows": 8,
+      "expected_rows": 8,
+      "ddl_query_id": "6335f9d4-baca-4f4a-825e-056a3283fe3c",
+      "count_query_id": "a7e4bd01-8caf-4ea5-9591-753831dfafbf"
+    }
+  },
+  "total_rows": 3872647,
+  "status": "reconciled"
+}

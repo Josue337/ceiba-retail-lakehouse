@@ -2,11 +2,12 @@
 
 ## Estado
 
-El job AWS está desplegado. El primer piloto `canal_venta` del 29 de noviembre
-falló al publicar `_published.json` por una incompatibilidad de `botocore` con
-`IfNoneMatch` en `put_object`. El Parquet quedó sin manifiesto. La corrección
-local requiere un paquete nuevo; el prefijo `ee8e8c4` sigue siendo el artefacto
-anterior y no debe reutilizarse para repetir el piloto.
+El job AWS está desplegado. El piloto `canal_venta`, la corrida `all` y la
+conciliación física de 17 tablas en Athena terminaron correctamente el 30 de
+noviembre de 2026. Los fallos iniciales, sus correcciones y los ID de consulta
+están en `docs/BRONZE_AWS_EVIDENCE.md`. El prefijo `ee8e8c4` es el artefacto
+anterior y no debe reutilizarse; el ZIP vigente está bajo
+`artifacts/bronze/aa43a0f/`.
 
 ## Archivos para el job
 
@@ -39,8 +40,8 @@ recuperar el piloto: confundía el cambio de `nullable` al releer Parquet con
 una diferencia de contenido. El diagnóstico local verificó las cuatro filas
 con `exceptAll` en ambos sentidos y 0 diferencias.
 
-Josue debe ubicar ambos archivos bajo `artifacts/` en el bucket del proyecto,
-configurar un job de tipo Spark/PySpark con Glue 5.0 y usar:
+El job existente usa estos parámetros; al repetir pruebas se debe seleccionar
+el ZIP vigente y la fuente requerida:
 
 | Parámetro | Valor |
 |---|---|

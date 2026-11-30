@@ -67,14 +67,15 @@ crawler y la política de lectura de Bronze deben acordarse con Josue.
 El contenedor local fijado de Glue 5.0 ejecuta pruebas sintéticas sin red
 para el contrato de 17 fuentes, CSV, nulos, decimales, timestamp con offset de
 Bogotá, tres catálogos, metadatos y publicación S3 simulada. La simulación
-comprueba el manifiesto condicional y la idempotencia, sin escribir AWS.
+comprueba el manifiesto y la idempotencia, sin escribir AWS.
 
 Verificación inicial del 29 de noviembre: `uv run ruff check .` y
 `uv run ruff format --check .` pasaron; `uv run pytest` obtuvo 2 aprobadas y
 2 módulos Spark omitidos en Windows; `scripts/run_glue_local.ps1 -Mode test`
 obtuvo 19 aprobadas. Después de agregar el paquete y la conciliación de
-manifiestos, las pruebas locales más recientes dieron 4 aprobadas en Windows
-y 23 aprobadas en la imagen Glue 5.0.
+manifiestos, las pruebas locales llegaron a 4 aprobadas en Windows y 23 en la
+imagen Glue 5.0. Tras las correcciones del piloto, los controles actuales son
+8 aprobadas y 2 módulos Spark omitidos en Windows, y 31 aprobadas en Glue 5.0.
 
 El empaquetado reproducible y el procedimiento coordinado de despliegue están
 en `docs/BRONZE_GLUE_HANDOFF.md`. La reconciliación posterior de manifiestos
@@ -85,10 +86,9 @@ El piloto AWS del 29 de noviembre, run
 `jr_ad312126bb3bb0e05f12138b4959baec13f042f8197c7f7ce32c510a554e5b41`,
 terminó `Failed` tras 1 min 21 s: la comprobación de filas y checksum alcanzó
 la llamada a `put_object`, pero `botocore` rechazó `IfNoneMatch`. S3 contiene
-un Parquet de `canal_venta` y carece de `_published.json`; no se declara Bronze
-publicado todavía. También hubo avisos `cloudwatch:PutMetricData` denegado,
-ajenos a la excepción fatal, para informar a Josue. Quedan pendientes la
-recuperación del piloto, las 17 publicaciones y la conciliación real.
+un Parquet de `canal_venta` sin `_published.json` en ese momento. También hubo
+avisos `cloudwatch:PutMetricData` denegado, ajenos a la excepción fatal, para
+informar a Josue.
 
 El reintento `jr_337a558441c70963eb6c995520e5c28e5d9e575bc6f7ccfee9303c82fde5921b`
 también terminó `Failed`: la comparación estricta de `StructType` detectó
@@ -97,5 +97,9 @@ Se descargaron únicamente los cuatro registros de `canal_venta` para comparar
 en Glue 5.0 local: ambos esquemas tienen los mismos nombres y tipos, ambos
 conteos fueron 4 y `exceptAll` dio 0 filas en ambas direcciones. El código
 ahora compara nombres y tipos, además de todas las filas, para la recuperación.
+El tercer run recuperó el piloto y el run `all` publicó las 17 fuentes.
+Los 17 manifiestos suman 3.872.647 filas; Athena confirmó físicamente ese
+total con una consulta por tabla. Los run IDs, conteos y consultas están en
+`docs/BRONZE_AWS_EVIDENCE.md` y `docs/evidence/bronze_athena_20261130.json`.
 El empaquetado del job incluye `historical.py`, `historical_schema.json` y
 `landing_contract.json` junto con `landing.py`.
