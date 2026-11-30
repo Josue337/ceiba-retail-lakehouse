@@ -91,3 +91,13 @@ output "landing_crawler_arn" {
   description = "Landing crawler ARN"
   value       = aws_glue_crawler.landing.arn
 }
+
+output "bronze_job_name" {
+  description = "Bronze Glue Job name"
+  value       = module.glue.bronze_job_name
+}
+
+output "bronze_job_arn" {
+  description = "Bronze Glue Job ARN"
+  value       = module.glue.bronze_job_arn
+}
