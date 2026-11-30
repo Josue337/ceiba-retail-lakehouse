@@ -32,6 +32,15 @@ Silver debe perfilar primero las versiones completas, los empates de
 `updated_at` y la relación de detalles y pagos con cada versión. No se puede
 sumar el volumen de Bronze como ventas nuevas netas.
 
+Un segundo perfil detectó que las 161 repeticiones de clave dentro del lote
+01 son filas de cabecera idénticas. En el lote 02, 156 de las 160 repeticiones
+son filas JSON idénticas, pero cuatro claves tienen dos cabeceras con
+`subtotal`, `descuento` y `total` distintos y el mismo `updatedAt`. Las
+estructuras `detalle` y `pagos` no difieren en esas cuatro parejas. Hace
+falta definir con el equipo si se retienen ambas en cuarentena, se aplica
+una prioridad de fuente verificable o existe otra señal de orden. Elegir
+por orden de archivo o importe sería arbitrario.
+
 Las prioridades inmediatas son: (1) definir y probar Silver con datos reales de
 histórico + lotes 01/02; (2) construir Gold con resultados conciliados; (3)
 coordinar contratos de S3 y DW para llevar la implementación local a AWS.
