@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('test', 'historical', 'lote01')][string]$Mode = 'test',
+    [ValidateSet('test', 'historical', 'lote01', 'lote02')][string]$Mode = 'test',
     [string]$InputDirectory,
     [string]$OutputDirectory,
     [string]$IngestedAt,
@@ -26,8 +26,12 @@ if ($Mode -eq 'test') {
         throw 'Input, output and repository must be separate directories.'
     }
     New-Item -ItemType Directory -Path $outputPath -Force | Out-Null
-    if ($Mode -eq 'lote01' -and $Table) { throw 'Table is only supported for historical mode.' }
-    $scriptPath = if ($Mode -eq 'lote01') { 'pipelines/bronze/lote_01.py' } else { 'pipelines/bronze/historical.py' }
+    if ($Mode -ne 'historical' -and $Table) { throw 'Table is only supported for historical mode.' }
+    $scriptPath = switch ($Mode) {
+        'lote01' { 'pipelines/bronze/lote_01.py' }
+        'lote02' { 'pipelines/bronze/lote_02.py' }
+        default { 'pipelines/bronze/historical.py' }
+    }
     $dockerArgs += @('-e', 'PYTHONPATH=/workspace',
         '--mount', "type=bind,source=$inputPath,target=/input,readonly",
         '--mount', "type=bind,source=$outputPath,target=/output",

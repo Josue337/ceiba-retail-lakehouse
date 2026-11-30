@@ -17,6 +17,11 @@ from pipelines.bronze.historical import (  # noqa: E402
     type_source,
 )
 from pipelines.bronze.lote_01 import process as process_july  # noqa: E402
+from pipelines.bronze.lote_02 import (  # noqa: E402
+    SALES_SCHEMA,
+    flatten_child,
+    flatten_invoice,
+)
 
 
 @pytest.fixture(scope="module")
@@ -155,3 +160,64 @@ def test_july_csv_preserves_rows_and_is_idempotent(spark, tmp_path):
     assert parquet.first().descuento_linea is None
     assert parquet.first().precio_unitario == Decimal("1234567890.12")
     assert parquet.select("_lote").first()[0] == "01"
+
+
+def test_august_expands_details_and_payments_separately(spark, tmp_path):
+    import json
+
+    sale = {
+        "codTienda": "00001",
+        "prefijo": "FV02",
+        "numero": 1,
+        "cufe": None,
+        "fechaHora": "2026-08-01T00:00:00Z",
+        "numCaja": None,
+        "codCanal": "WEB",
+        "clienteTipoDoc": None,
+        "clienteNumDoc": None,
+        "subtotal": 10.0,
+        "descuento": 0.0,
+        "iva": 0.0,
+        "total": 10.0,
+        "estado": "E",
+        "updatedAt": "2026-08-01T00:00:00Z",
+        "detalle": [
+            {
+                "linea": i,
+                "sku": "SKU1",
+                "cantidad": 1.0,
+                "precioUnitario": 5.0,
+                "descuentoLinea": None,
+                "ivaLinea": 0.0,
+                "totalLinea": 5.0,
+            }
+            for i in (1, 2)
+        ],
+        "pagos": [
+            {
+                "secuencia": i,
+                "codMedioPago": "TDB",
+                "valor": 5.0,
+                "franquicia": None,
+                "cuotas": None,
+                "numAutorizacion": None,
+            }
+            for i in (1, 2)
+        ],
+    }
+    source = tmp_path / "sales.jsonl"
+    source.write_text(json.dumps(sale) + "\n")
+    sales = spark.read.schema(SALES_SCHEMA).json(str(source))
+    invoices = type_source(flatten_invoice(sales), "factura")
+    details = type_source(
+        flatten_child(sales, "detalle_factura", "detalle"), "detalle_factura"
+    )
+    payments = type_source(
+        flatten_child(sales, "pago_factura", "pagos"), "pago_factura"
+    )
+    assert invoices.count() == 1
+    assert details.count() == payments.count() == 2
+    assert sum(row.valor for row in payments.collect()) == Decimal("10.00")
+    assert {
+        (row.cod_tienda, row.prefijo, row.numero) for row in payments.collect()
+    } == {("00001", "FV02", 1)}
