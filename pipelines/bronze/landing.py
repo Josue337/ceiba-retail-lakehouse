@@ -2,7 +2,7 @@
 
 The job does not ingest Landing or create AWS resources. Glue receives an
 existing bucket and role from infrastructure. A partition is marked published
-by a conditional manifest object only after its Parquet is checked.
+    by a manifest object only after its Parquet is checked.
 """
 
 import argparse
@@ -104,7 +104,9 @@ def head_checksum(s3, bucket, key):
     return checksum
 
 
-def publish_source(spark, s3, bucket, name, spec, contract, contract_hash):
+def publish_source(
+    spark, s3, bucket, name, spec, contract, contract_hash, resume_existing=False
+):
     key = spec["relative_path"]
     if not key.startswith(f"landing/fuente={name}/") or ".." in key:
         raise ValueError("Invalid Landing path")
@@ -134,38 +136,51 @@ def publish_source(spark, s3, bucket, name, spec, contract, contract_hash):
             raise ValueError(f"Published source differs: {name}")
         return {"source": name, "status": "already_processed", "rows": existing["rows"]}
 
+    # A previous run may have completed Spark's write but failed to publish the
+    # marker. Recovery requires an explicit operator choice and a full data
+    # comparison; Spark on S3 does not always create an _SUCCESS object.
+    objects = s3.list_objects_v2(Bucket=bucket, Prefix=f"{prefix}/", MaxKeys=1)
+    completed_write = bool(objects.get("Contents"))
+    if completed_write and not resume_existing:
+        raise ValueError(f"Unpublished Bronze partition needs review: {name}")
+
     raw = read_landing(spark, f"s3://{bucket}/{key}", contract, spec).cache()
     try:
         count = raw.count()
         if count != spec["expected_records"]:
             raise ValueError(f"Landing count mismatch: {name}")
-        data = transform(spark, raw, name, spec, contract["partition_value"])
-        # The marker is the commit point. A failed write stays unpublished and
-        # requires inspection before a retry; it is never silently overwritten.
         uri = f"s3://{bucket}/{prefix}/"
-        data.write.mode("errorifexists").parquet(uri)
-        written = spark.read.parquet(uri).count()
+        data = transform(spark, raw, name, spec, contract["partition_value"])
+        if not completed_write:
+            data.write.mode("errorifexists").parquet(uri)
+        published = spark.read.parquet(uri)
+        written = published.count()
         if written != count or head_checksum(s3, bucket, key) != source_checksum:
             raise ValueError(f"Bronze verification failed: {name}")
+        if completed_write and (
+            # Parquet round trips can widen field nullability; field names,
+            # types, and every row still need to match exactly.
+            data.schema.simpleString() != published.schema.simpleString()
+            or data.exceptAll(published).limit(1).count()
+            or published.exceptAll(data).limit(1).count()
+        ):
+            raise ValueError(f"Unpublished Bronze data differs: {name}")
         manifest = {
             "identity": identity,
             "rows": written,
             "parquet_uri": uri,
             "run_id": run_id,
         }
-        try:
-            s3.put_object(
-                Bucket=bucket,
-                Key=manifest_key,
-                Body=json.dumps(manifest, sort_keys=True).encode(),
-                ContentType="application/json",
-                ServerSideEncryption="AES256",
-                IfNoneMatch="*",
-            )
-        except ClientError as error:
-            if error.response["Error"]["Code"] not in {"PreconditionFailed", "412"}:
-                raise
-            raise ValueError(f"Concurrent publication: {name}") from error
+        # Glue 5.0's bundled botocore does not accept IfNoneMatch on PutObject.
+        # The Terraform job is serialized (max_concurrent_runs=1), and the
+        # manifest is checked above before any write.
+        s3.put_object(
+            Bucket=bucket,
+            Key=manifest_key,
+            Body=json.dumps(manifest, sort_keys=True).encode(),
+            ContentType="application/json",
+            ServerSideEncryption="AES256",
+        )
         return {"source": name, "status": "processed", "rows": written}
     finally:
         raw.unpersist()
@@ -177,12 +192,18 @@ def parse_args(argv=None):
     parser.add_argument(
         "--source", choices=[*load_contract()[0]["sources"], "all"], default="all"
     )
+    parser.add_argument("--resume-existing", action="store_true")
     # Glue also passes its own job arguments (for example JOB_NAME and TempDir).
     args, glue_args = parser.parse_known_args(argv)
-    if any(arg.startswith(("--bucket", "--source")) for arg in glue_args):
+    if any(
+        arg.startswith(("--bucket", "--source", "--resume-existing"))
+        for arg in glue_args
+    ):
         parser.error("Unknown Bronze argument")
     if not args.bucket or "/" in args.bucket:
         raise ValueError("Invalid bucket")
+    if args.resume_existing and args.source == "all":
+        parser.error("Recovery requires a single source")
     return args
 
 
@@ -204,6 +225,7 @@ def main():
                 contract["sources"][name],
                 contract,
                 digest,
+                resume_existing=args.resume_existing,
             )
             total += report["rows"]
             print(json.dumps(report), flush=True)

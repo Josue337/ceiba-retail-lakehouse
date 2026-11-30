@@ -16,15 +16,21 @@ CONTRACT = (
 )
 
 
-def reconcile(s3, bucket, contract_bytes):
+def reconcile(s3, bucket, contract_bytes, source="all"):
     contract = json.loads(contract_bytes)
+    if source != "all" and source not in contract["sources"]:
+        raise ValueError(f"Unknown source: {source}")
     canonical = json.dumps(contract, sort_keys=True, separators=(",", ":")).encode()
     digest = hashlib.sha256(canonical).hexdigest()
     report = {"sources": {}, "total_rows": 0}
-    for name, spec in sorted(contract["sources"].items()):
+    names = sorted(contract["sources"]) if source == "all" else [source]
+    for name in names:
+        spec = contract["sources"][name]
         source_key = spec["relative_path"]
-        source = s3.head_object(Bucket=bucket, Key=source_key, ChecksumMode="ENABLED")
-        checksum = source.get("ChecksumSHA256")
+        landing_object = s3.head_object(
+            Bucket=bucket, Key=source_key, ChecksumMode="ENABLED"
+        )
+        checksum = landing_object.get("ChecksumSHA256")
         if not checksum:
             raise ValueError(f"Missing Landing checksum: {name}")
         prefix = f"bronze/fuente={name}/lote={spec['batch_id']}/"
@@ -52,10 +58,10 @@ def reconcile(s3, bucket, contract_bytes):
             raise ValueError(f"No Parquet objects published: {name}")
         report["sources"][name] = spec["expected_records"]
         report["total_rows"] += spec["expected_records"]
-    if (
-        len(report["sources"]) != contract["total_sources"]
-        or report["total_rows"] != contract["total_records"]
-    ):
+    expected_total = sum(
+        contract["sources"][name]["expected_records"] for name in names
+    )
+    if len(report["sources"]) != len(names) or report["total_rows"] != expected_total:
         raise ValueError("Bronze publication total mismatch")
     report["status"] = "manifest_reconciled"
     return report
@@ -64,11 +70,14 @@ def reconcile(s3, bucket, contract_bytes):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bucket", required=True)
+    parser.add_argument("--source", default="all")
     parser.add_argument("--profile")
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     session = boto3.Session(profile_name=args.profile, region_name="us-east-2")
-    report = reconcile(session.client("s3"), args.bucket, CONTRACT.read_bytes())
+    report = reconcile(
+        session.client("s3"), args.bucket, CONTRACT.read_bytes(), args.source
+    )
     encoded = json.dumps(report, indent=2) + "\n"
     if args.report:
         args.report.write_text(encoded, encoding="utf-8")

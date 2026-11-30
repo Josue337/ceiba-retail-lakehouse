@@ -1,0 +1,23 @@
+{
+  "sources": {
+    "caja": 1309,
+    "canal_venta": 4,
+    "categoria": 58,
+    "cliente": 120011,
+    "detalle_factura": 2360406,
+    "divipola_geografia": 62,
+    "factura": 648246,
+    "festivos_colombia": 72,
+    "horario_tienda": 1246,
+    "marca": 400,
+    "medio_pago": 7,
+    "metas_venta": 151,
+    "pago_factura": 673044,
+    "precio_producto": 64008,
+    "producto": 3465,
+    "tienda": 150,
+    "zona_comercial": 8
+  },
+  "total_rows": 3872647,
+  "status": "manifest_reconciled"
+}
