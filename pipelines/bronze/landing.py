@@ -158,7 +158,9 @@ def publish_source(
         if written != count or head_checksum(s3, bucket, key) != source_checksum:
             raise ValueError(f"Bronze verification failed: {name}")
         if completed_write and (
-            data.schema != published.schema
+            # Parquet round trips can widen field nullability; field names,
+            # types, and every row still need to match exactly.
+            data.schema.simpleString() != published.schema.simpleString()
             or data.exceptAll(published).limit(1).count()
             or published.exceptAll(data).limit(1).count()
         ):

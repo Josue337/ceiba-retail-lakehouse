@@ -89,5 +89,13 @@ un Parquet de `canal_venta` y carece de `_published.json`; no se declara Bronze
 publicado todavía. También hubo avisos `cloudwatch:PutMetricData` denegado,
 ajenos a la excepción fatal, para informar a Josue. Quedan pendientes la
 recuperación del piloto, las 17 publicaciones y la conciliación real.
+
+El reintento `jr_337a558441c70963eb6c995520e5c28e5d9e575bc6f7ccfee9303c82fde5921b`
+también terminó `Failed`: la comparación estricta de `StructType` detectó
+`nullable` distinto en `_origen`, `_fuente` y `_lote` al releer Parquet.
+Se descargaron únicamente los cuatro registros de `canal_venta` para comparar
+en Glue 5.0 local: ambos esquemas tienen los mismos nombres y tipos, ambos
+conteos fueron 4 y `exceptAll` dio 0 filas en ambas direcciones. El código
+ahora compara nombres y tipos, además de todas las filas, para la recuperación.
 El empaquetado del job incluye `historical.py`, `historical_schema.json` y
 `landing_contract.json` junto con `landing.py`.

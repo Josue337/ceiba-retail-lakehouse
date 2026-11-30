@@ -17,10 +17,10 @@ uv run python scripts/build_bronze_glue_bundle.py --output <directorio-nuevo>
 ```
 
 El resultado contiene `ceiba_bronze_job.py` y `ceiba_bronze_lib.zip`, con
-hashes SHA-256 informados por el script. El ZIP corregido generado el 29 de
-noviembre está en `../ceiba-data-local/bronze-glue-bundle-20261129-pilot-fix/`;
+hashes SHA-256 informados por el script. El ZIP corregido vigente está en
+`../ceiba-data-local/bronze-glue-bundle-20261130-pilot-recovery-v2/`;
 su SHA-256 es
-`ef6c8f2ed3eb129ecb9d2050da21dbf4d52356b25934f9c4cc1d565e22c31043`.
+`d37c04779cf0c4556c5b85e7936f3ffccad5712b67970352149d043b72298dab`.
 El ZIP incluye el contrato oficial de
 Landing, el esquema tipado histórico y el código Bronze. No contiene datos,
 credenciales ni un dump PostgreSQL. La generación falla si el directorio ya
@@ -33,6 +33,11 @@ de los últimos ajustes del job. SHA-256 de `ceiba_bronze_job.py`:
 SHA-256 de `ceiba_bronze_lib.zip`:
 `4cf53ecc295d0b4ebafccd1865810ba583a508152a58da86e74eae9bb037e8a7`.
 Josue puede generar los mismos archivos desde esta rama y comparar sus hashes.
+
+El ZIP intermedio del 29 de noviembre (`ef6c8f2e...e22c31043`) no sirve para
+recuperar el piloto: confundía el cambio de `nullable` al releer Parquet con
+una diferencia de contenido. El diagnóstico local verificó las cuatro filas
+con `exceptAll` en ambos sentidos y 0 diferencias.
 
 Josue debe ubicar ambos archivos bajo `artifacts/` en el bucket del proyecto,
 configurar un job de tipo Spark/PySpark con Glue 5.0 y usar:

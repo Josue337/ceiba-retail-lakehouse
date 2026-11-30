@@ -14,6 +14,7 @@ pytest.importorskip("pyspark", reason="Run Spark tests in the Glue container")
 
 from botocore.exceptions import ClientError  # noqa: E402
 from pyspark.sql import SparkSession  # noqa: E402
+from pyspark.sql.types import StringType, StructField, StructType  # noqa: E402
 
 from pipelines.bronze import landing  # noqa: E402
 from scripts.build_bronze_glue_bundle import build  # noqa: E402
@@ -204,7 +205,7 @@ class FakeS3:
 
 
 class FakeData:
-    schema = "same-schema"
+    schema = StructType([StructField("value", StringType(), True)])
 
     def __init__(self, s3=None, rows=1):
         self.s3 = s3
@@ -333,3 +334,29 @@ def test_different_parquet_stays_unpublished(monkeypatch):
 def test_recovery_rejects_all_sources():
     with pytest.raises(SystemExit):
         landing.parse_args(["--bucket", "test-bucket", "--resume-existing"])
+
+
+def test_parquet_nullability_does_not_block_matching_data(monkeypatch):
+    contract, digest = landing.load_contract()
+    spec = {**contract["sources"]["canal_venta"], "expected_records": 1}
+    s3 = FakeS3()
+    prefix = "bronze/fuente=canal_venta/lote=historical/"
+    s3.objects[f"{prefix}part-0.parquet"] = b"data"
+    monkeypatch.setattr(landing, "read_landing", lambda *args: FakeData())
+
+    class NonNullableData(FakeData):
+        schema = StructType([StructField("value", StringType(), False)])
+
+    monkeypatch.setattr(landing, "transform", lambda *args: NonNullableData())
+    report = landing.publish_source(
+        FakeSpark(),
+        s3,
+        "test-bucket",
+        "canal_venta",
+        spec,
+        contract,
+        digest,
+        resume_existing=True,
+    )
+    assert report["rows"] == 1
+    assert s3.writes == [f"{prefix}_published.json"]
