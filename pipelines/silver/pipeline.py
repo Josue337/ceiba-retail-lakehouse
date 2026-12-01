@@ -1,0 +1,80 @@
+"""Coordinate Silver candidate preparation and diagnostics."""
+
+from pipelines.silver.catalogs import normalize_catalogs
+from pipelines.silver.consolidation import consolidate
+from pipelines.silver.historical_reader import read_historical
+from pipelines.silver.materialization import (
+    materialize_batch,
+    verify_staging,
+)
+from pipelines.silver.parquet_reader import (
+    read_materialized_batch,
+)
+
+
+def prepare_candidates(historical, lote_01, lote_02):
+    result = consolidate(
+        historical["operational"],
+        lote_01,
+        lote_02,
+        historical["catalogs"],
+    )
+
+    result["catalogs"] = normalize_catalogs(
+        result.pop("catalogs_pending_normalization")
+    )
+
+    return result
+
+
+def prepare_from_bronze(
+    spark,
+    s3,
+    bronze_control,
+    bucket,
+    owner,
+    historical_inventory,
+):
+    if spark.conf.get("spark.sql.session.timeZone") != "UTC":
+        raise ValueError("Spark session timezone must be UTC")
+
+    if spark.conf.get("spark.sql.ansi.enabled") != "true":
+        raise ValueError("Spark ANSI mode is required")
+
+    historical = read_historical(spark, historical_inventory)
+
+    batches = {}
+    materializations = {}
+
+    for batch_id in ("lote_01", "lote_02"):
+        staged = materialize_batch(
+            s3,
+            bronze_control,
+            batch_id,
+            bucket,
+            owner,
+        )
+
+        materializations[batch_id] = staged
+
+        batches[batch_id] = read_materialized_batch(
+            spark,
+            s3,
+            bucket,
+            owner,
+            staged,
+        )
+
+    result = prepare_candidates(
+        historical,
+        batches["lote_01"],
+        batches["lote_02"],
+    )
+
+    for staged in materializations.values():
+        verify_staging(s3, bucket, owner, staged)
+
+    result["materializations"] = materializations
+    result["publication_ready"] = False
+
+    return result
