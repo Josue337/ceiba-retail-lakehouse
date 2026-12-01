@@ -199,6 +199,59 @@ argumentos. Luego deberá recuperar esa versión exacta del manifiesto, verifica
 el checksum sobre sus bytes y consumir las versiones de datos declaradas en
 `files`. La implementación del job corresponde a Juan.
 
+## Cierre de publicación Landing — 2026-12-01
+
+Los resultados de esta sección fueron reportados por el operador. No se
+volvieron a consultar recursos AWS durante la actualización documental. La
+evidencia estructurada está en
+`docs/evidence/incremental-landing-validation.json`.
+
+| Lote | Archivos | Registros raíz Landing | Bytes | Ingested at UTC | Batch SHA-256 | Manifest key | Manifest version | Manifest SHA-256 |
+|---|---:|---:|---:|---|---|---|---|---|
+| lote_01, julio 2026 | 4 CSV | 236279 | 19285088 | `2026-12-01T20:52:25+00:00` | `070497de4791b4824ba5e6c122f6e1903811ec80ec5aed95c5baf9644a2e58fd` | `artifacts/manifests/incremental/lote=01/_published.json` | `URnU0ZUDQQeswB4afCR2eR8.y7CEK1R9` | `4795f260d0e82c1bfeaab1fe4c222760f7ba54befc258c3a211574a08c2ca737` |
+| lote_02, agosto 2026 | 2 JSONL | 42832 | 45069838 | `2026-12-01T21:00:07+00:00` | `4cc98343b92e3f13dec597e37e94343aca6e1067bb841b6ac9150ee39a16b4fc` | `artifacts/manifests/incremental/lote=02/_published.json` | `MVNqcTFq.Kl.zQfEdzRV5BNWPzD7uS75` | `d44f62ab8d04fe895ff3e1bab654599e0850bba3b90424a5dce2af63772b1eec` |
+
+El operador reportó estado DynamoDB `PUBLISHED`, intento 1, cifrado S3 AES256
+y versionado habilitado para ambos lotes. La conciliación de manifiestos y
+checksums contra resultados locales fue reportada como `RECONCILIATION PASSED`.
+Una segunda ejecución secuencial reportó `ALREADY_PUBLISHED`, con archivos,
+manifiesto y control sin cambios. Esto documenta idempotencia secuencial y no
+constituye garantía absoluta ante ejecuciones concurrentes.
+
+El consolidado reportado es 6 archivos, 279111 registros raíz y 64354926
+bytes. Para lote_02 se reportan 2622 clientes, 40210 facturas, 150755 detalles
+anidados y 41725 pagos anidados. Los 235312 registros normalizados de lote_02 y
+los 471591 registros Bronze incrementales consolidados son conteos esperados
+antes de deduplicación, no conteos físicos remotos ni resultados de ejecución
+Bronze. No se recontaron físicamente los objetos remotos.
+
+Las capturas locales de idempotencia de ambos lotes fueron verificadas
+posteriormente desde WSL. Las seis comparaciones antes/después confirmaron
+que los archivos, manifiestos y registros de control permanecieron sin cambios.
+Los resultados se registraron en el JSON de evidencia sin consultar nuevamente
+AWS.
+
+### Prerrequisitos del handoff a Bronze
+
+Juan debe recibir el `batch_id`, `--bucket`, `--manifest-key`,
+`--manifest-version-id`, `--manifest-sha256` y `--control-table` para cada
+lote. Glue debe comprobar el registro DynamoDB
+`(batch_id, stage=landing)`, su estado `PUBLISHED` y las tres referencias del
+manifiesto. Debe leer el manifiesto y cada objeto desde el `version_id`
+registrado y comprobar sus checksums antes de procesar.
+
+La política IAM de Glue requiere `s3:GetObjectVersion` sobre los objetos de
+datos y manifiestos autorizados, además de `s3:GetObject` donde la lectura
+actual o los metadatos lo requieran. También necesita `dynamodb:GetItem` en la
+tabla de control, acotado a los lotes 01 y 02 con `dynamodb:LeadingKeys` si la
+política efectiva lo permite. La política Terraform inspeccionada contiene
+`s3:GetObject` y no muestra `s3:GetObjectVersion`. Josue debe revisar ese
+permiso antes de la ejecución Glue.
+
+Este cierre cubre Landing. Bronze incremental, Silver, Gold, Neon DW y el
+endpoint REST siguen pendientes de implementación o verificación. El lote 03
+permanece reservado para la demostración.
+
 ## Ejemplos completos de manifiestos sintéticos
 
 Los tamaños, conteos, checksums y versiones corresponden a ejemplos

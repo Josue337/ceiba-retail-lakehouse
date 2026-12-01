@@ -258,3 +258,53 @@ is pending verification.
 
 Batch 03 remains unprocessed before the final demonstration. No AWS operations
 were performed as part of this documentation update.
+
+## Incremental Landing publication — 2026-12-01
+
+Status: PUBLISHED — operator-reported results; this documentation update did
+not query AWS.
+
+- Region: us-east-2.
+- Contract and schema versions: 1.0.0.
+- Contract SHA-256: `134d160bf50cbfaae6d4fae69e54447a1dd07f5af2df12e47c621bd666362fcf`.
+- Both Landing control items were reported as `PUBLISHED`, attempt 1.
+- The operator reported reconciliation passed and a sequential second run
+  returned `ALREADY_PUBLISHED`, with files, manifest and control unchanged.
+- This is sequential idempotency evidence. It does not prove absolute
+  exclusion under concurrent execution.
+
+| Batch | Source period | Landing records | Bytes | Ingested at (UTC) | Batch SHA-256 | Manifest key | Manifest version | Manifest SHA-256 |
+|---|---|---:|---:|---|---|---|---|---|
+| lote_01 | 2026-07 | 236279 | 19285088 | 2026-12-01T20:52:25+00:00 | `070497de4791b4824ba5e6c122f6e1903811ec80ec5aed95c5baf9644a2e58fd` | `artifacts/manifests/incremental/lote=01/_published.json` | `URnU0ZUDQQeswB4afCR2eR8.y7CEK1R9` | `4795f260d0e82c1bfeaab1fe4c222760f7ba54befc258c3a211574a08c2ca737` |
+| lote_02 | 2026-08 | 42832 root records | 45069838 | 2026-12-01T21:00:07+00:00 | `4cc98343b92e3f13dec597e37e94343aca6e1067bb841b6ac9150ee39a16b4fc` | `artifacts/manifests/incremental/lote=02/_published.json` | `MVNqcTFq.Kl.zQfEdzRV5BNWPzD7uS75` | `d44f62ab8d04fe895ff3e1bab654599e0850bba3b90424a5dce2af63772b1eec` |
+
+The operator-reported consolidated Landing total is 6 original files,
+279111 root records and 64354926 bytes. Lote 02 has 2622 customer records,
+40210 invoice records, 150755 nested detail records and 41725 nested payment
+records. Its expected Bronze-normalized count is 235312. The consolidated
+expected Bronze incremental count before deduplication is 471591.
+
+The evidence reconciles local results and manifest checksums. Remote records
+were not physically recounted. The validation details and provenance are in
+`docs/evidence/incremental-landing-validation.json`.
+
+This milestone closes Landing publication only. Incremental Bronze execution
+and reconciliation, Silver, Gold, Neon DW and endpoint integration remain
+pending verification.
+
+### Handoff and prerequisites for point 167
+
+- Give Juan the exact manifest key, version and SHA-256 for each lot, plus
+  batch ID and control-table name.
+- Glue must confirm the `(batch_id, stage=landing)` item is `PUBLISHED` and
+  that its manifest key, version and SHA-256 match before consuming data.
+- Read manifest and source objects by their recorded S3 versions.
+- The current Glue IAM policy grants `s3:GetObject` on Landing, but the
+  repository policy reviewed for this milestone does not show
+  `s3:GetObjectVersion`. Josue must review and provision narrowly scoped
+  version-read access before Glue reads exact versions.
+- Grant the Glue consumer `dynamodb:GetItem` on the control table, restricted
+  to the two batch keys where supported.
+- Landing publication and sequential idempotency were reported. Glue
+  incremental Bronze processing is a separate milestone and has not been
+  declared complete.
