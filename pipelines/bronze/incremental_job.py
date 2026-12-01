@@ -45,8 +45,13 @@ def parse_args(argv=None):
     parser.add_argument("--manifest-version-id", required=True)
     parser.add_argument("--manifest-sha256", required=True)
     parser.add_argument("--control-table", required=True)
+    parser.add_argument("--etl-control-table", required=True)
 
     args, _ = parser.parse_known_args(argv)
+
+    if args.control_table == args.etl_control_table:
+        parser.error("Landing and ETL control tables must be different")
+
     return args
 
 
@@ -171,13 +176,16 @@ def verify_published(s3, reference, owner, item, expected):
     }
 
 
-def run(spark, s3, table, reference):
-    """Process and publish one verified incremental batch."""
+def run(spark, s3, landing_table, etl_table, reference):
+    """Process a verified batch using isolated control tables."""
+    if landing_table is etl_table or landing_table.name == etl_table.name:
+        raise ValueError("Landing and ETL control tables must be different")
+
     from pipelines.bronze.incremental_distributed import (
         transform_verified_batch,
     )
 
-    manifest, landing = read_published_manifest(s3, table, reference)
+    manifest, landing = read_published_manifest(s3, landing_table, reference)
 
     owner = landing["destination_owner"]
 
@@ -193,7 +201,7 @@ def run(spark, s3, table, reference):
         raise ValueError("Bucket versioning is required")
 
     control = BronzeControl(
-        table,
+        etl_table,
         reference,
         manifest["batch_sha256"],
         owner,
@@ -209,7 +217,7 @@ def run(spark, s3, table, reference):
         item = control.renew(item)
 
     try:
-        verified, sources = read_published_batch(s3, table, reference)
+        verified, sources = read_published_batch(s3, landing_table, reference)
 
         if verified != manifest:
             raise ValueError("Landing manifest changed")
@@ -307,14 +315,15 @@ def main():
         region_name="us-east-2",
     )
 
-    table = dynamodb.Table(args.control_table)
+    landing_table = dynamodb.Table(args.control_table)
+    etl_table = dynamodb.Table(args.etl_control_table)
 
     spark = SparkSession.builder.appName("ceiba-bronze-incremental").getOrCreate()
 
     spark.sparkContext.setLogLevel("ERROR")
 
     try:
-        result = run(spark, s3, table, reference)
+        result = run(spark, s3, landing_table, etl_table, reference)
         print(json.dumps(result), flush=True)
     finally:
         spark.stop()
