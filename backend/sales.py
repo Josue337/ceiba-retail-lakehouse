@@ -1,7 +1,101 @@
-def get_sales_summary() -> dict:
+"""Query approved warehouse sales indicators."""
+
+from datetime import date
+
+from backend.database import connect_database
+
+ALLOWED_FILTERS = {
+    "startDate",
+    "endDate",
+    "city",
+    "storeId",
+}
+
+
+def parse_filters(params):
+    if params is None:
+        params = {}
+
+    if not isinstance(params, dict):
+        raise ValueError("Invalid query parameters")
+
+    if set(params) - ALLOWED_FILTERS:
+        raise ValueError("Unsupported filter")
+
+    def parse_date(name):
+        value = params.get(name)
+
+        if value is None:
+            return None
+
+        if not isinstance(value, str):
+            raise ValueError("Invalid date")
+
+        parsed = date.fromisoformat(value)
+
+        if parsed.isoformat() != value:
+            raise ValueError("Expected YYYY-MM-DD date")
+
+        return parsed
+
+    def parse_text(name):
+        value = params.get(name)
+
+        if value is None:
+            return None
+
+        if not isinstance(value, str):
+            raise ValueError("Invalid text filter")
+
+        value = value.strip()
+
+        if not value or len(value) > 100 or "\x00" in value:
+            raise ValueError("Invalid text filter")
+
+        return value
+
+    start = parse_date("startDate")
+    end = parse_date("endDate")
+
+    if start and end and start > end:
+        raise ValueError("Invalid date range")
+
+    return (
+        start,
+        end,
+        parse_text("city"),
+        parse_text("storeId"),
+    )
+
+
+def get_sales_summary(filters):
+    with connect_database() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    total_sales,
+                    invoice_count,
+                    average_ticket,
+                    customer_count
+                FROM dw.sales_summary(
+                    %s::date,
+                    %s::date,
+                    %s::text,
+                    %s::text
+                )
+                """,
+                filters,
+            )
+
+            row = cursor.fetchone()
+
+            if row is None:
+                raise RuntimeError("Sales summary unavailable")
+
     return {
-        "totalSales": 1500000,
-        "invoiceCount": 50,
-        "averageTicket": 30000,
-        "customerCount": 42,
+        "totalSales": float(row[0]),
+        "invoiceCount": int(row[1]),
+        "averageTicket": float(row[2]),
+        "customerCount": int(row[3]),
     }
