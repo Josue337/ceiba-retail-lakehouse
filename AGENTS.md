@@ -78,6 +78,14 @@ Do not process lote_03 before the final demonstration.
 - Update project documentation.
 - Preserve individual contribution authorship.
 - Review PROJECT_STATUS.md before starting a task.
+- Current team responsibilities and coordination: see
+  `docs/architecture/team-responsibilities.md`.
+- Josue owns cloud infrastructure, ingestion, security, orchestration,
+  deployments and budget control. Juan David Guzman Perez owns Bronze
+  maintenance, data transformations, dimensional modeling, DW SQL/publication,
+  backend/API functionality, frontend and functional tests.
+- Coordinate shared data contracts and deployment interfaces before changing
+  them; document decisions and keep each contributor's work attributable.
 
 ## Infrastructure
 

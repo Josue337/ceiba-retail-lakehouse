@@ -61,7 +61,9 @@ transaccionales.
 - AGENTS.md: instrucciones de ingeniería.
 - CONTRIBUTING.md: flujo de colaboración.
 - PROJECT_STATUS.md: estado del proyecto.
+- docs/architecture/team-responsibilities.md: responsabilidades y coordinación del equipo.
 
 ## Estado
 
-Proyecto en desarrollo.
+Fase 2 en curso desde el 1 de diciembre de 2026. Consultar
+`PROJECT_STATUS.md` para el estado y las prioridades vigentes.
