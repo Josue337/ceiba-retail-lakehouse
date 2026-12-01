@@ -940,3 +940,164 @@ def test_family_invalid_child_key(spark, table, column, data_type):
             details,
             payments,
         )
+
+
+def synthetic_family_issues(spark):
+    return spark.createDataFrame(
+        [
+            ("TEST01", "FV", 100, "01", "DETAIL_CONFLICT"),
+            ("TEST01", "FV", 100, "02", "PAYMENT_CONFLICT"),
+            ("TEST01", "FV", 100, "02", "INVOICE_CONFLICT"),
+        ],
+        """
+        cod_tienda string,
+        prefijo string,
+        numero bigint,
+        _lote string,
+        reason string
+        """,
+    )
+
+
+def test_quality_summary_multiple_reasons(spark):
+    from pipelines.silver.family_quality import (
+        summarize_family_issues,
+    )
+
+    issues = synthetic_family_issues(spark)
+
+    rows = summarize_family_issues(issues).collect()
+
+    assert len(rows) == 1
+
+    row = rows[0]
+
+    assert row.reasons == [
+        "DETAIL_CONFLICT",
+        "INVOICE_CONFLICT",
+        "PAYMENT_CONFLICT",
+    ]
+
+    assert row.affected_batches == ["01", "02"]
+    assert row.issue_count == 3
+
+
+@pytest.mark.parametrize(
+    "table",
+    ["factura", "detalle_factura", "pago_factura"],
+)
+def test_quality_split_preserves_records(spark, table):
+    from pipelines.silver.family_quality import (
+        split_by_family_issues,
+    )
+
+    builders = {
+        "factura": invoice,
+        "detalle_factura": invoice_detail,
+        "pago_factura": invoice_payment,
+    }
+
+    builder = builders[table]
+
+    affected = builder(spark, number=100)
+    unaffected = builder(spark, number=200)
+
+    source = affected.unionByName(unaffected)
+
+    result = split_by_family_issues(
+        source,
+        synthetic_family_issues(spark),
+    )
+
+    review = result["requires_review"]
+    clean = result["without_detected_issues"]
+
+    assert review.collect() == affected.collect()
+    assert clean.collect() == unaffected.collect()
+
+    assert review.schema == source.schema
+    assert clean.schema == source.schema
+
+    assert review.count() + clean.count() == source.count()
+
+
+def test_quality_split_preserves_duplicate_records(spark):
+    from pipelines.silver.family_quality import (
+        split_by_family_issues,
+    )
+
+    row = invoice_detail(spark)
+
+    source = row.unionByName(row)
+
+    result = split_by_family_issues(
+        source,
+        synthetic_family_issues(spark),
+    )
+
+    assert result["requires_review"].count() == 2
+
+    assert result["without_detected_issues"].count() == 0
+
+
+def test_quality_split_uses_complete_key(spark):
+    from pipelines.silver.family_quality import (
+        split_by_family_issues,
+    )
+
+    source = invoice(
+        spark,
+        store="TEST02",
+        number=100,
+    )
+
+    result = split_by_family_issues(
+        source,
+        synthetic_family_issues(spark),
+    )
+
+    assert result["requires_review"].count() == 0
+
+    assert result["without_detected_issues"].collect() == source.collect()
+
+
+def test_quality_split_empty_issues(spark):
+    from pipelines.silver.family_quality import (
+        split_by_family_issues,
+    )
+
+    source = invoice(spark)
+
+    issues = synthetic_family_issues(spark).limit(0)
+
+    result = split_by_family_issues(source, issues)
+
+    assert result["requires_review"].count() == 0
+
+    assert result["without_detected_issues"].collect() == source.collect()
+
+
+def test_quality_classifies_all_anomaly_sources(spark):
+    from pipelines.silver.family_quality import (
+        ANOMALY_SOURCES,
+        family_issues,
+    )
+
+    source = invoice(spark, batch="02")
+
+    diagnostics = {name: source.unionByName(source) for name in ANOMALY_SOURCES}
+
+    rows = family_issues(diagnostics).collect()
+
+    assert len(rows) == 6
+
+    assert {row.reason for row in rows} == {
+        "INVOICE_CONFLICT",
+        "AMBIGUOUS_PARENT_BATCH",
+        "DETAIL_CONFLICT",
+        "PAYMENT_CONFLICT",
+        "ORPHAN_DETAIL",
+        "ORPHAN_PAYMENT",
+    }
+
+    assert {row._lote for row in rows} == {"02"}
