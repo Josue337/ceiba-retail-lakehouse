@@ -316,6 +316,8 @@ def test_parse_glue_arguments(reference):
             reference.manifest_sha256,
             "--control-table",
             "ceiba-test-batches",
+            "--etl-control-table",
+            "ceiba-test-etl-batches",
             "--JOB_NAME",
             "ceiba-bronze-incremental",
         ]
@@ -324,6 +326,7 @@ def test_parse_glue_arguments(reference):
     assert args.bucket == BUCKET
     assert args.batch_id == BATCH
     assert args.control_table == "ceiba-test-batches"
+    assert args.etl_control_table == "ceiba-test-etl-batches"
 
 
 @pytest.mark.parametrize(
@@ -388,5 +391,133 @@ def test_reject_invalid_publication(s3, reference, field, value):
             item,
             {"cliente": 1},
         )
+
+    s3.put_object.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "etl_name",
+    [None, "ceiba-test-batches"],
+)
+def test_reject_invalid_control_arguments(reference, etl_name):
+    argv = [
+        "--bucket",
+        BUCKET,
+        "--batch-id",
+        BATCH,
+        "--manifest-key",
+        reference.manifest_key,
+        "--manifest-version-id",
+        reference.manifest_version_id,
+        "--manifest-sha256",
+        reference.manifest_sha256,
+        "--control-table",
+        "ceiba-test-batches",
+    ]
+
+    if etl_name is not None:
+        argv.extend(["--etl-control-table", etl_name])
+
+    with pytest.raises(SystemExit) as error:
+        parse_args(argv)
+
+    assert error.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "alteration",
+    [None, "content", "version"],
+)
+def test_manifest_integrity_roundtrip(s3, reference, alteration):
+    from io import BytesIO
+
+    from pipelines.bronze.incremental_reader import read_versioned_object
+
+    manifest = {
+        "schema_version": "1.0.0",
+        "batch_id": BATCH,
+        "batch_sha256": "c" * 64,
+        "landing_manifest_key": reference.manifest_key,
+        "landing_manifest_version_id": reference.manifest_version_id,
+        "landing_manifest_sha256": reference.manifest_sha256,
+        "execution_id": TOKEN,
+        "stage": "bronze",
+        "status": "PUBLISHED",
+        "total_rows": 1,
+        "tables": [
+            {
+                "table": "cliente",
+                "rows": 1,
+                "parquet_uri": f"s3://{BUCKET}/{PREFIX}",
+                "objects": parquet_inventory(s3, BUCKET, OWNER, PREFIX),
+            }
+        ],
+    }
+
+    key = PREFIX.removesuffix("fuente=cliente/") + "_published.json"
+    stored = {}
+
+    def put_object(**kwargs):
+        stored["body"] = kwargs["Body"]
+        return {"VersionId": "bronze-version-01"}
+
+    def get_object(**kwargs):
+        assert kwargs["Bucket"] == BUCKET
+        assert kwargs["Key"] == key
+        assert kwargs["ExpectedBucketOwner"] == OWNER
+        assert kwargs["VersionId"] == "bronze-version-01"
+
+        return {
+            "Body": BytesIO(stored["body"]),
+            "VersionId": stored.get("version", "bronze-version-01"),
+            "ContentLength": len(stored["body"]),
+            "ServerSideEncryption": "AES256",
+        }
+
+    s3.put_object.side_effect = put_object
+    s3.get_object.side_effect = get_object
+
+    metadata = publish_manifest(s3, BUCKET, OWNER, key, manifest)
+
+    assert metadata["manifest_sha256"] == digest(canonical_json(manifest))
+
+    assert metadata["manifest_version_id"] == "bronze-version-01"
+
+    verified = read_versioned_object(
+        s3,
+        bucket=BUCKET,
+        owner=OWNER,
+        key=key,
+        version_id=metadata["manifest_version_id"],
+        sha256=metadata["manifest_sha256"],
+        max_bytes=1024 * 1024,
+    )
+
+    assert verified == canonical_json(manifest)
+
+    item = {
+        **metadata,
+        "batch_sha256": manifest["batch_sha256"],
+    }
+
+    if alteration == "content":
+        stored["body"] = stored["body"].replace(
+            b'"total_rows":1',
+            b'"total_rows":9',
+        )
+
+    if alteration == "version":
+        stored["version"] = "unexpected-version"
+
+    s3.put_object.reset_mock()
+
+    if alteration is None:
+        result = verify_published(s3, reference, OWNER, item, {"cliente": 1})
+
+        assert result["status"] == "ALREADY_PUBLISHED"
+        assert result["rows"] == 1
+    else:
+        with pytest.raises(ValueError):
+            verify_published(s3, reference, OWNER, item, {"cliente": 1})
 
     s3.put_object.assert_not_called()

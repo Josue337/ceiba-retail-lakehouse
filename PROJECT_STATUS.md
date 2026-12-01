@@ -106,8 +106,9 @@ been verified and remains pending.
 
 ## Next step
 
-Cloud Engineering proceeds with provisioning the Neon Data Warehouse. Juan
-David Guzman Perez owns dimensional modeling, DW SQL and data publication.
+Cloud Engineering is preparing the Neon Data Warehouse security changes for
+Terraform Plan review. Juan David Guzman Perez owns dimensional modeling,
+DW SQL and data publication.
 
 ## Infrastructure deployment milestone
 
@@ -334,3 +335,47 @@ contracts, verified artifacts and reviews of their external execution roles.
 
 See the [activation requirements](docs/architecture/phase2-glue-infrastructure.md)
 and [structured validation evidence](docs/evidence/phase2-glue-infrastructure-validation.json).
+
+## Neon DW security — checkpoint 168.7.2
+
+The following outcomes are operator-reported; this documentation update did
+not contact Neon or AWS. Terraform Apply was reported as 1 added, 1 changed,
+0 destroyed, with 27 managed resources. Three Secrets Manager entries are
+reported: `neon-oltp`, `neon-dw` and `neon-dw-api`. The historical Glue policy
+is limited to the OLTP secret. The two DW secret values were published with
+boto3 outside Terraform, each has one `AWSCURRENT` version, and their
+passwords are independent.
+
+- Neon project: `ceiba-retail-dw`, branch `production`, database `ceiba_dw`,
+  schema `dw`, region Ohio. Reported versions: PostgreSQL 18.7, psycopg 3.3.9
+  and libpq 18.6.
+- `ceiba_etl` and `ceiba_api` are independent non-administrative roles and
+  lack `CREATE` on `dw`. ETL `INSERT`, `SELECT`, `UPDATE` and `DELETE` passed.
+  API `SELECT` passed; `INSERT`, `UPDATE`, `DELETE` and `TRUNCATE` were denied.
+- The administrative password was rotated and the new connection validated.
+  A WSL audit retrieved only the AWS secrets and reported both connections,
+  identities, database, `USAGE`, denied `CREATE`, client TLS, `verify-full`
+  and `channel_binding=require` as passed. The local CA used was
+  `/etc/ssl/certs/ca-certificates.crt`; it is not part of the secret contract.
+  `pg_stat_ssl` returned `(False, None)` for both roles. This is a diagnostic
+  observation consistent with TLS termination at the proxy; internal Neon
+  transport encryption was not verified.
+- The boto3 IAM simulation reported 6 evaluations: 2 `allowed`, 4
+  `implicitDeny`, 0 `explicitDeny`, 0 failures; the exact ARN was validated
+  for each evaluation. Simulation is not a real authorization test.
+- The secret JSON contract is `host`, `port`, `dbname`, `username`,
+  `password`, `sslmode`, `channel_binding`. The integration contract was sent
+  to Juan; technical response is pending.
+- Operator-reported checks: `git diff --check`, `terraform fmt -check
+  -recursive` and `terraform validate` passed. They are recorded as reported,
+  not re-run in this documentation task.
+
+Pending work: test TLS and effective authorization from Glue Gold and Lambda;
+define specific IAM roles for future consumers; complete dimensional DDL and
+migrations; restrict `ceiba_api` to approved analytical views or tables before
+API exposure and review default privileges; confirm Neon storage capacity
+before dimensional loading; and reserve batch 03 for the final defense.
+
+Structured, redacted evidence and its limitations are recorded in
+[`docs/evidence/neon-dw-security-validation.json`](docs/evidence/neon-dw-security-validation.json).
+See the [Neon DW security contract](docs/architecture/neon-dw-security.md).

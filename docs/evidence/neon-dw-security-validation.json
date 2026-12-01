@@ -1,0 +1,152 @@
+{
+  "evidence_id": "neon-dw-security-validation",
+  "checkpoint": "168.7.2",
+  "provenance": "operator_reported",
+  "scope": {
+    "neon_project": "ceiba-retail-dw",
+    "branch": "production",
+    "database": "ceiba_dw",
+    "schema": "dw",
+    "region": "Ohio",
+    "postgresql_version": "18.7",
+    "psycopg_version": "3.3.9",
+    "libpq_version": "18.6"
+  },
+  "database_roles": {
+    "common": {
+      "independent_roles": true,
+      "administrative_privileges": false,
+      "create_on_dw": false
+    },
+    "ceiba_etl": {
+      "allowed_operations_tested": [
+        "INSERT",
+        "SELECT",
+        "UPDATE",
+        "DELETE"
+      ],
+      "denied_operations_tested": [],
+      "result": "passed",
+      "schema_privilege_checks": {
+        "method": "has_schema_privilege",
+        "usage": true,
+        "create": false
+      }
+    },
+    "ceiba_api": {
+      "allowed_operations_tested": [
+        "SELECT"
+      ],
+      "denied_operations_tested": [
+        "INSERT",
+        "UPDATE",
+        "DELETE",
+        "TRUNCATE"
+      ],
+      "result": "passed",
+      "select_scope_restriction_pending": true,
+      "default_privileges_review_pending": true,
+      "schema_privilege_checks": {
+        "method": "has_schema_privilege",
+        "usage": true,
+        "create": false
+      }
+    }
+  },
+  "administrative_credential_rotation": {
+    "password_rotated": true,
+    "new_connection_validated": true
+  },
+  "terraform_apply": {
+    "added": 1,
+    "changed": 1,
+    "destroyed": 0,
+    "managed_resource_count": 27
+  },
+  "secrets_manager": {
+    "secret_names": [
+      "neon-oltp",
+      "neon-dw",
+      "neon-dw-api"
+    ],
+    "historical_glue_policy_limited_to_oltp_secret": true,
+    "dw_secret_values_published_outside_terraform": true,
+    "publication_method": "boto3",
+    "dw_secrets_each_have_one_awscurrent_version": true,
+    "dw_passwords_are_independent": true,
+    "connection_contract_fields": [
+      "host",
+      "port",
+      "dbname",
+      "username",
+      "password",
+      "sslmode",
+      "channel_binding"
+    ],
+    "connection_contract_values": {
+      "dbname": "ceiba_dw",
+      "sslmode": "verify-full",
+      "channel_binding": "require"
+    },
+    "local_ca_path": "/etc/ssl/certs/ca-certificates.crt",
+    "local_ca_path_in_secret_contract": false
+  },
+  "iam_simulation": {
+    "method": "boto3_simulation",
+    "evaluations": 6,
+    "allowed": 2,
+    "implicit_deny": 4,
+    "explicit_deny": 0,
+    "failures": 0,
+    "exact_arn_validated_per_evaluation": true,
+    "is_real_authorization_test": false
+  },
+  "independent_wsl_secret_audit": {
+    "retrieved_only_aws_secrets": true,
+    "both_connections_approved": true,
+    "identity_and_database_correct": true,
+    "usage_allowed": true,
+    "create_denied": true,
+    "client_tls_active": true,
+    "sslmode": "verify-full",
+    "channel_binding": "require",
+    "pg_stat_ssl_observation": {
+      "ceiba_etl": [
+        false,
+        null
+      ],
+      "ceiba_api": [
+        false,
+        null
+      ],
+      "interpretation": "Diagnostic observation consistent with possible TLS termination at the proxy; internal Neon transport encryption was not verified."
+    },
+    "final_result": "ALL SECRET AUDITS PASSED"
+  },
+  "operator_reported_local_checks": {
+    "git_diff_check": "passed",
+    "terraform_fmt_check_recursive": "passed",
+    "terraform_validate": "passed",
+    "rerun_during_documentation_update": false
+  },
+  "integration_coordination": {
+    "contract_communicated_to_juan": true,
+    "technical_response": "pending"
+  },
+  "pending": [
+    "Test TLS and effective authorization from Glue Gold and Lambda.",
+    "Define specific IAM roles for future consumers.",
+    "Complete dimensional DDL and migrations.",
+    "Restrict ceiba_api SELECT to approved analytical views or tables before API exposure.",
+    "Review ceiba_api default privileges.",
+    "Confirm Neon storage capacity before dimensional loading.",
+    "Reserve batch 03 for the final defense."
+  ],
+  "limitations": [
+    "All Neon and AWS operational outcomes in this record are operator-reported and were not independently queried during this documentation update.",
+    "IAM simulation is not a real authorization test.",
+    "The pg_stat_ssl observation does not verify the internal transport encryption state of Neon.",
+    "TLS and effective authorization in Glue Gold and Lambda runtimes remain untested.",
+    "AWS secret values, passwords, DSNs, account identifiers, and actual endpoint hostnames are intentionally excluded."
+  ]
+}
