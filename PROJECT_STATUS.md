@@ -1,20 +1,21 @@
 # Project Status
 
-Last update: 2026-11-27
+Last update: 2026-12-01
 
 ## Current phase
 
-Phase 3 - Infrastructure Foundation
+Phase 2 - Incremental data processing and serving
 
 ## Team
 
-| Member | Proposed responsibility |
+| Member | Responsibility |
 |---|---|
-| Josue | AWS, Terraform, ingestion and orchestration |
-| Member 2 | PySpark, Bronze, Silver and Gold |
-| Member 3 | Dashboard, backend and API |
+| Josue | Cloud Engineering and DevOps: Terraform, AWS, ingestion, security, orchestration, deployments and budget control |
+| Juan David Guzman Perez | Data Engineering and Full Stack: Bronze maintenance, Silver, Gold, data quality, dimensional model, Neon DW SQL/publication, REST backend/Lambda code, frontend and functional tests |
 
-Assignments are provisional.
+Luis Vanegas left the team on 2026-12-01. His previous contributions and
+authorship remain part of the project history. Revocation of his access has not
+been verified and remains pending.
 
 ## Completed
 
@@ -208,3 +209,52 @@ Status: COMPLETED
 - GitHub publication: PENDING
 - Bronze implementation verification: PENDING
 - Dashboard prototype verification: PENDING
+
+## Phase 2 team transition and status — 2026-12-01
+
+### Team and coordination
+
+The active team consists of Josue (Cloud Engineer and DevOps) and Juan David
+Guzman Perez (Data Engineer and Full Stack Engineer). The responsibility matrix
+and coordination practices are documented in
+`docs/architecture/team-responsibilities.md`. Luis Vanegas left the team on
+December 1, 2026; his historical contributions are retained. Access revocation
+is pending verification.
+
+### Integration and evidence status
+
+- PR #4 (dashboard prototype) and PR #6 (Bronze pilot validation) are recorded
+  as integrated into `main`.
+- **Integrated code:** the repository includes the Bronze pipeline and
+  dashboard prototype. Integration does not itself confirm a current AWS
+  deployment or a working application-to-API connection.
+- **Infrastructure deployed:** the November 29 infrastructure milestone above
+  records 25 Terraform-managed resources, S3, Glue Catalog, crawler, DynamoDB,
+  Neon secret containers, and the monthly budget. This is historical deployment
+  evidence; current resource state has not been re-queried for this update.
+- **Documented Bronze results:** `docs/BRONZE_AWS_EVIDENCE.md` and
+  `docs/evidence/` report successful processing/publication and Athena count
+  reconciliation of 17 sources totaling 3,872,647 rows on November 30.
+- **Pending current verification:** AWS resource state, IAM metrics warning
+  (`cloudwatch:PutMetricData`), and live dashboard/API integration.
+- No backend/API implementation or integration is claimed as complete here.
+
+### Second delivery priorities — 2026-12-02
+
+- Ingest incremental batches 01 and 02.
+- Process incremental data in Bronze.
+- Implement Silver deduplication and data quality rules.
+- Implement Gold and the dimensional model.
+- Establish Neon Data Warehouse structures and publication.
+- Deliver at least one functional REST endpoint.
+
+### Final delivery — 2026-12-09
+
+- Orchestrate the pipeline with Step Functions.
+- Complete end-to-end integration.
+- Deliver a public dashboard.
+- Process batch 03 during the demonstration only.
+- Validate and perform controlled infrastructure destruction, with evidence.
+
+Batch 03 remains unprocessed before the final demonstration. No AWS operations
+were performed as part of this documentation update.

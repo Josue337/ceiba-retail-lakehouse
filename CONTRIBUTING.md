@@ -45,6 +45,22 @@
 - Coordinate changes to shared dependencies.
 - Document relevant architectural decisions.
 
+## Team coordination
+
+- Josue leads Cloud Engineering and DevOps; Juan David Guzman Perez leads Data
+  Engineering and Full Stack implementation. See
+  `docs/architecture/team-responsibilities.md` for the responsibility matrix.
+- Agree on Bronze-to-Silver, Gold-to-Neon DW, and API contracts before
+  implementation crosses ownership boundaries.
+- Josue provisions and deploys cloud resources; Juan supplies and validates
+  application and transformation artifacts. Coordinate deployment readiness,
+  IAM needs, interfaces, and rollback steps in the focused Pull Request.
+- Keep operational evidence distinct from code review: a merged PR confirms
+  integration, while deployment and data reconciliation require their own
+  recorded evidence.
+- Preserve Luis Vanegas's historical authorship and contributions. Do not
+  infer or report access revocation without verification.
+
 ## Quality checks
 
     uv run ruff check .
