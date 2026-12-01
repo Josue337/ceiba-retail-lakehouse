@@ -1101,3 +1101,178 @@ def test_quality_classifies_all_anomaly_sources(spark):
     }
 
     assert {row._lote for row in rows} == {"02"}
+
+
+@pytest.fixture(params=["detalle_factura", "pago_factura"])
+def child_case(request):
+    if request.param == "detalle_factura":
+        return (
+            request.param,
+            invoice_detail,
+            "total",
+            "line",
+        )
+
+    return (
+        request.param,
+        invoice_payment,
+        "amount",
+        "sequence",
+    )
+
+
+def test_child_batch_exact_duplicates(spark, child_case):
+    from pipelines.silver.child_deduplication import (
+        deduplicate_children_by_batch,
+    )
+
+    table, builder, _, _ = child_case
+
+    row = builder(spark, batch="01")
+
+    source = row.unionByName(row)
+
+    result = deduplicate_children_by_batch(source, table)
+
+    assert result["candidates"].collect() == row.collect()
+    assert result["duplicates"].collect() == row.collect()
+    assert result["conflicts"].count() == 0
+
+    assert all(frame.schema == source.schema for frame in result.values())
+
+
+def test_child_batch_conflicting_payloads(spark, child_case):
+    from pipelines.silver.child_deduplication import (
+        deduplicate_children_by_batch,
+    )
+
+    table, builder, amount_arg, _ = child_case
+
+    first = builder(
+        spark,
+        batch="01",
+        **{amount_arg: "50000.00"},
+    )
+
+    second = builder(
+        spark,
+        batch="01",
+        **{amount_arg: "60000.00"},
+    )
+
+    source = first.unionByName(second)
+
+    result = deduplicate_children_by_batch(source, table)
+
+    assert result["candidates"].count() == 0
+    assert result["duplicates"].count() == 0
+    assert result["conflicts"].count() == 2
+
+    assert source.exceptAll(result["conflicts"]).count() == 0
+
+    assert result["conflicts"].exceptAll(source).count() == 0
+
+
+def test_child_batch_preserves_different_batches(spark, child_case):
+    from pipelines.silver.child_deduplication import (
+        deduplicate_children_by_batch,
+    )
+
+    table, builder, amount_arg, _ = child_case
+
+    first = builder(
+        spark,
+        batch="01",
+        **{amount_arg: "50000.00"},
+    )
+
+    second = builder(
+        spark,
+        batch="02",
+        **{amount_arg: "60000.00"},
+    )
+
+    source = first.unionByName(second)
+
+    result = deduplicate_children_by_batch(source, table)
+
+    assert result["candidates"].count() == 2
+    assert result["duplicates"].count() == 0
+    assert result["conflicts"].count() == 0
+
+    assert {row._lote for row in result["candidates"].collect()} == {"01", "02"}
+
+
+def test_child_batch_preserves_multiple_children(spark, child_case):
+    from pyspark.sql import functions as F
+
+    from pipelines.silver.child_deduplication import (
+        deduplicate_children_by_batch,
+    )
+
+    table, builder, amount_arg, key_arg = child_case
+
+    first = builder(
+        spark,
+        batch="01",
+        **{
+            amount_arg: "60000.00",
+            key_arg: 1,
+        },
+    )
+
+    second = builder(
+        spark,
+        batch="01",
+        **{
+            amount_arg: "40000.00",
+            key_arg: 2,
+        },
+    )
+
+    source = first.unionByName(second).unionByName(first)
+
+    result = deduplicate_children_by_batch(source, table)
+
+    candidates = result["candidates"]
+
+    assert candidates.count() == 2
+    assert result["duplicates"].count() == 1
+    assert result["conflicts"].count() == 0
+
+    amount_column = "total_linea" if table == "detalle_factura" else "valor"
+
+    total = candidates.agg(F.sum(amount_column)).first()[0]
+
+    assert total == Decimal("100000.00")
+
+    assert source.count() == sum(frame.count() for frame in result.values())
+
+
+def test_child_batch_empty_input(spark, child_case):
+    from pipelines.silver.child_deduplication import (
+        deduplicate_children_by_batch,
+    )
+
+    table, builder, _, _ = child_case
+
+    source = builder(spark).limit(0)
+
+    result = deduplicate_children_by_batch(source, table)
+
+    assert all(frame.count() == 0 for frame in result.values())
+
+
+def test_child_batch_rejects_parent_table(spark):
+    from pipelines.silver.child_deduplication import (
+        deduplicate_children_by_batch,
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Only invoice child tables",
+    ):
+        deduplicate_children_by_batch(
+            invoice(spark),
+            "factura",
+        )
