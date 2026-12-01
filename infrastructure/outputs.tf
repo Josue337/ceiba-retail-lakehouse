@@ -101,3 +101,8 @@ output "bronze_job_arn" {
   description = "Bronze Glue Job ARN"
   value       = module.glue.bronze_job_arn
 }
+
+output "phase2_glue_jobs" {
+  description = "Names and ARNs of enabled phase 2 Glue jobs."
+  value       = module.glue.phase2_jobs
+}

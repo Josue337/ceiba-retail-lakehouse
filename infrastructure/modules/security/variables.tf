@@ -42,3 +42,15 @@ variable "batch_control_table_arn" {
   description = "DynamoDB batch control table ARN"
   type        = string
 }
+
+variable "bronze_incremental" {
+  description = "Approved Bronze incremental artifacts, writable prefixes and log groups. Null disables its role."
+  type = object({
+    role_name       = string
+    artifact_keys   = set(string)
+    output_prefixes = set(string)
+    temp_prefix     = string
+    log_group_arns  = set(string)
+  })
+  default = null
+}

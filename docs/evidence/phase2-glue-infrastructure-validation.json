@@ -1,0 +1,91 @@
+{
+  "evidence_type": "phase2_glue_infrastructure_validation",
+  "checkpoint": "167.8.2",
+  "branch": "feat/phase2-glue-infrastructure",
+  "base_commit": "9ff2715",
+  "region": "us-east-2",
+  "provenance": {
+    "local_validation": "reported_results_from_checkpoint_167.5.4",
+    "terraform_plan_and_apply": "operator_reported_results_from_aws",
+    "directly_reverified_during_documentation_update": false
+  },
+  "local_validation": {
+    "independent_audit": {
+      "checkpoint": "167.5.3",
+      "findings_corrected": 7
+    },
+    "synthetic_configuration_cases_passed": 40,
+    "s3_prefix_restriction_cases_passed": 11,
+    "protected_glue_arguments_verified": 9,
+    "historical_dependencies_preserved_in_terraform_graph": 11,
+    "checks": {
+      "terraform_fmt": "passed",
+      "terraform_fmt_check": "passed",
+      "terraform_validate": "passed",
+      "git_diff_check": "passed"
+    }
+  },
+  "terraform_plan": {
+    "resources_to_add": 0,
+    "resources_to_change": 0,
+    "resources_to_destroy": 0,
+    "only_change": {
+      "type": "output",
+      "action": "add",
+      "name": "phase2_glue_jobs",
+      "value": {}
+    }
+  },
+  "terraform_apply": {
+    "status": "succeeded",
+    "resources_added": 0,
+    "resources_changed": 0,
+    "resources_destroyed": 0,
+    "existing_managed_resources_retained": 26
+  },
+  "deployment_status": {
+    "jobs": {
+      "bronze-incremental": {
+        "configured_in_terraform": true,
+        "enabled": false,
+        "deployed": false
+      },
+      "silver": {
+        "configured_in_terraform": true,
+        "enabled": false,
+        "deployed": false
+      },
+      "gold": {
+        "configured_in_terraform": true,
+        "enabled": false,
+        "deployed": false
+      }
+    },
+    "bronze_incremental_dedicated_iam_role": {
+      "configured_in_terraform": true,
+      "deployed": false
+    },
+    "new_glue_job_runs": 0,
+    "lote_03_processed": false
+  },
+  "pending_activation_requirements": {
+    "all_jobs": [
+      "Deliver the real script and ZIP and verify both S3 object versions and SHA-256 checksums.",
+      "Review dependency versions, job arguments and Glue 5.0 compatibility."
+    ],
+    "bronze-incremental": [
+      "Approve output prefixes and the Parquet publication contract.",
+      "Validate the versioned input contract and the authorized StartJobRun invoker.",
+      "Verify ZIP import, exact-version reads and output writes in an authorized pilot."
+    ],
+    "silver": [
+      "Review the Bronze input, Silver outputs, deduplication, data quality and argument contracts.",
+      "Review the execution role's Glue trust, effective permissions and the deployer's iam:PassRole before lifting the activation block."
+    ],
+    "gold": [
+      "Review the Silver input, dimensional model, Gold outputs and argument contracts.",
+      "Review the execution role's Glue trust, effective permissions and the deployer's iam:PassRole before lifting the activation block."
+    ]
+  },
+  "next_cloud_engineering_activity": "Provision the Neon Data Warehouse."
+}
