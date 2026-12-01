@@ -503,3 +503,440 @@ def test_mixed_ingestion_types_consolidated(spark):
 
     assert result["clean"].first()._lote == "02"
     assert reconcile(source, result)["duplicates"] == 2
+
+
+DETAIL_SCHEMA = """
+    cod_tienda string,
+    prefijo string,
+    numero bigint,
+    linea smallint,
+    sku string,
+    cantidad decimal(10,3),
+    precio_unitario decimal(12,2),
+    descuento_linea decimal(12,2),
+    iva_linea decimal(12,2),
+    total_linea decimal(14,2)
+"""
+
+
+PAYMENT_SCHEMA = """
+    cod_tienda string,
+    prefijo string,
+    numero bigint,
+    secuencia smallint,
+    cod_medio_pago string,
+    valor decimal(14,2),
+    franquicia string,
+    cuotas smallint,
+    num_autorizacion string
+"""
+
+
+def invoice_detail(
+    spark,
+    *,
+    store="TEST01",
+    number=100,
+    line=1,
+    total="50000.00",
+    batch="historical",
+):
+    amount = Decimal(total)
+
+    row = (
+        store,
+        "FV",
+        number,
+        line,
+        "SKU001",
+        Decimal("1.000"),
+        amount,
+        None,
+        Decimal("0.00"),
+        amount,
+    )
+
+    df = spark.createDataFrame(
+        [row],
+        DETAIL_SCHEMA,
+    )
+
+    return add_metadata(
+        df,
+        "detalle_factura",
+        "2026-12-01T20:00:00+00:00",
+        origin="test",
+        batch=batch,
+    )
+
+
+def invoice_payment(
+    spark,
+    *,
+    store="TEST01",
+    number=100,
+    sequence=1,
+    amount="50000.00",
+    batch="historical",
+):
+    row = (
+        store,
+        "FV",
+        number,
+        sequence,
+        "001",
+        Decimal(amount),
+        None,
+        None,
+        None,
+    )
+
+    df = spark.createDataFrame(
+        [row],
+        PAYMENT_SCHEMA,
+    )
+
+    return add_metadata(
+        df,
+        "pago_factura",
+        "2026-12-01T20:00:00+00:00",
+        origin="test",
+        batch=batch,
+    )
+
+
+def test_family_multiple_details_and_payments(spark):
+    from pipelines.silver.invoice_family import (
+        analyze_invoice_families,
+    )
+
+    invoices = invoice(
+        spark,
+        total="100000.00",
+    )
+
+    details = invoice_detail(
+        spark,
+        total="60000.00",
+    ).unionByName(
+        invoice_detail(
+            spark,
+            line=2,
+            total="40000.00",
+        )
+    )
+
+    payments = invoice_payment(
+        spark,
+        amount="30000.00",
+    ).unionByName(
+        invoice_payment(
+            spark,
+            sequence=2,
+            amount="70000.00",
+        )
+    )
+
+    result = analyze_invoice_families(invoices, details, payments)
+
+    assert result["invoice_candidates"].count() == 1
+
+    for name, df in result.items():
+        if name != "invoice_candidates":
+            assert df.count() == 0, name
+
+    assert details.count() == 2
+    assert payments.count() == 2
+
+    assert details.groupBy().sum("total_linea").first()[0] == Decimal("100000.00")
+
+    assert payments.groupBy().sum("valor").first()[0] == Decimal("100000.00")
+
+
+@pytest.mark.parametrize(
+    "table",
+    ["detalle_factura", "pago_factura"],
+)
+def test_family_identical_children_not_conflicting(spark, table):
+    from pipelines.silver.invoice_family import (
+        conflicting_child_keys,
+    )
+
+    row = (
+        invoice_detail(spark) if table == "detalle_factura" else invoice_payment(spark)
+    )
+
+    source = row.unionByName(row)
+
+    assert conflicting_child_keys(source, table).count() == 0
+
+
+def test_family_conflicting_details(spark):
+    from pipelines.silver.invoice_family import (
+        conflicting_child_keys,
+    )
+
+    source = invoice_detail(
+        spark,
+        total="50000.00",
+    ).unionByName(
+        invoice_detail(
+            spark,
+            total="60000.00",
+        )
+    )
+
+    conflicts = conflicting_child_keys(source, "detalle_factura").collect()
+
+    assert len(conflicts) == 1
+    assert conflicts[0].numero == 100
+    assert conflicts[0].linea == 1
+
+
+def test_family_conflicting_payments(spark):
+    from pipelines.silver.invoice_family import (
+        conflicting_child_keys,
+    )
+
+    source = invoice_payment(
+        spark,
+        amount="50000.00",
+    ).unionByName(
+        invoice_payment(
+            spark,
+            amount="60000.00",
+        )
+    )
+
+    conflicts = conflicting_child_keys(source, "pago_factura").collect()
+
+    assert len(conflicts) == 1
+    assert conflicts[0].secuencia == 1
+
+
+def test_family_children_across_batches(spark):
+    from pipelines.silver.invoice_family import (
+        conflicting_child_keys,
+    )
+
+    source = invoice_detail(
+        spark,
+        total="50000.00",
+        batch="01",
+    ).unionByName(
+        invoice_detail(
+            spark,
+            total="60000.00",
+            batch="02",
+        )
+    )
+
+    assert conflicting_child_keys(source, "detalle_factura").count() == 0
+
+
+def test_family_orphan_detail(spark):
+    from pipelines.silver.invoice_family import (
+        orphan_children,
+    )
+
+    parents = invoice(spark)
+
+    children = invoice_detail(
+        spark,
+        number=999,
+    )
+
+    result = orphan_children(children, parents)
+
+    assert result.collect() == children.collect()
+    assert result.schema == children.schema
+
+
+def test_family_orphan_payment(spark):
+    from pipelines.silver.invoice_family import (
+        orphan_children,
+    )
+
+    parents = invoice(spark)
+
+    children = invoice_payment(
+        spark,
+        number=999,
+    )
+
+    result = orphan_children(children, parents)
+
+    assert result.collect() == children.collect()
+    assert result.schema == children.schema
+
+
+def test_family_orphan_in_same_batch(spark):
+    from pipelines.silver.invoice_family import (
+        orphan_children,
+    )
+
+    parents = invoice(
+        spark,
+        batch="01",
+    )
+
+    children = invoice_detail(
+        spark,
+        batch="02",
+    )
+
+    assert orphan_children(children, parents).count() == 1
+
+
+def test_family_store_key_is_preserved(spark):
+    from pipelines.silver.invoice_family import (
+        orphan_children,
+    )
+
+    parents = invoice(
+        spark,
+        store="TEST01",
+    )
+
+    children = invoice_detail(
+        spark,
+        store="TEST02",
+    )
+
+    assert orphan_children(children, parents).count() == 1
+
+
+def test_family_prefix_key_is_preserved(spark):
+    from pyspark.sql import functions as F
+
+    from pipelines.silver.invoice_family import (
+        orphan_children,
+    )
+
+    parents = invoice(spark)
+
+    children = invoice_detail(spark).withColumn(
+        "prefijo",
+        F.lit("NC"),
+    )
+
+    assert orphan_children(children, parents).count() == 1
+
+
+def test_family_duplicate_parents_not_ambiguous(spark):
+    from pipelines.silver.invoice_family import (
+        ambiguous_parent_batches,
+    )
+
+    row = invoice(spark)
+    source = row.unionByName(row)
+
+    assert ambiguous_parent_batches(source).count() == 0
+
+
+def test_family_multiple_versions_same_batch(spark):
+    from pipelines.silver.invoice_family import (
+        ambiguous_parent_batches,
+    )
+
+    source = invoice(
+        spark,
+        batch="02",
+        updated="2026-08-10T12:00:00",
+    ).unionByName(
+        invoice(
+            spark,
+            batch="02",
+            updated="2026-08-11T12:00:00",
+        )
+    )
+
+    result = ambiguous_parent_batches(source).collect()
+
+    assert len(result) == 1
+    assert result[0]._lote == "02"
+
+
+def test_family_versions_across_batches(spark):
+    from pipelines.silver.invoice_family import (
+        ambiguous_parent_batches,
+    )
+
+    source = invoice(
+        spark,
+        batch="01",
+        updated="2026-07-10T12:00:00",
+    ).unionByName(
+        invoice(
+            spark,
+            batch="02",
+            updated="2026-08-10T12:00:00",
+        )
+    )
+
+    assert ambiguous_parent_batches(source).count() == 0
+
+
+def test_family_equal_version_conflict(spark):
+    from pipelines.silver.invoice_family import (
+        analyze_invoice_families,
+    )
+
+    invoices = invoice(
+        spark,
+        batch="02",
+        total="50000.00",
+    ).unionByName(
+        invoice(
+            spark,
+            batch="02",
+            total="70000.00",
+        )
+    )
+
+    result = analyze_invoice_families(
+        invoices,
+        invoice_detail(spark, batch="02"),
+        invoice_payment(spark, batch="02"),
+    )
+
+    assert result["invoice_candidates"].count() == 0
+    assert result["invoice_conflicts"].count() == 2
+    assert result["ambiguous_parent_batches"].count() == 1
+
+
+@pytest.mark.parametrize(
+    ("table", "column", "data_type"),
+    [
+        ("detalle_factura", "cod_tienda", "string"),
+        ("detalle_factura", "linea", "smallint"),
+        ("pago_factura", "numero", "bigint"),
+        ("pago_factura", "secuencia", "smallint"),
+    ],
+)
+def test_family_invalid_child_key(spark, table, column, data_type):
+    from pyspark.sql import functions as F
+
+    from pipelines.silver.invoice_family import (
+        analyze_invoice_families,
+    )
+
+    details = invoice_detail(spark)
+    payments = invoice_payment(spark)
+
+    invalid = F.lit(None).cast(data_type)
+
+    if table == "detalle_factura":
+        details = details.withColumn(column, invalid)
+    else:
+        payments = payments.withColumn(column, invalid)
+
+    with pytest.raises(
+        ValueError,
+        match=f"null_{column}",
+    ):
+        analyze_invoice_families(
+            invoice(spark),
+            details,
+            payments,
+        )
