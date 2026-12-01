@@ -1,0 +1,88 @@
+{
+  "evidence_type": "operator_report",
+  "reported_at": "2026-12-01",
+  "region": "us-east-2",
+  "contract_version": "1.0.0",
+  "contract_sha256": "134d160bf50cbfaae6d4fae69e54447a1dd07f5af2df12e47c621bd666362fcf",
+  "directly_reverified_during_documentation_update": false,
+  "batches": {
+    "lote_01": {
+      "source_period": "2026-07",
+      "file_count": 4,
+      "formats": [
+        "csv"
+      ],
+      "landing_root_records": 236279,
+      "bytes": 19285088,
+      "ingested_at": "2026-12-01T20:52:25+00:00",
+      "batch_sha256": "070497de4791b4824ba5e6c122f6e1903811ec80ec5aed95c5baf9644a2e58fd",
+      "manifest_key": "artifacts/manifests/incremental/lote=01/_published.json",
+      "manifest_version_id": "URnU0ZUDQQeswB4afCR2eR8.y7CEK1R9",
+      "manifest_sha256": "4795f260d0e82c1bfeaab1fe4c222760f7ba54befc258c3a211574a08c2ca737",
+      "dynamodb_status": "PUBLISHED",
+      "attempt": 1,
+      "s3_encryption": "AES256",
+      "s3_versioning": "Enabled"
+    },
+    "lote_02": {
+      "source_period": "2026-08",
+      "file_count": 2,
+      "formats": [
+        "jsonl"
+      ],
+      "customers": 2622,
+      "invoices": 40210,
+      "landing_root_records": 42832,
+      "nested_detail_records": 150755,
+      "nested_payment_records": 41725,
+      "expected_bronze_normalized_records_before_deduplication": 235312,
+      "bytes": 45069838,
+      "ingested_at": "2026-12-01T21:00:07+00:00",
+      "batch_sha256": "4cc98343b92e3f13dec597e37e94343aca6e1067bb841b6ac9150ee39a16b4fc",
+      "manifest_key": "artifacts/manifests/incremental/lote=02/_published.json",
+      "manifest_version_id": "MVNqcTFq.Kl.zQfEdzRV5BNWPzD7uS75",
+      "manifest_sha256": "d44f62ab8d04fe895ff3e1bab654599e0850bba3b90424a5dce2af63772b1eec",
+      "dynamodb_status": "PUBLISHED",
+      "attempt": 1,
+      "s3_encryption": "AES256",
+      "s3_versioning": "Enabled"
+    }
+  },
+  "consolidated": {
+    "original_files": 6,
+    "landing_root_records": 279111,
+    "bytes": 64354926,
+    "expected_bronze_incremental_records_before_deduplication": 471591
+  },
+  "reconciliation": {
+    "operator_report": "RECONCILIATION PASSED",
+    "basis": "Manifest and checksum reconciliation against local results",
+    "remote_records_physically_recounted": false
+  },
+  "sequential_idempotency": {
+    "operator_report": "IDEMPOTENCY PASSED",
+    "second_execution": "ALREADY_PUBLISHED",
+    "files_unchanged": true,
+    "manifest_unchanged": true,
+    "control_unchanged": true,
+    "concurrency_guarantee": false
+  },
+  "local_idempotency_captures": {
+    "CEIBA_IDEMPOTENCY_DIR_available": true,
+    "CEIBA_IDEMPOTENCY_DIR_02_available": true,
+    "inspected": true,
+    "comparison_result": "PASSED",
+    "batches_verified": [
+      "lote_01",
+      "lote_02"
+    ],
+    "aws_requeried": false
+  },
+  "scope": {
+    "landing_publication": "operator-reported complete",
+    "bronze_incremental": "not verified complete",
+    "silver": "not verified complete",
+    "gold": "not verified complete",
+    "lote_03_processed": false
+  }
+}

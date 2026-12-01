@@ -7,4 +7,20 @@ locals {
     ManagedBy   = "Terraform"
     Application = "RetailLakehouse"
   }
+
+  phase2_allowed_arguments = {
+    bronze-incremental = toset([])
+    silver             = toset([])
+    gold               = toset([])
+  }
+
+  phase2_glue_jobs = {
+    for name, job in coalesce(var.phase2_glue_jobs, {}) : name => job
+    if job != null && contains(keys(local.phase2_allowed_arguments), name)
+  }
+
+  bronze_incremental           = try(local.phase2_glue_jobs["bronze-incremental"], null)
+  bronze_incremental_enabled   = try(local.bronze_incremental.enabled, false)
+  bronze_incremental_logs      = "/aws-glue/jobs/${local.name_prefix}-bronze-incremental"
+  bronze_incremental_role_name = "${local.name_prefix}-bronze-incremental-role"
 }

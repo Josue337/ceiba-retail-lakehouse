@@ -87,7 +87,7 @@ been verified and remains pending.
 - Verify estimates in AWS Pricing Calculator.
 - Define Terraform state management.
 
-## Validation evidence
+## Initial foundation validation evidence
 
 - Python: 3.11.18.
 - Ruff lint: passed.
@@ -106,7 +106,8 @@ been verified and remains pending.
 
 ## Next step
 
-Refactor the validated Terraform foundation into modules and prepare the first deployment.
+Cloud Engineering proceeds with provisioning the Neon Data Warehouse. Juan
+David Guzman Perez owns dimensional modeling, DW SQL and data publication.
 
 ## Infrastructure deployment milestone
 
@@ -258,3 +259,78 @@ is pending verification.
 
 Batch 03 remains unprocessed before the final demonstration. No AWS operations
 were performed as part of this documentation update.
+
+## Incremental Landing publication — 2026-12-01
+
+Status: PUBLISHED — operator-reported results; this documentation update did
+not query AWS.
+
+- Region: us-east-2.
+- Contract and schema versions: 1.0.0.
+- Contract SHA-256: `134d160bf50cbfaae6d4fae69e54447a1dd07f5af2df12e47c621bd666362fcf`.
+- Both Landing control items were reported as `PUBLISHED`, attempt 1.
+- The operator reported reconciliation passed and a sequential second run
+  returned `ALREADY_PUBLISHED`, with files, manifest and control unchanged.
+- This is sequential idempotency evidence. It does not prove absolute
+  exclusion under concurrent execution.
+
+| Batch | Source period | Landing records | Bytes | Ingested at (UTC) | Batch SHA-256 | Manifest key | Manifest version | Manifest SHA-256 |
+|---|---|---:|---:|---|---|---|---|---|
+| lote_01 | 2026-07 | 236279 | 19285088 | 2026-12-01T20:52:25+00:00 | `070497de4791b4824ba5e6c122f6e1903811ec80ec5aed95c5baf9644a2e58fd` | `artifacts/manifests/incremental/lote=01/_published.json` | `URnU0ZUDQQeswB4afCR2eR8.y7CEK1R9` | `4795f260d0e82c1bfeaab1fe4c222760f7ba54befc258c3a211574a08c2ca737` |
+| lote_02 | 2026-08 | 42832 root records | 45069838 | 2026-12-01T21:00:07+00:00 | `4cc98343b92e3f13dec597e37e94343aca6e1067bb841b6ac9150ee39a16b4fc` | `artifacts/manifests/incremental/lote=02/_published.json` | `MVNqcTFq.Kl.zQfEdzRV5BNWPzD7uS75` | `d44f62ab8d04fe895ff3e1bab654599e0850bba3b90424a5dce2af63772b1eec` |
+
+The operator-reported consolidated Landing total is 6 original files,
+279111 root records and 64354926 bytes. Lote 02 has 2622 customer records,
+40210 invoice records, 150755 nested detail records and 41725 nested payment
+records. Its expected Bronze-normalized count is 235312. The consolidated
+expected Bronze incremental count before deduplication is 471591.
+
+The evidence reconciles local results and manifest checksums. Remote records
+were not physically recounted. The validation details and provenance are in
+`docs/evidence/incremental-landing-validation.json`.
+
+This milestone closes Landing publication only. Incremental Bronze execution
+and reconciliation, Silver, Gold, Neon DW and endpoint integration remain
+pending verification.
+
+### Handoff and prerequisites for point 167
+
+- Give Juan the exact manifest key, version and SHA-256 for each lot, plus
+  batch ID and control-table name.
+- Glue must confirm the `(batch_id, stage=landing)` item is `PUBLISHED` and
+  that its manifest key, version and SHA-256 match before consuming data.
+- Read manifest and source objects by their recorded S3 versions.
+- The dedicated incremental Bronze policy scoped to the eight S3 keys and the
+  two DynamoDB batch keys is prepared in Terraform. The role must be deployed
+  before the consumer can use those permissions.
+- Landing publication and sequential idempotency were reported. Glue
+  incremental Bronze processing is a separate milestone and has not been
+  declared complete.
+
+## Phase 2 Glue infrastructure — checkpoint 167.8.2
+
+Terraform configuration is prepared on `feat/phase2-glue-infrastructure`
+against base commit `9ff2715`. Bronze incremental, Silver and Gold are
+disabled and undeployed. The dedicated Bronze incremental IAM role is
+defined in Terraform and remains undeployed.
+
+- The independent audit's seven findings were corrected. The reported local
+  checks passed for 40 synthetic configuration cases and 11 S3 prefix cases.
+  Nine protected arguments were verified. The Terraform graph preserved 11
+  historical dependencies. Terraform formatting, `terraform validate` and
+  `git diff --check` passed.
+- The operator reported a real AWS Plan with 0 to add, 0 to change and 0 to
+  destroy. Its only change was the new `phase2_glue_jobs` output with an empty
+  map. The subsequent Apply succeeded with 0 added, 0 changed and 0 destroyed.
+  The 26 existing Terraform-managed resources were retained.
+- There were no new Glue job runs. Batch 03 remained unprocessed. This
+  documentation update records the reported results without re-querying AWS.
+
+Bronze incremental activation awaits Juan's Glue 5.0 script, ZIP and runtime
+contract, verification of both artifact versions and SHA-256 hashes, approved
+output prefixes and an authorized invoker that validates the batch arguments.
+Silver and Gold remain blocked pending their reviewed data and argument
+contracts, verified artifacts and reviews of their external execution roles.
+
+See the [activation requirements](docs/architecture/phase2-glue-infrastructure.md)
+and [structured validation evidence](docs/evidence/phase2-glue-infrastructure-validation.json).
