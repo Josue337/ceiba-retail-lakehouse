@@ -1276,3 +1276,250 @@ def test_child_batch_rejects_parent_table(spark):
             invoice(spark),
             "factura",
         )
+
+
+def test_money_multiple_details_and_payments(spark):
+    from pipelines.silver.reconciliation import (
+        reconcile_invoice_batches,
+    )
+
+    invoices = invoice(spark, total="100000.00")
+
+    details = invoice_detail(spark, line=1, total="60000.00").unionByName(
+        invoice_detail(spark, line=2, total="40000.00")
+    )
+
+    payments = invoice_payment(spark, sequence=1, amount="30000.00").unionByName(
+        invoice_payment(spark, sequence=2, amount="70000.00")
+    )
+
+    result = reconcile_invoice_batches(invoices, details, payments)
+
+    rows = result.collect()
+
+    assert len(rows) == 1
+
+    row = rows[0]
+
+    assert row.invoice_total == Decimal("100000.00")
+    assert row.detail_count == 2
+    assert row.payment_count == 2
+    assert row.detail_total == Decimal("100000.00")
+    assert row.payment_total == Decimal("100000.00")
+    assert row.detail_difference == Decimal("0.00")
+    assert row.payment_difference == Decimal("0.00")
+    assert not row.missing_details
+    assert not row.missing_payments
+
+
+def test_money_detects_differences(spark):
+    from pipelines.silver.reconciliation import (
+        reconcile_invoice_batches,
+    )
+
+    result = reconcile_invoice_batches(
+        invoice(spark, total="100000.00"),
+        invoice_detail(spark, total="90000.00"),
+        invoice_payment(spark, amount="80000.00"),
+    )
+
+    row = result.first()
+
+    assert row.detail_difference == Decimal("10000.00")
+    assert row.payment_difference == Decimal("20000.00")
+
+
+def test_money_preserves_negative_differences(spark):
+    from pipelines.silver.reconciliation import (
+        reconcile_invoice_batches,
+    )
+
+    result = reconcile_invoice_batches(
+        invoice(spark, total="100000.00"),
+        invoice_detail(spark, total="110000.00"),
+        invoice_payment(spark, amount="120000.00"),
+    )
+
+    row = result.first()
+
+    assert row.detail_difference == Decimal("-10000.00")
+    assert row.payment_difference == Decimal("-20000.00")
+
+
+@pytest.mark.parametrize(
+    "missing_table",
+    ["detalle_factura", "pago_factura"],
+)
+def test_money_missing_children(spark, missing_table):
+    from pipelines.silver.reconciliation import (
+        reconcile_invoice_batches,
+    )
+
+    invoices = invoice(spark)
+    details = invoice_detail(spark)
+    payments = invoice_payment(spark)
+
+    if missing_table == "detalle_factura":
+        details = details.limit(0)
+    else:
+        payments = payments.limit(0)
+
+    row = reconcile_invoice_batches(invoices, details, payments).first()
+
+    if missing_table == "detalle_factura":
+        assert row.missing_details
+        assert row.detail_count == 0
+        assert row.detail_total is None
+        assert row.detail_difference is None
+        assert not row.missing_payments
+    else:
+        assert row.missing_payments
+        assert row.payment_count == 0
+        assert row.payment_total is None
+        assert row.payment_difference is None
+        assert not row.missing_details
+
+
+def test_money_preserves_decimal_precision(spark):
+    from pipelines.silver.reconciliation import (
+        reconcile_invoice_batches,
+    )
+
+    details = invoice_detail(spark, line=1, total="0.10").unionByName(
+        invoice_detail(spark, line=2, total="0.20")
+    )
+
+    result = reconcile_invoice_batches(
+        invoice(spark, total="0.30"),
+        details,
+        invoice_payment(spark, amount="0.30"),
+    )
+
+    row = result.first()
+
+    assert isinstance(row.detail_total, Decimal)
+    assert isinstance(row.payment_total, Decimal)
+    assert row.detail_total == Decimal("0.30")
+    assert row.payment_total == Decimal("0.30")
+    assert row.detail_difference == Decimal("0.00")
+    assert row.payment_difference == Decimal("0.00")
+
+
+@pytest.mark.parametrize(
+    "table",
+    ["factura", "detalle_factura", "pago_factura"],
+)
+def test_money_rejects_duplicate_keys(spark, table):
+    from pipelines.silver.reconciliation import (
+        reconcile_invoice_batches,
+    )
+
+    frames = {
+        "factura": invoice(spark),
+        "detalle_factura": invoice_detail(spark),
+        "pago_factura": invoice_payment(spark),
+    }
+
+    frames[table] = frames[table].unionByName(frames[table])
+
+    with pytest.raises(
+        ValueError,
+        match=f"Non-unique reconciliation keys: {table}",
+    ):
+        reconcile_invoice_batches(
+            frames["factura"],
+            frames["detalle_factura"],
+            frames["pago_factura"],
+        )
+
+
+def test_money_preserves_batch_boundaries(spark):
+    from pipelines.silver.reconciliation import (
+        reconcile_invoice_batches,
+    )
+
+    invoices = invoice(spark, batch="01", total="50000.00").unionByName(
+        invoice(spark, batch="02", total="60000.00")
+    )
+
+    details = invoice_detail(spark, batch="01", total="50000.00").unionByName(
+        invoice_detail(spark, batch="02", total="60000.00")
+    )
+
+    payments = invoice_payment(spark, batch="01", amount="50000.00").unionByName(
+        invoice_payment(spark, batch="02", amount="60000.00")
+    )
+
+    rows = {
+        row._lote: row
+        for row in reconcile_invoice_batches(invoices, details, payments).collect()
+    }
+
+    assert set(rows) == {"01", "02"}
+
+    assert rows["01"].detail_total == Decimal("50000.00")
+    assert rows["02"].detail_total == Decimal("60000.00")
+
+    for row in rows.values():
+        assert row.detail_difference == Decimal("0.00")
+        assert row.payment_difference == Decimal("0.00")
+
+
+def test_money_preserves_store_boundaries(spark):
+    from pipelines.silver.reconciliation import (
+        reconcile_invoice_batches,
+    )
+
+    invoices = invoice(spark, store="TEST01", total="50000.00").unionByName(
+        invoice(spark, store="TEST02", total="70000.00")
+    )
+
+    details = invoice_detail(spark, store="TEST01", total="50000.00").unionByName(
+        invoice_detail(spark, store="TEST02", total="70000.00")
+    )
+
+    payments = invoice_payment(spark, store="TEST01", amount="50000.00").unionByName(
+        invoice_payment(spark, store="TEST02", amount="70000.00")
+    )
+
+    rows = {
+        row.cod_tienda: row
+        for row in reconcile_invoice_batches(invoices, details, payments).collect()
+    }
+
+    assert set(rows) == {"TEST01", "TEST02"}
+
+    assert rows["TEST01"].detail_total == Decimal("50000.00")
+    assert rows["TEST02"].detail_total == Decimal("70000.00")
+
+    for row in rows.values():
+        assert row.detail_difference == Decimal("0.00")
+        assert row.payment_difference == Decimal("0.00")
+
+
+def test_money_preserves_invoice_status(spark):
+    from pipelines.silver.reconciliation import (
+        reconcile_invoice_batches,
+    )
+
+    result = reconcile_invoice_batches(
+        invoice(spark, status="C"),
+        invoice_detail(spark),
+        invoice_payment(spark),
+    )
+
+    assert result.first().estado == "C"
+
+
+def test_money_empty_input(spark):
+    from pipelines.silver.reconciliation import (
+        reconcile_invoice_batches,
+    )
+
+    result = reconcile_invoice_batches(
+        invoice(spark).limit(0),
+        invoice_detail(spark).limit(0),
+        invoice_payment(spark).limit(0),
+    )
+
+    assert result.count() == 0
