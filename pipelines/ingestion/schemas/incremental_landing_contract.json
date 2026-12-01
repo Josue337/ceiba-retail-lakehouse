@@ -1,0 +1,62 @@
+{
+  "version": "1.0.0",
+  "encoding": "UTF-8",
+  "batches": {
+    "lote_01": {
+      "source_period": "2026-07",
+      "files": {
+        "clientes.csv": {
+          "format": "csv",
+          "table": "cliente",
+          "size_bytes": 373578,
+          "sha256": "bf9ad6fa8784da506f72b69247205637a0be21179324af78191b7d503197b643",
+          "records": 2628
+        },
+        "detalle_factura.csv": {
+          "format": "csv",
+          "table": "detalle_factura",
+          "size_bytes": 8785459,
+          "sha256": "d45454ebe0a48af927271ca0f570aac61e37890f05558a44b8481149c5ffcf33",
+          "records": 151280
+        },
+        "facturas.csv": {
+          "format": "csv",
+          "table": "factura",
+          "size_bytes": 8376453,
+          "sha256": "7c0ea6fdb3639dc859ce49798c8da7e4985f63cf9734bbdddffe904441dae545",
+          "records": 40419
+        },
+        "pagos_factura.csv": {
+          "format": "csv",
+          "table": "pago_factura",
+          "size_bytes": 1749598,
+          "sha256": "587b6f11cc3d5f59f96b8d77dd9f1baa0a2704e79de2e6b9ab9121f81fc7f3e2",
+          "records": 41952
+        }
+      }
+    },
+    "lote_02": {
+      "source_period": "2026-08",
+      "files": {
+        "clientes.jsonl": {
+          "format": "jsonl",
+          "table": "cliente",
+          "size_bytes": 908411,
+          "sha256": "203e3a320caace8ae9da001bd8315c6307aee54dc4e4347f106cfd2a9605b52d",
+          "records": 2622
+        },
+        "ventas.jsonl": {
+          "format": "jsonl",
+          "table": "factura",
+          "size_bytes": 44161427,
+          "sha256": "9fc7b7d7ee1d843207f547d0e10143ae8cae0d07301d15248737e3475baf17c8",
+          "records": 40210,
+          "children": {
+            "detalle": {"table": "detalle_factura", "records": 150755},
+            "pagos": {"table": "pago_factura", "records": 41725}
+          }
+        }
+      }
+    }
+  }
+}
