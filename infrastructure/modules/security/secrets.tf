@@ -11,3 +11,10 @@ resource "aws_secretsmanager_secret" "neon_dw" {
 
   recovery_window_in_days = 7
 }
+
+resource "aws_secretsmanager_secret" "neon_dw_api" {
+  name        = "${var.project_name}/${var.environment}/neon-dw-api"
+  description = "Read-only API connection credentials for Neon Data Warehouse"
+
+  recovery_window_in_days = 7
+}

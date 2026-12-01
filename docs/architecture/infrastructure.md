@@ -85,7 +85,13 @@ Do not share personal AWS credentials.
 - ceiba-retail-lakehouse/dev/neon-oltp
 - ceiba-retail-lakehouse/dev/neon-dw
 
-Secret metadata resources are deployed.
+Three secret entries are reported: `neon-oltp`, `neon-dw` and `neon-dw-api`.
+The two DW secret values were published outside Terraform using boto3, with
+one `AWSCURRENT` version each and independent passwords. Terraform manages
+secret metadata only. The historical Glue policy is limited to the OLTP
+secret. Future Gold and Lambda roles and effective runtime authorization
+remain pending. See the [Neon DW security contract](neon-dw-security.md) and
+the [structured validation evidence](../evidence/neon-dw-security-validation.json).
 
 Secret values must never be committed to Git
 or stored in Terraform configuration.
@@ -121,6 +127,26 @@ must remain outside Git.
 Remote state migration is pending.
 
 ## Deployment Status
+
+### Neon DW security — operator-reported checkpoint 168.7.2
+
+- Terraform Apply: 1 added, 1 changed, 0 destroyed; 27 resources managed.
+- Neon DW is in Ohio; PostgreSQL 18.7. The separate ETL and API database
+  roles and their reported permission checks are detailed in the security
+  contract.
+- An independent WSL audit reported both secret-based connections passed,
+  using client TLS with `verify-full` and `channel_binding=require`. Its
+  `pg_stat_ssl` observation was `(False, None)` for both roles; it does not
+  verify Neon internal transport encryption.
+- IAM simulation reported 6 evaluations (2 allowed, 4 implicit denies, no
+  explicit denies or failures). Simulation does not establish real IAM
+  authorization.
+- Glue Gold and Lambda runtime TLS and authorization checks, their specific
+  IAM roles, dimensional DDL/migrations, API grants review, and Neon storage
+  capacity check remain pending. Batch 03 is reserved for the final defense.
+
+See the [Neon DW security contract](neon-dw-security.md) and
+[validation evidence](../evidence/neon-dw-security-validation.json).
 
 As of 2026-11-29:
 

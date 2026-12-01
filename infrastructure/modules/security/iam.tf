@@ -183,10 +183,7 @@ data "aws_iam_policy_document" "glue_secrets" {
       "secretsmanager:DescribeSecret"
     ]
 
-    resources = [
-      aws_secretsmanager_secret.neon_oltp.arn,
-      aws_secretsmanager_secret.neon_dw.arn
-    ]
+    resources = [aws_secretsmanager_secret.neon_oltp.arn]
   }
 }
 
