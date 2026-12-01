@@ -31,6 +31,11 @@ output "neon_dw_secret_arn" {
   value       = aws_secretsmanager_secret.neon_dw.arn
 }
 
+output "neon_dw_api_secret_arn" {
+  description = "Neon Data Warehouse read-only API secret ARN"
+  value       = aws_secretsmanager_secret.neon_dw_api.arn
+}
+
 output "bronze_incremental_role_arn" {
   description = "Execution role ARN when incremental Bronze is enabled."
   value       = one(aws_iam_role.bronze_incremental[*].arn)
