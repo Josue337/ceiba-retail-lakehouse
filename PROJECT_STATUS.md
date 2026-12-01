@@ -87,7 +87,7 @@ been verified and remains pending.
 - Verify estimates in AWS Pricing Calculator.
 - Define Terraform state management.
 
-## Validation evidence
+## Initial foundation validation evidence
 
 - Python: 3.11.18.
 - Ruff lint: passed.
@@ -106,7 +106,8 @@ been verified and remains pending.
 
 ## Next step
 
-Refactor the validated Terraform foundation into modules and prepare the first deployment.
+Cloud Engineering proceeds with provisioning the Neon Data Warehouse. Juan
+David Guzman Perez owns dimensional modeling, DW SQL and data publication.
 
 ## Infrastructure deployment milestone
 
@@ -299,12 +300,37 @@ pending verification.
 - Glue must confirm the `(batch_id, stage=landing)` item is `PUBLISHED` and
   that its manifest key, version and SHA-256 match before consuming data.
 - Read manifest and source objects by their recorded S3 versions.
-- The current Glue IAM policy grants `s3:GetObject` on Landing, but the
-  repository policy reviewed for this milestone does not show
-  `s3:GetObjectVersion`. Josue must review and provision narrowly scoped
-  version-read access before Glue reads exact versions.
-- Grant the Glue consumer `dynamodb:GetItem` on the control table, restricted
-  to the two batch keys where supported.
+- The dedicated incremental Bronze policy scoped to the eight S3 keys and the
+  two DynamoDB batch keys is prepared in Terraform. The role must be deployed
+  before the consumer can use those permissions.
 - Landing publication and sequential idempotency were reported. Glue
   incremental Bronze processing is a separate milestone and has not been
   declared complete.
+
+## Phase 2 Glue infrastructure — checkpoint 167.8.2
+
+Terraform configuration is prepared on `feat/phase2-glue-infrastructure`
+against base commit `9ff2715`. Bronze incremental, Silver and Gold are
+disabled and undeployed. The dedicated Bronze incremental IAM role is
+defined in Terraform and remains undeployed.
+
+- The independent audit's seven findings were corrected. The reported local
+  checks passed for 40 synthetic configuration cases and 11 S3 prefix cases.
+  Nine protected arguments were verified. The Terraform graph preserved 11
+  historical dependencies. Terraform formatting, `terraform validate` and
+  `git diff --check` passed.
+- The operator reported a real AWS Plan with 0 to add, 0 to change and 0 to
+  destroy. Its only change was the new `phase2_glue_jobs` output with an empty
+  map. The subsequent Apply succeeded with 0 added, 0 changed and 0 destroyed.
+  The 26 existing Terraform-managed resources were retained.
+- There were no new Glue job runs. Batch 03 remained unprocessed. This
+  documentation update records the reported results without re-querying AWS.
+
+Bronze incremental activation awaits Juan's Glue 5.0 script, ZIP and runtime
+contract, verification of both artifact versions and SHA-256 hashes, approved
+output prefixes and an authorized invoker that validates the batch arguments.
+Silver and Gold remain blocked pending their reviewed data and argument
+contracts, verified artifacts and reviews of their external execution roles.
+
+See the [activation requirements](docs/architecture/phase2-glue-infrastructure.md)
+and [structured validation evidence](docs/evidence/phase2-glue-infrastructure-validation.json).

@@ -1,3 +1,13 @@
 project_name = "ceiba-retail-lakehouse"
 environment  = "dev"
 aws_region   = "us-east-2"
+
+# Before enabling Bronze incremental, verify both artifacts' current versions
+# and SHA-256 under artifacts/bronze-incremental/<release>/.
+# Custom arguments must be empty. Capacity is G.1X, 2 workers, at most 15 minutes.
+# Silver and Gold must stay disabled pending role, argument and contract review.
+phase2_glue_jobs = {
+  bronze-incremental = { enabled = false }
+  silver             = { enabled = false }
+  gold               = { enabled = false }
+}
