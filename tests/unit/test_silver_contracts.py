@@ -129,3 +129,19 @@ def test_monetary_precision():
 def test_unknown_table_rejected():
     with pytest.raises(ValueError):
         validate_table("unknown")
+
+
+def test_bronze_batch_priority():
+    from pipelines.silver.contracts import BRONZE_BATCH_PRIORITY
+
+    assert BRONZE_BATCH_PRIORITY == {
+        "historical": 0,
+        "01": 1,
+        "02": 2,
+    }
+
+
+@pytest.mark.parametrize("batch", ["01", "02", "03", "catalogs"])
+def test_internal_batch_is_not_official_identifier(batch):
+    with pytest.raises(ValueError):
+        validate_batch(batch)

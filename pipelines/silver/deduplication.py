@@ -4,12 +4,14 @@ from pyspark.sql import Window
 from pyspark.sql import functions as F
 
 from pipelines.silver.contracts import (
+    BRONZE_BATCH_PRIORITY,
     CHILD_TABLES,
     business_columns,
     business_key,
     expected_columns,
     version_column,
 )
+from pipelines.silver.validation import validate_structure
 
 
 def deduplicate(df, table):
@@ -21,10 +23,7 @@ def deduplicate(df, table):
     columns = list(expected_columns(table))
     version = version_column(table)
 
-    if set(df.columns) != set(columns):
-        raise ValueError(f"Unexpected Silver columns: {table}")
-
-    df = df.select(*columns)
+    df = validate_structure(df, table)
 
     payload = F.to_json(
         F.struct(*[F.col(name) for name in business_columns(table)]),
@@ -70,10 +69,17 @@ def deduplicate(df, table):
         "left_anti",
     )
 
-    batch_priority = (
-        F.when(F.col("_lote") == "lote_02", 2)
-        .when(F.col("_lote") == "lote_01", 1)
-        .otherwise(0)
+    priority_map = F.create_map(
+        *[
+            expression
+            for batch, priority in BRONZE_BATCH_PRIORITY.items()
+            for expression in (F.lit(batch), F.lit(priority))
+        ]
+    )
+
+    batch_priority = F.element_at(
+        priority_map,
+        F.col("_lote"),
     )
 
     order = partition.orderBy(

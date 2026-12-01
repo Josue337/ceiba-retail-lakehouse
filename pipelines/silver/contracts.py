@@ -15,6 +15,13 @@ ALLOWED_BATCHES = frozenset(
     }
 )
 
+BRONZE_BATCH_PRIORITY = {
+    "historical": 0,
+    "01": 1,
+    "02": 2,
+}
+
+
 INCREMENTAL_TABLES = frozenset(
     {
         "cliente",

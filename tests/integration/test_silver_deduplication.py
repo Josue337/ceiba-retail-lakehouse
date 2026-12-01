@@ -121,7 +121,7 @@ def test_latest_update(spark):
         spark,
         total="60000.00",
         updated="2026-07-15T12:00:00",
-        batch="lote_01",
+        batch="01",
     )
 
     source = old.unionByName(new)
@@ -136,20 +136,20 @@ def test_late_arrival(spark):
         spark,
         total="60000.00",
         updated="2026-07-15T12:00:00",
-        batch="lote_01",
+        batch="01",
     )
 
     late = invoice(
         spark,
         total="55000.00",
         updated="2026-07-12T12:00:00",
-        batch="lote_02",
+        batch="02",
     )
 
     source = recent.unionByName(late)
     result = deduplicate(source, "factura")
 
-    assert result["clean"].first()._lote == "lote_01"
+    assert result["clean"].first()._lote == "01"
     assert reconcile(source, result)["superseded"] == 1
 
 
@@ -157,13 +157,13 @@ def test_equal_timestamp_conflict(spark):
     first = invoice(
         spark,
         total="50000.00",
-        batch="lote_02",
+        batch="02",
     )
 
     second = invoice(
         spark,
         total="70000.00",
-        batch="lote_02",
+        batch="02",
     )
 
     source = first.unionByName(second)
@@ -195,7 +195,7 @@ def test_latest_status_preserved(spark):
         spark,
         status="C",
         updated="2026-07-15T12:00:00",
-        batch="lote_01",
+        batch="01",
     )
 
     source = old.unionByName(new)
@@ -206,11 +206,11 @@ def test_latest_status_preserved(spark):
 
 
 def test_identical_content_across_batches(spark):
-    source = invoice(spark).unionByName(invoice(spark, batch="lote_02"))
+    source = invoice(spark).unionByName(invoice(spark, batch="02"))
 
     result = deduplicate(source, "factura")
 
-    assert result["clean"].first()._lote == "lote_02"
+    assert result["clean"].first()._lote == "02"
     assert reconcile(source, result)["duplicates"] == 1
 
 
@@ -266,3 +266,240 @@ def test_missing_column_rejected(spark):
 
     with pytest.raises(ValueError, match="Unexpected Silver columns"):
         deduplicate(source, "factura")
+
+
+@pytest.mark.parametrize(
+    ("column", "data_type"),
+    [
+        ("cod_tienda", "string"),
+        ("prefijo", "string"),
+        ("numero", "bigint"),
+        ("updated_at", "timestamp"),
+        ("total", "decimal(14,2)"),
+        ("_lote", "string"),
+        ("_fecha_ingesta", "timestamp"),
+        ("_hash_registro", "string"),
+        ("_origen", "string"),
+        ("_fuente", "string"),
+    ],
+)
+def test_required_null_rejected(spark, column, data_type):
+    from pyspark.sql import functions as F
+
+    source = invoice(spark).withColumn(
+        column,
+        F.lit(None).cast(data_type),
+    )
+
+    with pytest.raises(ValueError, match=f"null_{column}"):
+        deduplicate(source, "factura")
+
+
+@pytest.mark.parametrize(
+    "batch",
+    ["03", "lote_01", "lote_02", "unknown", ""],
+)
+def test_invalid_bronze_batch_rejected(spark, batch):
+    source = invoice(spark, batch=batch)
+
+    with pytest.raises(ValueError, match="invalid_batch"):
+        deduplicate(source, "factura")
+
+
+@pytest.mark.parametrize(
+    ("column", "value", "error"),
+    [
+        ("cod_tienda", "   ", "empty_cod_tienda"),
+        ("prefijo", "", "empty_prefijo"),
+        ("_origen", "", "invalid_origin"),
+        ("_fuente", "cliente", "invalid_source"),
+        ("_hash_registro", "invalid", "invalid_hash"),
+    ],
+)
+def test_invalid_metadata_and_strings(spark, column, value, error):
+    from pyspark.sql import functions as F
+
+    source = invoice(spark).withColumn(
+        column,
+        F.lit(value),
+    )
+
+    with pytest.raises(ValueError, match=error):
+        deduplicate(source, "factura")
+
+
+def test_wrong_monetary_type_rejected(spark):
+    from pyspark.sql import functions as F
+
+    source = invoice(spark).withColumn(
+        "total",
+        F.col("total").cast("double"),
+    )
+
+    with pytest.raises(
+        ValueError,
+        match=r"Unexpected Silver type: factura\.total",
+    ):
+        deduplicate(source, "factura")
+
+
+def test_wrong_metadata_type_rejected(spark):
+    from pyspark.sql import functions as F
+
+    source = invoice(spark).withColumn(
+        "_fecha_ingesta",
+        F.col("_fecha_ingesta").cast("string"),
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Unexpected Silver metadata type",
+    ):
+        deduplicate(source, "factura")
+
+
+def test_duplicate_column_rejected(spark):
+    source = invoice(spark).select("*", "numero")
+
+    with pytest.raises(
+        ValueError,
+        match="Unexpected Silver columns",
+    ):
+        deduplicate(source, "factura")
+
+
+def test_incremental_nonversioned_table_rejected(spark):
+    raw = spark.createDataFrame(
+        [("001", "Test", False)],
+        "cod_canal string, nombre string, es_digital boolean",
+    )
+
+    source = add_metadata(
+        raw,
+        "canal_venta",
+        "2026-12-01T20:00:00+00:00",
+        batch="01",
+    )
+
+    with pytest.raises(ValueError, match="invalid_batch"):
+        deduplicate(source, "canal_venta")
+
+
+def test_nullable_customer_fields_accepted(spark):
+    source = invoice(spark)
+
+    result = deduplicate(source, "factura")
+    row = result["clean"].first()
+
+    assert row.cliente_tipo_doc is None
+    assert row.cliente_num_doc is None
+
+
+def test_empty_dataframe(spark):
+    source = invoice(spark).limit(0)
+
+    result = deduplicate(source, "factura")
+
+    assert reconcile(source, result) == {
+        "clean": 0,
+        "conflicts": 0,
+        "duplicates": 0,
+        "superseded": 0,
+    }
+
+
+def test_all_batch_priorities(spark):
+    source = (
+        invoice(spark, batch="historical")
+        .unionByName(invoice(spark, batch="01"))
+        .unionByName(invoice(spark, batch="02"))
+    )
+
+    result = deduplicate(source, "factura")
+
+    assert result["clean"].first()._lote == "02"
+
+    assert reconcile(source, result) == {
+        "clean": 1,
+        "conflicts": 0,
+        "duplicates": 2,
+        "superseded": 0,
+    }
+
+
+def test_historical_ingestion_normalized(spark):
+    from pyspark.sql import functions as F
+
+    from pipelines.silver.validation import normalize_ingestion
+
+    source = invoice(spark).withColumn(
+        "_fecha_ingesta",
+        F.lit("2026-11-29").cast("date"),
+    )
+
+    normalized = normalize_ingestion(source, "factura")
+
+    assert dict(normalized.dtypes)["_fecha_ingesta"] == "timestamp"
+
+    row = normalized.select(
+        F.date_format("_fecha_ingesta", "yyyy-MM-dd HH:mm:ss").alias("stamp")
+    ).first()
+
+    assert row.stamp == "2026-11-29 00:00:00"
+
+
+def test_incremental_ingestion_preserved(spark):
+    from pipelines.silver.validation import normalize_ingestion
+
+    source = invoice(spark, batch="02")
+    normalized = normalize_ingestion(source, "factura")
+
+    assert source.schema == normalized.schema
+    assert source.collect() == normalized.collect()
+
+
+def test_normalization_requires_utc(spark):
+    from pipelines.silver.validation import normalize_ingestion
+
+    source = invoice(spark)
+
+    previous = spark.conf.get("spark.sql.session.timeZone")
+
+    try:
+        spark.conf.set(
+            "spark.sql.session.timeZone",
+            "America/Bogota",
+        )
+
+        with pytest.raises(ValueError, match="timezone UTC"):
+            normalize_ingestion(source, "factura")
+    finally:
+        spark.conf.set(
+            "spark.sql.session.timeZone",
+            previous,
+        )
+
+
+def test_mixed_ingestion_types_consolidated(spark):
+    from pyspark.sql import functions as F
+
+    from pipelines.silver.validation import normalize_ingestion
+
+    historical = invoice(spark).withColumn(
+        "_fecha_ingesta",
+        F.lit("2026-11-29").cast("date"),
+    )
+
+    july = invoice(spark, batch="01")
+    august = invoice(spark, batch="02")
+
+    source = (
+        normalize_ingestion(historical, "factura")
+        .unionByName(normalize_ingestion(july, "factura"))
+        .unionByName(normalize_ingestion(august, "factura"))
+    )
+
+    result = deduplicate(source, "factura")
+
+    assert result["clean"].first()._lote == "02"
+    assert reconcile(source, result)["duplicates"] == 2
