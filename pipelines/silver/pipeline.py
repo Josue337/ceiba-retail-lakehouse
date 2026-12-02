@@ -6,6 +6,7 @@ from pipelines.silver.cross_batch import (
     compare_invoice_batches,
     summarize_comparison,
 )
+from pipelines.silver.final_families import select_family_candidates
 from pipelines.silver.historical_reader import read_historical
 from pipelines.silver.materialization import (
     materialize_batch,
@@ -35,6 +36,8 @@ def prepare_candidates(historical, lote_01, lote_02):
     result["cross_batch_summary"] = {
         name: summarize_comparison(frame) for name, frame in comparisons.items()
     }
+
+    result["family_selection"] = select_family_candidates(result)
 
     result["publication_ready"] = False
 
