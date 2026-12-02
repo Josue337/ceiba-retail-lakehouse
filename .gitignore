@@ -284,3 +284,7 @@ Thumbs.db
 
 # Versioned Silver and Gold control activation
 !/infrastructure/silver-gold-controls.auto.tfvars
+
+# Versioned Silver operator bootstrap and nonsecret release VersionIds
+!/infrastructure/silver-operations.auto.tfvars
+!/infrastructure/silver-release.auto.tfvars.json

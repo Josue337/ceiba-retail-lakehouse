@@ -1,6 +1,6 @@
 # Project Status
 
-Last update: 2026-12-01
+Last update: 2026-12-02
 
 ## Current phase
 
@@ -62,10 +62,10 @@ been verified and remains pending.
 
 ### 2026-12-02 - Advance 2
 
-- [ ] Silver deduplication.
-- [ ] Incremental batches 01 and 02.
-- [ ] Gold dimensional model.
-- [ ] At least one API endpoint.
+- [x] Silver deduplication and committed publication in AWS.
+- [x] Incremental batches 01 and 02 through Silver.
+- [x] Gold dimensional model published and reconciled in Neon DW.
+- [x] `GET /dev/sales/summary` served with AWS_IAM and reconciled with SQL.
 
 ### 2026-12-09 - Final demonstration
 
@@ -73,6 +73,16 @@ been verified and remains pending.
 - [ ] Public dashboard.
 - [ ] Live batch 03 processing.
 - [ ] Terraform destroy evidence.
+
+## D22 — Silver completed in AWS
+
+- Integrated revision: `5243896d00426590eb0222569b1e13cd6102d944`.
+- Silver status: `SUCCEEDED` in 1,223 seconds, consuming 4,892 DPU-seconds.
+- Published and verified: 4,338,243 records, 17 tables, 72 files, generation 1 and fencing token 2.
+- Execution: `98d00fd8105c461c92fe94d9b12c1c1b`.
+- [Committed Silver manifest and Gold release hashes](docs/evidence/d22-release.json).
+- Gold artifacts and Lambda ZIP built locally. The Neon DW was empty, Gold had no current or earlier publication, and API Gateway served only health when checked.
+- [Gold and sales summary activation procedure](docs/architecture/d22-gold-activation.md).
 
 ## Pending decisions
 
@@ -104,11 +114,42 @@ been verified and remains pending.
 - AWS deployment region: us-east-2.
 - AWS resources deployed: 0.
 
-## Next step
+## D22 — Second academic advance completed
 
-Cloud Engineering is preparing the Neon Data Warehouse security changes for
-Terraform Plan review. Juan David Guzman Perez owns dimensional modeling,
-DW SQL and data publication.
+D22 verified the Bronze invoice timestamp basis as `utc` for historical data
+and batches 01 and 02. The Neon Free per-project storage limit of 1 GB covers
+the estimated 732 MB including the current usage and optimized load peak.
+AWS Budgets reported USD 0.013 against the USD 20 limit.
+
+The D22 implementation was committed locally as `a103964`. The Gold
+protection Apply completed with 6 IAM additions, 1 bucket-policy update
+and 0 deletions. The publisher, approver and invoker profiles each assumed
+the corresponding role in STS. The DW schema migration committed in one
+transaction on Neon PostgreSQL 18.7. The subsequent financial-policy
+transaction verified that E is the only status included in sales indicators.
+A remains available for traceability in the warehouse model.
+
+The definitive Gold Apply completed with 5 additions, 0 changes and
+0 deletions. The single authorized Glue run succeeded in 340 seconds and
+used 1,362 DPU-seconds (estimated USD 0.1665 in Glue compute). The
+versioned S3 receipt, PostgreSQL receipt and DynamoDB CURRENT/RUN matched
+at generation 1. Neon row counts matched the receipt across 12 tables
+with 4,274,472 rows. Independent SQL confirmed all four sales-summary
+metrics for July–August, including only E; A remains present in the fact
+table. PostgreSQL measured 668,590,080 bytes for the database after load.
+
+The API Apply completed with 2 additions, 3 changes and 1 deletion for
+the previous API Gateway deployment. It updated Lambda and kept API ID
+`y7s7070fsb` and stage `dev`. `GET /dev/health` returned HTTP 200 with
+`status: ok`. `GET /dev/sales/summary` returned HTTP 403 unsigned and HTTP 200
+with SigV4. The four indicators matched independent SQL for July–August 2026.
+The immediate analytical check returned HTTP 404. Read-only verification
+confirmed the active deployment and the IAM method, and the repeated check
+passed after that verification.
+
+Batch 03 and Step Functions remain scheduled for the final demonstration.
+[D22 procedure](docs/architecture/d22-gold-activation.md) ·
+[Consolidated evidence](docs/evidence/d22-gold-activation.json)
 
 ## Infrastructure deployment milestone
 
@@ -476,6 +517,156 @@ S3/DynamoDB failures; and agree version retention, temporary/output cleanup
 and recovery windows. Confirm effective AWS authorization separately from
 the static IAM tests. Keep lote 03 reserved for the final demonstration.
 
+## Monetary normalization regression — checkpoint 270
+
+Local Glue 5.0 integration tests confirmed that equivalent JSON
+numbers and decimal strings produce identical normalized Bronze
+hashes and Silver business payloads.
+
+Nine synthetic regression tests passed across two executions
+(75.48 and 78.00 seconds). Real one-cent conflicts, invalid
+precision, invalid values and required nulls were rejected.
+
+The complete synthetic invoice family retained one invoice,
+two details and two payments after deduplication. All three
+financial totals reconciled exactly at COP 100000.25.
+
+The production transformation and deduplication algorithms
+remain unchanged. General Decimal normalization and
+deduplication rules were approved by the project lead.
+
+Validation of the four official invoice families remains
+pending access to their authorized original records.
+No specific quarantine or publication was authorized.
+
+Evidence:
+[Monetary normalization validation](docs/evidence/monetary-normalization-validation.json).
+
+Development remains local. Dashboard feature development
+is frozen. Batch 03 remains reserved for the final demonstration.
+
+## Full warehouse storage benchmark — checkpoint 302
+
+Local PostgreSQL 17.12 experiments evaluated two complete
+dimensional models containing eight dimensions and four
+fact tables, with 4,290,642 synthetic rows per model.
+
+Physical optimization reduced initial relation storage
+from 690.97 MiB to 567.12 MiB, saving 123.85 MiB (17.92%).
+
+All twelve tables passed bidirectional EXCEPT ALL comparison
+with zero row differences. Financial aggregates and invoice
+family reconciliation passed.
+
+Both models retained 12 primary keys, 11 foreign keys and
+12 unique constraints. The optimized model added a CHECK
+constraint enforcing a 32-byte binary customer hash.
+
+A committed incremental experiment inserted 234,600 rows
+and updated 100 existing invoices in approximately
+12 seconds. The sampled optimized storage peak was
+595.70 MiB, with 4,525,242 final rows.
+
+A replay in an independent connection affected zero business
+rows. Snapshots of affected records remained identical.
+All 100 stale invoice versions were prevented from
+overwriting current states.
+
+These results demonstrate experimental logical idempotence,
+not distributed publication idempotence or guaranteed
+Neon storage capacity.
+
+Production COPY, full-model failure recovery, API equivalence,
+DynamoDB publication contracts and Glue integration remain
+pending.
+
+Reproduction instructions:
+[scripts/benchmarks/README.md](scripts/benchmarks/README.md).
+
+Structured evidence:
+[Full warehouse benchmark](docs/evidence/full-warehouse-storage-benchmark.json).
+
+No production algorithm or migration was changed.
+No AWS job or remote migration was executed.
+Batch 03 remains reserved for the final demonstration.
+
+## Transactional ETL publication control — checkpoint 320
+
+Implemented a deterministic publication identity and a
+transactional DynamoDB control protocol for Silver.
+
+The protocol separates CURRENT, LOCK and RUN records,
+preserves the previous successful publication on failure,
+and uses conditional revisions, leases and monotonic
+fencing tokens to coordinate concurrent executions.
+
+Lost transaction responses are recovered by reading
+the exact persisted records and comparing their revisions
+and contents against the intended writes.
+
+Local validation:
+- 89 automated tests passed in 1.41 seconds.
+- Concurrent claims and expired lease recovery passed.
+- Historical replay rejection passed.
+- Published replay without additional writes passed.
+- Lost claim, renewal, completion and failure responses passed.
+- Unconfirmed transactions stop execution.
+- Ruff validation passed.
+
+Tests use an in-memory transactional simulator and
+botocore Stubber. Real DynamoDB behavior remains unverified.
+
+Silver publication remains disabled pending authorized
+input binding, output verification and integration.
+Gold remains disabled pending PostgreSQL recovery design.
+
+No AWS resources were created or modified.
+No remote database migration was executed.
+Batch 03 remains untouched.
+
+## Integración local Silver y Gold para el avance del 2 de diciembre
+
+- Silver tiene un contrato versionado para inventario histórico, validación
+  de referencias exactas para ambos lotes incrementales y publicación de
+  salidas verificadas bajo el lease.
+- Gold tiene un cargador diferencial para el modelo optimizado, un puntero
+  transaccional de PostgreSQL y reconciliación posterior del recibo con
+  DynamoDB. El puntero permite completar un intento ya confirmado en
+  PostgreSQL sin aplicar sus filas otra vez.
+- Los dos scripts Glue se empaquetan con un ZIP reproducible y permanecen
+  deshabilitados para invocación oficial. Dashboard e infraestructura sin
+  modificaciones en este avance.
+- Verificación de esta sesión: Ruff y Git whitespace aprobados, 592 pruebas
+  aprobadas y 67 omitidas. Las 158 pruebas unitarias de API agrupadas
+  aprobaron. Dos builds produjeron los mismos tres artefactos.
+- Integración física confirmada en Glue 5.0 y PostgreSQL local aislado:
+  1 prueba aprobada en 198,30 s. Dos generaciones, nueve rutas HTTP 200
+  por el handler, COP 50.000,00 y 50.000,02, claves sustitutas estables,
+  replay idempotente y rechazo del replay antiguo. La prueba no indujo
+  un fallo para verificar rollback. DynamoDB fue simulado.
+- La entrega oficial depende de manifiestos Bronze autorizados, inventario
+  histórico, política financiera y exclusiones autorizadas. Para el 9 de
+  diciembre quedan el despliegue coordinado y Step Functions, la validación efectiva de
+  IAM e inmutabilidad, capacidad de Neon y la demostración final reservada.
+
+[Contratos, resultados y reproducción](docs/architecture/phase2-local-integration.md).
+
+### Entrega técnica Silver — 2026-12-02
+
+- Release `95b1051e2e34fa19383dac1b980615c9b495960c`. El invocador Glue verifica una
+  aprobación S3 por versión y SHA-256, asociada al intento, commit,
+  manifiesto de entrada, predecesor y vencimiento. Este release exige
+  cuarentena vacía y se detiene ante exclusiones detectadas.
+- Script y ZIP reproducidos en dos compilaciones idénticas. Importación
+  desde ZIP y revisión embebida verificadas. 68 pruebas focalizadas
+  aprobadas, además de Ruff y Git whitespace.
+- Silver se entrega para revisión independiente de Gold. Para activar
+  hacen falta las referencias oficiales, la aprobación persistida emitida
+  por el principal autorizado y la revisión de IAM e inmutabilidad del
+  staging. Sin ejecuciones AWS en esta sesión.
+
+[Informe para Josué](docs/architecture/silver-release-handoff.md).
+
 ## Bronze incremental AWS validation — D19
 
 Status: COMPLETED.
@@ -591,3 +782,117 @@ the final Silver input contract.
 Avance 2 remains incomplete until Silver, Gold,
 Neon publication and a real analytical endpoint
 have been validated.
+
+### Silver revisado tras integrar origin/main — 2026-12-02
+
+- Merge `a0440c2` incorpora `6131257` y preserva los hitos de ambas ramas.
+- Release actualizado a `75bfc70abfa1c45e57d7e3476b2f865a3ac5578a` tras
+  alinear el inventario histórico, su staging, los argumentos protegidos y
+  el acceso de solo lectura a aprobaciones versionadas.
+- Josué confirmó los controles Silver y Gold ACTIVE y los jobs deshabilitados.
+  Las referencias oficiales y la activación siguen bajo su revisión.
+- 220 pruebas agrupadas aprobadas, incluidas 101 focalizadas de Silver.
+  Ruff, Git whitespace, Terraform formato y validación aprobados. Siete
+  planes simulados aprobados. Dos compilaciones con hashes idénticos.
+- Push Silver confirmado por el operador en `eed416e`.
+
+[Informe actualizado para Josué](docs/architecture/silver-release-handoff.md).
+
+### Entrega Gold — 2026-12-02
+
+- Release `50e7efff79d08a504835934e03cc653a481e5ca4`, reproducido dos
+  veces. El paquete de wheels se instaló con `--no-index` en CPython
+  3.11 x86_64 y cargó psycopg 3.3.9 con implementación binaria.
+- El invocador verifica aprobación versionada, control Silver, manifiesto
+  e inventario. Terraform protege las versiones de HMAC y del secreto ETL,
+  el control Silver, los wheels y la base temporal. Los jobs siguen
+  deshabilitados. El release Silver publicado se conserva.
+- En PostgreSQL 17.5 aislado se comprobó rollback antes del commit y
+  recuperación después del commit. Los nueve endpoints funcionaron con el
+  rol `ceiba_api`, que recibió denegación de lectura directa de clientes
+  y de escritura. Se preservó `/dev` con 27 pruebas de proxy.
+- 768 pruebas aprobaron y 13 se omitieron en la suite del host. La
+  prueba física adicional aprobó en 1,07 s. Siete planes Terraform
+  simulados y Ruff aprobaron.
+- El operador confirmó la instalación y la importación del paquete en
+  Glue 5.0 sin red, con 5 GB y 4 CPU. Resultado: `3.3.9 binary 180006`.
+- Pendientes de activación: VersionId y aprobación oficiales, conectividad
+  TLS, IAM efectivo, política financiera, capacidad y prueba del piloto.
+  No hubo push ni cambios remotos.
+
+[Entrega Gold y reproducción](docs/architecture/gold-release-handoff.md).
+
+## Integración del release Silver | D21.2
+
+El release Silver `75bfc70abfa1c45e57d7e3476b2f865a3ac5578a` se construyó
+en un clon aislado. Los cuatro artefactos coinciden con la evidencia
+corregida de Juan en `eed416eb02a42abbbc8ad088d59700192172b2d1`. El
+inventario histórico oficial se validó localmente con 17 fuentes, 29
+archivos y 3872647 filas. Los manifiestos de entrada y aprobación finales
+requieren VersionId reales y aprobación del intento.
+
+Terraform protege la tabla Bronze y la clave histórica, limita el rol Silver
+y prepara la política de creación única para las referencias. Glue 5.0
+requiere un SDK complementario para el PUT condicional del manifiesto.
+La operación de Silver sigue pendiente de aprobación y verificación en AWS.
+Silver y Gold permanecen deshabilitados.
+
+[Contrato operativo y secuencia autorizable](docs/architecture/d21-2-silver-deployment.md)
+
+## Roles operativos Silver | D21.3.3
+
+Terraform prepara los roles independientes de publicación, aprobación e
+invocación. Los tres confían en `role/managed/AccountFullAccessRole` de la
+cuenta y usan perfiles STS derivados de `ceiba`. El primer Plan real
+confirmó 6 altas, 1 cambio de política S3 y 0 bajas. El cambio protege las
+referencias Silver antes de publicar. Los jobs Silver y Gold siguen
+deshabilitados.
+
+La activación posterior añade siete recursos Silver y guarda los VersionId
+en una configuración Terraform independiente de Bronze. Sigue pendiente
+autorizar los dos Apply, la publicación de entradas y aprobación, y el
+primer intento Silver. [Procedimiento operativo](docs/architecture/d21-2-silver-deployment.md)
+
+## Silver · corrección de bootstrap | D21.4.7
+
+El primer intento del job desplegado falló en el instalador de dependencias.
+Glue y CloudWatch confirmaron el conflicto del SDK complementario 1.35.2
+con Glue 5.0 y el fallo de resolución offline de jmespath. La partición
+Silver de DynamoDB seguía vacía y las rutas consultadas en S3 no contenían
+resultados parciales.
+
+La revisión `80c90428241eb146f3c797a2d08875240d6957e4` conserva el SDK
+nativo y genera PUT condicional firmado con checksum SHA-256. Dos builds
+locales coincidieron y la prueba de transporte pasó con boto3 y botocore
+1.34.131. El plan de protección confirmó 0 altas, 4 cambios y 0 bajas.
+La comprobación de activación con VersionId sintéticos confirmó tres
+cambios en sitio adicionales.
+Quedan pendientes los Apply autorizados, la publicación del release
+corregido y un intento nuevo con su propia aprobación.
+
+[Evidencia y comandos de recuperación](docs/architecture/d21-4-7-silver-bootstrap.md)
+
+## Integración definitiva Silver y Gold · D21.4.17
+
+La rama local `feat/activate-silver` avanzó a la base existente
+`5062eb911ae092bd7a1187c97ba6e7a2d892bed3`. Los dos parches aprobados
+quedaron reconciliados con las modificaciones locales. El release oficial
+queda pendiente de registrar la integración con sus autorías y construir
+desde el commit resultante.
+
+AWS confirmó el segundo intento Silver como `TIMEOUT` a los 900 segundos,
+con 1801 DPU-seconds. En la lectura de las 07:39:14 UTC, el LOCK conservaba
+fencing 1 y el RUN seguía en `IN_PROGRESS`, con generación esperada 0 y
+sin CURRENT. S3 conservaba los 61 archivos de staging y registraba cero
+objetos o versiones de salida. Transcurrió el vencimiento registrado
+(07:45:51 UTC). La sesión de AWS expiró antes de la lectura posterior y el
+plan real. Volver a autenticar el perfil `ceiba` para comprobar el estado
+vigente y planificar.
+
+La preparación local conserva un único adaptador S3 para los dos jobs y
+retiene las dos relaciones Spark aprobadas en `MEMORY_AND_DISK`. Los
+planes simulados cubren protección de la nueva revisión y activación con
+Glue 5.0, SDK nativo, cuatro G.1X durante 30 minutos y un prefijo de
+eventos Spark privado.
+
+[Procedimiento, validación y comandos del tercer intento](docs/architecture/d21-4-17-silver-timeout.md).

@@ -1,0 +1,49 @@
+{
+  "status": "PASSED",
+  "environment": "local-docker",
+  "postgresql_version": "17.12",
+  "code_revision": "2a6524b",
+  "synthetic_data": true,
+  "migrations": {
+    "executed": 4,
+    "passed": 4,
+    "warehouse_tables": 14,
+    "analytical_views": 10,
+    "staging_tables": 12,
+    "api_functions": 1
+  },
+  "publication": {
+    "status": "PUBLISHED",
+    "execution_id": "85f63db6-8d08-4f93-90c2-8bc3f08279f4",
+    "source_fingerprint": "a4fdd5ba7dd994ecae6ff732d59c59cc95ba74a022094bbabe30ac897ffb09c5",
+    "loaded_tables": 12,
+    "rows_per_table": 1
+  },
+  "checks": {
+    "warehouse_load": "PASSED",
+    "same_publication_idempotency": "PASSED",
+    "transaction_rollback": "PASSED",
+    "staging_cleanup": "PASSED",
+    "local_database_sales_summary": "PASSED",
+    "direct_customer_access_denied": "PASSED"
+  },
+  "expected_and_observed_summary": {
+    "totalSales": 50000.0,
+    "invoiceCount": 1,
+    "averageTicket": 50000.0,
+    "customerCount": 1
+  },
+  "api_unit_tests_passed": 7,
+  "limitations": [
+    "Synthetic data and simulated DataFrame interface",
+    "Local database connection replaces production connection",
+    "Financial status policy is synthetic",
+    "Production permissions and TLS are not validated here",
+    "Full Spark transformations are not validated here",
+    "Historical publication replay remains unresolved",
+    "No remote warehouse publication performed"
+  ],
+  "aws_resources_modified": false,
+  "neon_modified": false,
+  "batch_03_processed": false
+}

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { DashboardProvider } from "@/components/layout/dashboard-provider";
+import DashboardShell from "@/components/layout/dashboard-shell";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -24,7 +26,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="es-CO"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <DashboardProvider>
+          <DashboardShell>{children}</DashboardShell>
+        </DashboardProvider>
+      </body>
     </html>
   );
 }

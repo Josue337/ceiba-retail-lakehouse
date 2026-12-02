@@ -1,0 +1,24 @@
+{
+  "base_revision": "75bfc70abfa1c45e57d7e3476b2f865a3ac5578a",
+  "base_library_sha256": "6e1130f176ce0c8351a9137ceae21b0dc294c208950ebee6f9acb486c05292f2",
+  "artifact_revision": "80c90428241eb146f3c797a2d08875240d6957e4",
+  "patch_sha256": "c16fa79e9f08356004272bda214ff7004e8b2dec5a448e8513bb146e40ec44a6",
+  "files": {
+    "ceiba_silver_job.py": {
+      "size_bytes": 141,
+      "sha256": "6e0f8b33356dd99ff2da8c060519693e5205d9fe7e5b2f43880a2fefa1d3d4bf"
+    },
+    "ceiba_silver_lib.zip": {
+      "size_bytes": 78166,
+      "sha256": "6ed9a3e0fe592fd87a6ad451186961d2cf6f15be4c97e96455fd9acb750e9158"
+    },
+    "release.json": {
+      "size_bytes": 531,
+      "sha256": "702d0905330f36b1cc159fbfcdea39654a564cd4cf39f92e7ad4c5843f6b2271"
+    },
+    "quarantine-empty.json": {
+      "size_bytes": 78,
+      "sha256": "d33ae7792c2f00b6a4f3c2e994a4871269404bd72d71f5ae11b504580f6e1f79"
+    }
+  }
+}

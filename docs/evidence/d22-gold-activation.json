@@ -1,0 +1,221 @@
+{
+  "implementation_commit": "a103964",
+  "artifact_revision": "5243896d00426590eb0222569b1e13cd6102d944",
+  "timestamp_basis": "utc",
+  "bootstrap_apply": {
+    "added": 6,
+    "changed": 1,
+    "destroyed": 0
+  },
+  "profile_assumption_verified": [
+    "publisher",
+    "approver",
+    "invoker"
+  ],
+  "neon": {
+    "server_version": "18.7",
+    "migration_committed": true,
+    "sales_states": [
+      "E"
+    ],
+    "traceability_states": [
+      "A"
+    ]
+  },
+  "s3_artifacts": {
+    "ceiba_gold.gluewheels.zip": {
+      "sha256": "7529c152fc4a7031f6482674bb7191f0293ca72f258e16409916a0cfc8768646",
+      "version_id": "UgAALlCJ_LJsXhUxGebvzYhA4lbloKyn"
+    },
+    "ceiba_gold_job.py": {
+      "sha256": "d5f57f3bb40caec2aa555f14e7e5766d36aa0a9c1a93d71d1c0663b5f429861c",
+      "version_id": "QQs5jjDLmkourWo7p6_pq198.rBJLDQq"
+    },
+    "ceiba_gold_lib.zip": {
+      "sha256": "2ca26c75253b3e7695cefb7879ee44df512e95f4e8c07ff2c1912a5dd6cec573",
+      "version_id": "pXLiEPVrnoR8v3mG69a018AgQKMSLeoF"
+    },
+    "release.json": {
+      "sha256": "fa2db21d40e270280d9100649d30ea2cd911835d830ff3a0a8864677308b0378",
+      "version_id": "7PMDconKqATFFoUYpaaiqITChruLtrHv"
+    }
+  },
+  "gold_plan": {
+    "sha256": "172f928f5328aaa8b902c3e080fd0bf2fb1241725bfe4cff6a005956c906d040",
+    "creates": [
+      "aws_cloudwatch_log_group.silver_gold[\"gold/error\"]",
+      "aws_cloudwatch_log_group.silver_gold[\"gold/output\"]",
+      "aws_iam_role.silver_gold[\"gold\"]",
+      "aws_iam_role_policy.silver_gold[\"gold\"]",
+      "module.glue.aws_glue_job.phase2[\"gold\"]"
+    ],
+    "changes": 0,
+    "deletes": 0,
+    "worker_type": "G.1X",
+    "workers": 4,
+    "timeout_minutes": 30,
+    "max_retries": 0,
+    "spark_ui": false
+  },
+  "gold_apply": {
+    "added": 5,
+    "changed": 0,
+    "destroyed": 0
+  },
+  "gold_approval": {
+    "execution_id": "69c65a4fb44d4dd3ba6a35eff86220ac",
+    "valid_for_seconds": 3600,
+    "expires_at_epoch_seconds": 1796206348,
+    "s3_reference": {
+      "manifest_key": "manifests/gold-approvals/5243896d00426590eb0222569b1e13cd6102d944/69c65a4fb44d4dd3ba6a35eff86220ac.json",
+      "manifest_sha256": "a48e726da3bb77459eca80db942d0c390861526a004dd66f1345f373420c1470",
+      "manifest_version_id": "71JBTCnGSBm2LPzToccXMMdHL0j0RsBg"
+    }
+  },
+  "glue": {
+    "job_run_id": "jr_7b9e22d1c9c6d673b761d5018b9d9e363d417f0b589657c130419717a26384b4",
+    "state": "SUCCEEDED",
+    "execution_seconds": 340,
+    "dpu_seconds": 1362.0,
+    "started_at": "2026-12-02 04:12:33.997000-05:00",
+    "completed_at": "2026-12-02 04:18:25.154000-05:00",
+    "estimated_compute_usd": "0.1665"
+  },
+  "gold_publication": {
+    "dynamodb_current_and_run_match_postgresql_and_s3": true,
+    "total_rows": 4274472,
+    "fingerprint": "fe77b75c21b70fa831e15cec9863de3b063082655cb3edb30bbcc5781dbaba87",
+    "generation": 1,
+    "receipt": {
+      "manifest_version_id": "r124nKXTv0qjA89SMi7JaPmeH1t1k.cl",
+      "manifest_key": "gold/runs/execution_id=69c65a4fb44d4dd3ba6a35eff86220ac/_published.json",
+      "manifest_sha256": "b12baed44c41e1f1ce4aea55e64fef8d7ba4fde481c039aa3415ec0d5f20cf83"
+    },
+    "row_counts": {
+      "dim_hora": 1440,
+      "dim_canal": 4,
+      "dim_fecha": 730,
+      "dim_tienda": 150,
+      "fact_metas": 3600,
+      "fact_pagos": 755506,
+      "dim_cliente": 122367,
+      "fact_ventas": 2658236,
+      "dim_producto": 3465,
+      "fact_factura": 727721,
+      "dim_medio_pago": 7,
+      "dim_horario_tienda": 1246
+    }
+  },
+  "warehouse_verification": {
+    "table_counts_match_receipt": {
+      "dim_fecha": 730,
+      "dim_hora": 1440,
+      "dim_tienda": 150,
+      "dim_producto": 3465,
+      "dim_cliente": 122367,
+      "dim_canal": 4,
+      "dim_medio_pago": 7,
+      "dim_horario_tienda": 1246,
+      "fact_factura": 727721,
+      "fact_ventas": 2658236,
+      "fact_pagos": 755506,
+      "fact_metas": 3600
+    },
+    "sales_policy": [
+      "E"
+    ],
+    "state_a_retained": true,
+    "invoice_batches_valid": true,
+    "independent_sales_metrics_match": 4,
+    "reconciliation_period": [
+      "2026-07-01",
+      "2026-08-31"
+    ],
+    "logical_storage_bytes": {
+      "database": 668590080,
+      "dw_tables": 659505152,
+      "staging_tables": 98304
+    }
+  },
+  "api_plan": {
+    "sha256": "1f92502d965d9a028371018b753f07d7f72abc2c9d60156d24a8c14af3d52ec8",
+    "managed_changes": {
+      "module.backend_lambda[0].aws_lambda_function.api": [
+        "update"
+      ],
+      "module.backend_rest_api[0].aws_api_gateway_deployment.this": [
+        "create",
+        "delete"
+      ],
+      "module.backend_rest_api[0].aws_api_gateway_rest_api.this": [
+        "update"
+      ],
+      "module.backend_rest_api[0].aws_api_gateway_stage.dev": [
+        "update"
+      ],
+      "module.backend_rest_api[0].aws_lambda_permission.route[\"/sales/summary\"]": [
+        "create"
+      ]
+    },
+    "api_id": "y7s7070fsb",
+    "stage": "dev",
+    "route": "GET /sales/summary",
+    "authentication": "AWS_IAM",
+    "lambda_zip_sha256": "74433dd439ec2b0987c98c53de4c176e296bc61d718c054cf6dde67d9f6d066e"
+  },
+  "silver_input": {
+    "batch_scope": [
+      "historical",
+      "01",
+      "02"
+    ],
+    "records": 4338243,
+    "tables": 17,
+    "files": 72,
+    "execution_seconds": 1223,
+    "dpu_seconds": 4892,
+    "fingerprint": "eb9ae9d5addd9d72c19c6cf00ff4dc4a783ee0eeb2c8e2b6f1cb5bce4f2a96be",
+    "generation": 1,
+    "manifest_key": "silver/runs/execution_id=98d00fd8105c461c92fe94d9b12c1c1b/_published.json",
+    "manifest_sha256": "4c8f53d4576208cc7b52648429b4ab17f67ff992b938f17de01d6009c4ab4e49",
+    "manifest_version_id": "MvNdKL.BUsxwEm5OYwAuoVFhbkCIObKT"
+  },
+  "api_apply": {
+    "added": 2,
+    "changed": 3,
+    "destroyed": 1,
+    "replaced_resource": "previous API Gateway deployment",
+    "api_id": "y7s7070fsb",
+    "stage": "dev",
+    "deployment_id": "w6zxn3",
+    "lambda_update_status": "Successful",
+    "lambda_code_sha256": "74433dd439ec2b0987c98c53de4c176e296bc61d718c054cf6dde67d9f6d066e"
+  },
+  "api_verification": {
+    "health_http_status": 200,
+    "health_status": "ok",
+    "analytical_route": "GET /dev/sales/summary",
+    "authorization_type": "AWS_IAM",
+    "initial_analytical_check_http_status": 404,
+    "unsigned_http_status": 403,
+    "sigv4_http_status": 200,
+    "reconciliation_period": [
+      "2026-07-01",
+      "2026-08-31"
+    ],
+    "metrics_matching_independent_sql": [
+      "totalSales",
+      "invoiceCount",
+      "averageTicket",
+      "customerCount"
+    ]
+  },
+  "costs": {
+    "aws_monthly_budget_usd": "20.00",
+    "aws_budget_spend_at_preflight_usd": "0.013",
+    "gold_phase_reservation_usd": "1.00",
+    "gold_compute_estimated_usd": "0.1665",
+    "api_validation_estimated_usd_less_than": "0.01",
+    "neon_plan": "Free"
+  }
+}

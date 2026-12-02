@@ -1,0 +1,118 @@
+{
+  "base_revision": "89a529cfc51970014e66c797b3d818f21d05faf6",
+  "validation_date_utc": "2026-12-02",
+  "environment": {
+    "database": "PostgreSQL 17.12",
+    "runtime": "Local Docker on WSL",
+    "dataset": "synthetic",
+    "work_mem": "4MB",
+    "shared_buffers": "128MB",
+    "maintenance_work_mem": "64MB",
+    "max_wal_size": "1GB"
+  },
+  "initial_load": {
+    "dimensions": 8,
+    "fact_tables": 4,
+    "rows_per_model": 4290642,
+    "original_bytes": 724533248,
+    "optimized_bytes": 594665472,
+    "original_mib": 690.97,
+    "optimized_mib": 567.12,
+    "saved_mib": 123.85,
+    "reduction_pct": 17.92,
+    "original_peak_sampled_mib": 690.97,
+    "optimized_peak_sampled_mib": 567.10,
+    "original_monitor_samples": 122,
+    "optimized_monitor_samples": 161,
+    "original_peak_temporary_mib": 88.72,
+    "optimized_peak_temporary_mib": 93.31
+  },
+  "equivalence": {
+    "tables_passed": 12,
+    "row_differences": 0,
+    "duration_seconds": 25.456,
+    "method": "Bidirectional EXCEPT ALL"
+  },
+  "financial_validation": {
+    "passed": true,
+    "duration_seconds": 2.222,
+    "invoice_count": 730000,
+    "valid_invoice_count": 722700,
+    "cancelled_invoice_count": 7300,
+    "invoice_total": "120576222500.00",
+    "detail_total": "120576222500.00",
+    "payment_total": "120576222500.00",
+    "valid_sales": "119371725000.00",
+    "sales_targets": "366481800000.00"
+  },
+  "incremental_load": {
+    "committed": true,
+    "new_customers": 2600,
+    "new_invoices": 40000,
+    "new_details": 150000,
+    "new_payments": 42000,
+    "updated_invoices": 100,
+    "total_new_rows": 234600,
+    "final_model_rows": 4525242,
+    "elapsed_wall_seconds": 12,
+    "baseline_mib": 567.12,
+    "peak_sampled_mib": 595.70,
+    "final_bytes": 624631808,
+    "growth_mib": 28.58,
+    "monitor_samples": 24,
+    "peak_temporary_mib": 43.71,
+    "peak_cluster_wal_mib": 1024.00,
+    "financial_reconciliation_passed": true
+  },
+  "replay": {
+    "independent_connection": true,
+    "committed": true,
+    "inserted_customers": 0,
+    "inserted_invoices": 0,
+    "inserted_details": 0,
+    "inserted_payments": 0,
+    "updated_invoices": 0,
+    "snapshots_match": true,
+    "snapshots": {
+      "customers": {
+        "rows": 2600,
+        "md5": "b3a26c20bee253444e6cc318c6a59e43"
+      },
+      "invoices": {
+        "rows": 40101,
+        "md5": "d889008200cd2a6d15eb56f96b518bec"
+      },
+      "details": {
+        "rows": 150000,
+        "md5": "f6b4e548bf0be4cc23d4783f8aaa888c"
+      },
+      "payments": {
+        "rows": 42000,
+        "md5": "53a07e40085cf5d29e5353f5624c9c0d"
+      }
+    }
+  },
+  "stale_version_protection": {
+    "input_rows": 100,
+    "affected_rows": 0,
+    "original_snapshot_preserved": true
+  },
+  "limitations": [
+    "Synthetic data only",
+    "Initial load uses generated SQL inserts, not production COPY",
+    "Initial dimension and transaction loads use separate transactions",
+    "Sampled storage peaks are not guaranteed absolute peaks",
+    "Cluster WAL is not attributable exclusively to the benchmark",
+    "Temporary file measurements do not represent all transient storage",
+    "Local PostgreSQL storage is not equivalent to Neon billing",
+    "Replay may consume identity sequence values",
+    "Snapshots cover affected records, not the entire warehouse",
+    "Production endpoint equivalence remains pending",
+    "Distributed publication recovery remains pending"
+  ],
+  "production_algorithm_changed": false,
+  "neon_capacity_guaranteed": false,
+  "aws_jobs_executed": false,
+  "remote_migrations_executed": false,
+  "batch_03_processed": false
+}

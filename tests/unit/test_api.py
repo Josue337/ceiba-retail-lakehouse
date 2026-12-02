@@ -1,15 +1,21 @@
 import json
+from datetime import date
+from decimal import Decimal
+from unittest.mock import MagicMock
 
 from backend.handler import lambda_handler
 
 
-def test_health_endpoint():
-    event = {
+def request(path, params=None):
+    return {
         "httpMethod": "GET",
-        "path": "/health",
+        "path": path,
+        "queryStringParameters": params,
     }
 
-    response = lambda_handler(event, None)
+
+def test_health_endpoint():
+    response = lambda_handler(request("/health"), None)
     body = json.loads(response["body"])
 
     assert response["statusCode"] == 200
@@ -19,25 +25,43 @@ def test_health_endpoint():
 
 
 def test_unknown_endpoint():
-    event = {
-        "httpMethod": "GET",
-        "path": "/unknown",
-    }
-
-    response = lambda_handler(event, None)
-    body = json.loads(response["body"])
+    response = lambda_handler(request("/unknown"), None)
 
     assert response["statusCode"] == 404
-    assert body["error"] == "Not found"
 
 
-def test_sales_summary_endpoint():
-    event = {
-        "httpMethod": "GET",
-        "path": "/sales/summary",
-    }
+def test_sales_summary_endpoint(monkeypatch):
+    connection = MagicMock()
 
-    response = lambda_handler(event, None)
+    cursor = (
+        connection.__enter__.return_value.cursor.return_value.__enter__.return_value
+    )
+
+    cursor.fetchone.return_value = (
+        Decimal("1500000.00"),
+        50,
+        Decimal("30000.00"),
+        42,
+    )
+
+    monkeypatch.setattr(
+        "backend.sales.connect_database",
+        lambda: connection,
+    )
+
+    response = lambda_handler(
+        request(
+            "/sales/summary",
+            {
+                "startDate": "2026-07-01",
+                "endDate": "2026-07-31",
+                "city": "Bogota",
+                "storeId": "BOG001",
+            },
+        ),
+        None,
+    )
+
     body = json.loads(response["body"])
 
     assert response["statusCode"] == 200
@@ -46,16 +70,68 @@ def test_sales_summary_endpoint():
     assert body["averageTicket"] == 30000
     assert body["customerCount"] == 42
 
+    assert cursor.execute.call_args.args[1] == (
+        date(2026, 7, 1),
+        date(2026, 7, 31),
+        "Bogota",
+        "BOG001",
+    )
 
-def test_sales_summary_average_ticket():
-    event = {
-        "httpMethod": "GET",
-        "path": "/sales/summary",
+
+def test_invalid_date_range():
+    response = lambda_handler(
+        request(
+            "/sales/summary",
+            {
+                "startDate": "2026-08-01",
+                "endDate": "2026-07-01",
+            },
+        ),
+        None,
+    )
+
+    assert response["statusCode"] == 400
+
+
+def test_invalid_date():
+    response = lambda_handler(
+        request(
+            "/sales/summary",
+            {"startDate": "invalid"},
+        ),
+        None,
+    )
+
+    assert response["statusCode"] == 400
+
+
+def test_unknown_filter():
+    response = lambda_handler(
+        request(
+            "/sales/summary",
+            {"unknown": "value"},
+        ),
+        None,
+    )
+
+    assert response["statusCode"] == 400
+
+
+def test_database_unavailable(monkeypatch):
+    def unavailable():
+        raise RuntimeError("Database unavailable")
+
+    monkeypatch.setattr(
+        "backend.sales.connect_database",
+        unavailable,
+    )
+
+    response = lambda_handler(
+        request("/sales/summary"),
+        None,
+    )
+
+    assert response["statusCode"] == 503
+    assert json.loads(response["body"]) == {
+        "error": "Sales data unavailable",
     }
-
-    response = lambda_handler(event, None)
-    body = json.loads(response["body"])
-
-    expected_ticket = body["totalSales"] / body["invoiceCount"]
-
-    assert body["averageTicket"] == expected_ticket

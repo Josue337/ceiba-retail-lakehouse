@@ -50,6 +50,64 @@ variable "silver_gold_control_enabled" {
   nullable    = false
 }
 
+variable "silver_operations_enabled" {
+  description = "Provision the D21.2 Silver operator roles and bucket protection independently of the Glue job."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.silver_operations_enabled || var.silver_gold_control_enabled
+    error_message = "Silver operation requires the publication control tables."
+  }
+}
+
+variable "silver_candidate_revision" {
+  description = "Committed Silver candidate to protect before upload, independently of the active job."
+  type        = string
+  default     = null
+
+  validation {
+    condition = var.silver_candidate_revision == null ? true : (
+      var.silver_operations_enabled &&
+      can(regex("^[0-9a-f]{40}$", var.silver_candidate_revision)) &&
+      !contains([local.silver_legacy_revision, local.silver_bootstrap_revision], var.silver_candidate_revision)
+    )
+    error_message = "Silver candidate protection requires the operator roles and a new lowercase Git revision."
+  }
+}
+
+variable "silver_release_versions" {
+  description = "Verified S3 artifact versions that activate the reviewed Silver release."
+  type = object({
+    revision          = optional(string)
+    script_version_id = string
+    zip_version_id    = string
+    script_sha256     = optional(string)
+    zip_sha256        = optional(string)
+  })
+  default = null
+
+  validation {
+    condition = var.silver_release_versions == null ? true : (
+      var.silver_operations_enabled &&
+      (
+        contains([local.silver_legacy_revision, local.silver_bootstrap_revision], coalesce(var.silver_release_versions.revision, local.silver_legacy_revision)) ? (
+          var.silver_release_versions.script_sha256 == null && var.silver_release_versions.zip_sha256 == null
+          ) : (
+          var.silver_release_versions.revision == var.silver_candidate_revision &&
+          alltrue([for sha in [var.silver_release_versions.script_sha256, var.silver_release_versions.zip_sha256] : can(regex("^[0-9a-f]{64}$", sha))])
+        )
+      ) &&
+      alltrue([
+        for id in [var.silver_release_versions.script_version_id, var.silver_release_versions.zip_version_id] :
+        try(can(regex("^[^[:space:][:cntrl:]]+$", id)) && length(id) <= 1024 && id != "null", false)
+      ])
+    )
+    error_message = "Silver activation requires operator roles and valid, non-null S3 VersionIds."
+  }
+}
+
 variable "phase2_glue_jobs" {
   description = "Opt-in Glue jobs and their approved artifacts, runtime arguments and capacity."
   type = map(object({
@@ -68,8 +126,14 @@ variable "phase2_glue_jobs" {
       zip_version_id    = string
       zip_sha256        = string
     }))
-    historical_inventory_key = optional(string)
-    hmac_secret_version_id   = optional(string)
+    historical_inventory_key    = optional(string)
+    hmac_secret_version_id      = optional(string)
+    warehouse_secret_version_id = optional(string)
+    timestamp_basis             = optional(string)
+    wheels_approval = optional(object({
+      version_id = string
+      sha256     = string
+    }))
   }))
   default = {}
 
@@ -136,16 +200,26 @@ variable "phase2_glue_jobs" {
   validation {
     condition = var.phase2_glue_jobs == null ? true : alltrue([
       for name, job in var.phase2_glue_jobs : (
-        (name == "silver" ? (
-          !job.enabled || can(regex("^bronze/manifests/historical/[A-Za-z0-9_-][A-Za-z0-9_.-]*[.]json$", job.historical_inventory_key))
-        ) : job.historical_inventory_key == null) &&
+        (name == "bronze-incremental" || !job.enabled) &&
+        job.historical_inventory_key == null &&
         (name == "gold" ? (
           !job.enabled || can(regex("^[A-Za-z0-9_-]{32,64}$", job.hmac_secret_version_id))
         ) : job.hmac_secret_version_id == null) &&
+        (name == "gold" ? (
+          !job.enabled || try(
+            can(regex("^[A-Za-z0-9_-]{32,64}$", job.warehouse_secret_version_id)) &&
+            contains(["utc", "bogota_wall_clock"], job.timestamp_basis) &&
+            can(regex("^[^[:space:][:cntrl:]]+$", job.wheels_approval.version_id)) &&
+            length(job.wheels_approval.version_id) <= 1024 &&
+            job.wheels_approval.version_id != "null" &&
+            can(regex("^[0-9a-f]{64}$", job.wheels_approval.sha256)),
+            false
+          )
+        ) : job.warehouse_secret_version_id == null && job.timestamp_basis == null && job.wheels_approval == null) &&
         (name != "bronze-incremental" || job.artifact_approval == null)
       ) if job != null
     ])
-    error_message = "Enabled Silver requires a historical inventory key under bronze/manifests/historical/. Enabled Gold requires an approved HMAC VersionId. Keep stage-specific inputs on their own job."
+    error_message = "Activate Silver through silver_release_versions and D22 Gold through gold_release. Keep stage-specific arguments on their own job."
   }
 
   validation {

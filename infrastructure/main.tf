@@ -3,6 +3,21 @@ module "storage" {
 
   name_prefix = local.name_prefix
   account_id  = data.aws_caller_identity.current.account_id
+
+  gold_protection = var.gold_operations_enabled ? {
+    artifact_keys      = local.gold_artifacts
+    approval_key       = local.gold_approval_key
+    publisher_role_arn = local.gold_operator_roles.publisher
+    approver_role_arn  = local.gold_operator_roles.approver
+    execution_role_arn = "${local.gold_role_prefix}-role"
+  } : null
+
+  silver_protection = !var.silver_operations_enabled ? null : {
+    input_keys         = concat(local.silver_protected_artifacts, [local.silver_inventory_key], values(local.silver_quarantine))
+    publisher_role_arn = local.silver_operator_role_arns.publisher
+    approver_role_arn  = local.silver_operator_role_arns.approver
+    execution_role_arn = "${local.silver_iam_role_prefix}-role"
+  }
 }
 
 module "catalog" {
@@ -48,13 +63,35 @@ module "glue" {
   bronze_artifact_prefix = "artifacts/bronze/ee8e8c4"
 
   silver_gold_arguments = {
-    for stage, job in local.silver_gold_jobs : stage => {
+    for stage, job in local.silver_gold_jobs : stage => merge({
       "--bucket"                 = module.storage.bucket_name
       "--bucket_owner"           = data.aws_caller_identity.current.account_id
       "--etl_control_table"      = aws_dynamodb_table.publication_control[stage].name
       "--artifact_revision"      = basename(dirname(job.script_key))
       "--custom-logGroup-prefix" = local.silver_gold_logs[stage]
-    }
+      }, stage == "silver" ? {
+      "--bronze_control_table"                  = aws_dynamodb_table.etl_batches.name
+      "--historical_inventory_key"              = job.historical_inventory_key
+      "--enable-s3-parquet-optimized-committer" = "true"
+      } : {
+      "--silver_control_table"            = aws_dynamodb_table.publication_control["silver"].name
+      "--hmac_secret_id"                  = module.security.customer_hmac_secret_arn
+      "--hmac_secret_version_id"          = job.hmac_secret_version_id
+      "--warehouse_secret_id"             = module.security.neon_dw_secret_arn
+      "--warehouse_secret_version_id"     = job.warehouse_secret_version_id
+      "--timestamp_basis"                 = job.timestamp_basis
+      "--input_manifest_key"              = local.d22_release.silver.manifest_key
+      "--input_manifest_version_id"       = local.d22_release.silver.manifest_version_id
+      "--input_manifest_sha256"           = local.d22_release.silver.manifest_sha256
+      "--additional-python-modules"       = "s3://${module.storage.bucket_name}/${dirname(job.script_key)}/ceiba_gold.gluewheels.zip"
+      "--python-modules-installer-option" = "--no-index"
+      }, stage == "silver" && local.silver_active_legacy ? {
+      "--additional-python-modules"       = "s3://${module.storage.bucket_name}/${dirname(job.script_key)}/${local.silver_legacy_sdk}"
+      "--python-modules-installer-option" = "--no-index"
+      } : {}, stage == "silver" && local.silver_recovery_active ? {
+      "--enable-spark-ui"       = "true"
+      "--spark-event-logs-path" = "s3://${module.storage.bucket_name}/${local.silver_event_prefix}/"
+    } : {})
   }
 
   phase2_jobs = {
@@ -82,5 +119,6 @@ module "glue" {
     aws_cloudwatch_log_group.glue_output,
     aws_iam_role_policy.silver_gold,
     aws_iam_role_policy_attachment.silver_input,
+    data.aws_s3_object.gold_release,
   ]
 }

@@ -29,3 +29,9 @@ variable "access_logs_enabled" {
   default     = false
   nullable    = false
 }
+
+variable "summary_only" {
+  description = "When analytics are enabled, expose only the IAM-protected sales summary."
+  type        = bool
+  default     = false
+}

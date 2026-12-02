@@ -2,11 +2,8 @@
 
 import type { SalesFilters } from "@/types/sales";
 import type { ThemeColors } from "@/lib/themes";
-import {
-  cities,
-  stores,
-  defaultFilters,
-} from "@/data/mock-sales";
+import { defaultFilters } from "@/lib/dashboard-config";
+import { useDashboardCatalog } from "@/hooks/use-dashboard-catalog";
 
 interface DashboardFiltersProps {
   filters: SalesFilters;
@@ -19,6 +16,14 @@ export default function DashboardFilters({
   onChange,
   colors,
 }: DashboardFiltersProps) {
+  const catalog = useDashboardCatalog();
+
+  const cities = catalog.data?.cities ?? [];
+  const stores = catalog.data?.stores ?? [];
+
+  const catalogUnavailable =
+    catalog.isPending || catalog.isError;
+
   const availableStores = stores.filter(
     (store) =>
       !filters.city || store.city === filters.city
@@ -108,6 +113,7 @@ export default function DashboardFilters({
 
           <select
             value={filters.city}
+            disabled={catalogUnavailable}
             onChange={(event) =>
               onChange({
                 ...filters,
@@ -133,6 +139,7 @@ export default function DashboardFilters({
 
           <select
             value={filters.storeId}
+            disabled={catalogUnavailable}
             onChange={(event) =>
               onChange({
                 ...filters,
@@ -146,12 +153,44 @@ export default function DashboardFilters({
 
             {availableStores.map((store) => (
               <option key={store.id} value={store.id}>
-                {store.name}
+                {store.name} ({store.id})
               </option>
             ))}
           </select>
         </label>
       </div>
+
+      {catalog.isPending && (
+        <p role="status" className="mt-4 text-sm opacity-70">
+          Consultando catálogo del Data Warehouse...
+        </p>
+      )}
+
+      {catalog.isError && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <p role="alert" style={{ color: colors.red }}>
+            No fue posible consultar las ciudades y tiendas.
+          </p>
+
+          <button
+            type="button"
+            onClick={() => catalog.refetch()}
+            disabled={catalog.isFetching}
+            className="rounded-lg border px-3 py-2 text-sm"
+            style={{ borderColor: colors.border }}
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      {catalog.isSuccess && (
+        <p className="mt-4 text-xs opacity-70">
+          Catálogo del Data Warehouse · {stores.length} tiendas
+          · {cities.length} ciudades.
+          Las fechas vacías consultan todo el período disponible.
+        </p>
+      )}
 
       {invalidDates && (
         <p
