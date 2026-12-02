@@ -1,0 +1,77 @@
+{
+  "status": "PASSED",
+  "environment": "local-docker",
+  "postgresql_version": "17.12",
+  "synthetic_data": true,
+  "baseline": {
+    "database_bytes": 9279155,
+    "warehouse_bytes": 753664,
+    "warehouse_index_bytes": 557056,
+    "staging_bytes": 196608,
+    "analytical_rows": 12,
+    "control_rows": 2,
+    "active_staging_rows": 0
+  },
+  "benchmark": {
+    "rows_per_table": 100000,
+    "warehouse_rows": 400000,
+    "staging_rows": 400000,
+    "total_rows": 800000,
+    "database_bytes_during_test": 134903475,
+    "warehouse_table_bytes": {
+      "dim_cliente": 26484736,
+      "fact_factura": 26181632,
+      "fact_ventas": 14901248,
+      "fact_pagos": 12992512
+    },
+    "staging_table_bytes": {
+      "dim_cliente": 10960896,
+      "fact_factura": 17465344,
+      "fact_ventas": 9347072,
+      "fact_pagos": 7159808
+    },
+    "rollback": "PASSED",
+    "remaining_benchmark_schemas": 0
+  },
+  "projection_mib": {
+    "historical": {
+      "warehouse": 611.00,
+      "staging": 376.88,
+      "combined": 987.88
+    },
+    "historical_plus_01_02": {
+      "warehouse": 685.75,
+      "staging": 423.49,
+      "combined": 1109.24,
+      "with_30_percent_margin": 1442.01
+    }
+  },
+  "financial_policy_local_test": {
+    "approved_status": "E",
+    "excluded_status": "A",
+    "excluded_sales": 0,
+    "included_sales": 50000,
+    "status": "PASSED",
+    "provisional": true,
+    "rollback": "PASSED"
+  },
+  "api_security": {
+    "local_owner": "ceiba_admin",
+    "security_definer": true,
+    "volatility": "STABLE",
+    "search_path": ["pg_catalog", "pg_temp"],
+    "execute_grantees": ["ceiba_admin", "ceiba_api"],
+    "public_execute": false
+  },
+  "limitations": [
+    "Synthetic benchmark covering four main tables",
+    "Foreign keys not reproduced by LIKE INCLUDING ALL",
+    "Projection before final Silver deduplication",
+    "Other dimensions and operational overhead excluded",
+    "Not a measurement of Neon billable storage",
+    "Capacity margin is illustrative"
+  ],
+  "neon_modified": false,
+  "aws_resources_modified": false,
+  "batch_03_processed": false
+}
