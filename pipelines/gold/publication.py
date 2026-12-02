@@ -55,6 +55,24 @@ def find_publication(cursor, fingerprint):
     return cursor.fetchone()
 
 
+def latest_publication(cursor):
+    cursor.execute(
+        """
+        SELECT execution_id, source_fingerprint
+        FROM dw.etl_publicaciones
+        ORDER BY published_at DESC, execution_id DESC
+        LIMIT 2
+        """
+    )
+
+    rows = cursor.fetchall()
+
+    if not rows:
+        return None
+
+    return rows[0]
+
+
 def record_publication(
     cursor,
     execution_id,
@@ -114,6 +132,11 @@ def publish_warehouse(
             existing = find_publication(cursor, fingerprint)
 
             if existing is not None:
+                latest = latest_publication(cursor)
+
+                if latest is None or latest[0] != existing[0]:
+                    raise ValueError("Historical publication is no longer current")
+
                 return {
                     "status": "ALREADY_PUBLISHED",
                     "execution_id": str(existing[0]),
