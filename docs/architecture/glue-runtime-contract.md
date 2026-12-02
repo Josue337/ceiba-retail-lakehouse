@@ -1,6 +1,6 @@
 # Silver and Gold Glue Runtime Contract
 
-Status: DRAFT - deployment disabled.
+Status: deployment disabled. The [Silver release handoff](silver-release-handoff.md) supersedes the Silver argument, approval and IAM sections below.
 
 ## Runtime
 
@@ -78,7 +78,7 @@ All references require an object key, version ID and SHA-256.
 Incremental Bronze references must match their PUBLISHED
 DynamoDB control records before materialization.
 
-Historical version-pinned inventory remains pending.
+The historical inventory schema is implemented. The authorized inventory and its exact version remain pending.
 
 ## IAM requirements
 

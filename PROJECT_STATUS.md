@@ -605,7 +605,23 @@ Batch 03 remains untouched.
   un fallo para verificar rollback. DynamoDB fue simulado.
 - La entrega oficial depende de manifiestos Bronze autorizados, inventario
   histórico, política financiera y exclusiones autorizadas. Para el 9 de
-  diciembre quedan el invocador y Step Functions, la validación efectiva de
+  diciembre quedan el despliegue coordinado y Step Functions, la validación efectiva de
   IAM e inmutabilidad, capacidad de Neon y la demostración final reservada.
 
 [Contratos, resultados y reproducción](docs/architecture/phase2-local-integration.md).
+
+### Entrega técnica Silver — 2026-12-02
+
+- Release `95b1051e2e34fa19383dac1b980615c9b495960c`. El invocador Glue verifica una
+  aprobación S3 por versión y SHA-256, asociada al intento, commit,
+  manifiesto de entrada, predecesor y vencimiento. Este release exige
+  cuarentena vacía y se detiene ante exclusiones detectadas.
+- Script y ZIP reproducidos en dos compilaciones idénticas. Importación
+  desde ZIP y revisión embebida verificadas. 68 pruebas focalizadas
+  aprobadas, además de Ruff y Git whitespace.
+- Silver se entrega para revisión independiente de Gold. Para activar
+  hacen falta las referencias oficiales, la aprobación persistida emitida
+  por el principal autorizado y la revisión de IAM e inmutabilidad del
+  staging. Sin ejecuciones AWS en esta sesión.
+
+[Informe para Josué](docs/architecture/silver-release-handoff.md).
