@@ -191,13 +191,16 @@ CLI no recrea objetos faltantes de un lote publicado.
 | `--manifest-key` | Clave S3 del manifiesto publicado, sin el nombre del bucket. |
 | `--manifest-version-id` | Versión S3 del manifiesto confirmada en DynamoDB. |
 | `--manifest-sha256` | SHA-256 hexadecimal de los bytes del manifiesto. |
-| `--control-table` | Nombre de la tabla DynamoDB de control de lotes. |
+| `--control-table` | Nombre simple de la tabla DynamoDB Landing. |
+| `--etl-control-table` | Nombre simple de la tabla DynamoDB ETL independiente. |
 
 El job deberá comprobar que el ítem `(batch_id, stage=landing)` está
 `PUBLISHED` y que su clave, versión y hash de manifiesto coinciden con los
 argumentos. Luego deberá recuperar esa versión exacta del manifiesto, verificar
 el checksum sobre sus bytes y consumir las versiones de datos declaradas en
-`files`. La implementación del job corresponde a Juan.
+`files`. Terraform fija el bucket y los dos nombres de tabla. El
+[handoff incremental](incremental-handoff.md) define las referencias por lote
+y la confirmación de las salidas en la tabla ETL. Juan mantiene el job.
 
 ## Cierre de publicación Landing — 2026-12-01
 
@@ -233,20 +236,18 @@ AWS.
 
 ### Prerrequisitos del handoff a Bronze
 
-Juan debe recibir el `batch_id`, `--bucket`, `--manifest-key`,
-`--manifest-version-id`, `--manifest-sha256` y `--control-table` para cada
-lote. Glue debe comprobar el registro DynamoDB
+El invocador autorizado debe recibir `--batch-id`, `--manifest-key`,
+`--manifest-version-id` y `--manifest-sha256` para cada lote. Glue debe
+comprobar el registro DynamoDB Landing
 `(batch_id, stage=landing)`, su estado `PUBLISHED` y las tres referencias del
 manifiesto. Debe leer el manifiesto y cada objeto desde el `version_id`
 registrado y comprobar sus checksums antes de procesar.
 
-La política IAM de Glue requiere `s3:GetObjectVersion` sobre los objetos de
-datos y manifiestos autorizados, además de `s3:GetObject` donde la lectura
-actual o los metadatos lo requieran. También necesita `dynamodb:GetItem` en la
-tabla de control, acotado a los lotes 01 y 02 con `dynamodb:LeadingKeys` si la
-política efectiva lo permite. La política Terraform inspeccionada contiene
-`s3:GetObject` y no muestra `s3:GetObjectVersion`. Josue debe revisar ese
-permiso antes de la ejecución Glue.
+Terraform define `s3:GetObjectVersion` sobre las claves exactas de datos y
+manifiestos Landing y `dynamodb:GetItem` en la tabla Landing con
+`dynamodb:LeadingKeys` para los lotes 01 y 02. El rol Bronze incremental y su
+política están sujetos a la activación del job y a revisión de permisos
+efectivos antes de su ejecución.
 
 Este cierre cubre Landing. Bronze incremental, Silver, Gold, Neon DW y el
 endpoint REST siguen pendientes de implementación o verificación. El lote 03

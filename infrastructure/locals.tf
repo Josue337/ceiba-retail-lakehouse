@@ -23,4 +23,10 @@ locals {
   bronze_incremental_enabled   = try(local.bronze_incremental.enabled, false)
   bronze_incremental_logs      = "/aws-glue/jobs/${local.name_prefix}-bronze-incremental"
   bronze_incremental_role_name = "${local.name_prefix}-bronze-incremental-role"
+  bronze_incremental_temp      = "artifacts/temp/bronze-incremental"
+
+  bronze_incremental_run_prefixes = toset([
+    "bronze/incremental/lote=01/runs",
+    "bronze/incremental/lote=02/runs",
+  ])
 }

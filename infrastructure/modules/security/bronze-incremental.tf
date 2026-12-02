@@ -9,9 +9,21 @@ locals {
     "artifacts/manifests/incremental/lote=01/_published.json",
     "artifacts/manifests/incremental/lote=02/_published.json",
   ]
-  incremental_write_prefixes = var.bronze_incremental == null ? toset([]) : setunion(
-    var.bronze_incremental.output_prefixes,
-    toset([var.bronze_incremental.temp_prefix])
+
+  incremental_batch_ids = ["lote_01", "lote_02"]
+  incremental_tables    = ["cliente", "factura", "detalle_factura", "pago_factura"]
+
+  # Each ? matches one character, including /. The writer validates UUID hex.
+  incremental_run_id_pattern = "????????????????????????????????"
+  incremental_run_patterns = var.bronze_incremental == null ? [] : [
+    for prefix in var.bronze_incremental.output_prefixes : "${prefix}/${local.incremental_run_id_pattern}"
+  ]
+  incremental_table_paths = [
+    for pair in setproduct(local.incremental_run_patterns, local.incremental_tables) :
+    "${pair[0]}/fuente=${pair[1]}"
+  ]
+  incremental_data_prefixes = var.bronze_incremental == null ? [] : concat(
+    local.incremental_table_paths, [var.bronze_incremental.temp_prefix]
   )
 }
 
@@ -38,8 +50,8 @@ data "aws_iam_policy_document" "bronze_incremental" {
   }
 
   statement {
-    sid       = "LocateLakehouseBucket"
-    actions   = ["s3:GetBucketLocation"]
+    sid       = "ReadLakehouseBucketConfiguration"
+    actions   = ["s3:GetBucketLocation", "s3:GetBucketVersioning"]
     resources = [var.bucket_arn]
   }
 
@@ -51,14 +63,38 @@ data "aws_iam_policy_document" "bronze_incremental" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values   = [for prefix in local.incremental_write_prefixes : "${prefix}/*"]
+      values   = [for prefix in local.incremental_data_prefixes : "${prefix}/*"]
     }
   }
 
   statement {
-    sid       = "ReadAndWriteJobOutputAndTemporaries"
-    actions   = ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"]
-    resources = [for prefix in local.incremental_write_prefixes : "${var.bucket_arn}/${prefix}/*"]
+    sid     = "ReadParquetAndTemporaries"
+    actions = ["s3:GetObject"]
+    resources = concat(
+      [for path in local.incremental_table_paths : "${var.bucket_arn}/${path}"],
+      [for prefix in local.incremental_data_prefixes : "${var.bucket_arn}/${prefix}/*"]
+    )
+  }
+
+  statement {
+    sid       = "WriteParquetAndTemporaries"
+    actions   = ["s3:PutObject", "s3:AbortMultipartUpload"]
+    resources = [for prefix in local.incremental_data_prefixes : "${var.bucket_arn}/${prefix}/*"]
+  }
+
+  statement {
+    sid       = "PublishAndReadBronzeManifestVersions"
+    actions   = ["s3:PutObject", "s3:GetObjectVersion"]
+    resources = [for run in local.incremental_run_patterns : "${var.bucket_arn}/${run}/_published.json"]
+  }
+
+  # Reserve the publication filename for the immediate child of a run.
+  # The table wildcards remain recursive for Spark output and commit files.
+  statement {
+    sid       = "DenyNestedBronzeManifestPublication"
+    effect    = "Deny"
+    actions   = ["s3:PutObject", "s3:GetObjectVersion"]
+    resources = [for prefix in var.bronze_incremental.output_prefixes : "${var.bucket_arn}/${prefix}/*/*/_published.json"]
   }
 
   statement {
@@ -69,7 +105,25 @@ data "aws_iam_policy_document" "bronze_incremental" {
     condition {
       test     = "ForAllValues:StringEquals"
       variable = "dynamodb:LeadingKeys"
-      values   = ["lote_01", "lote_02"]
+      values   = local.incremental_batch_ids
+    }
+
+    condition {
+      test     = "Null"
+      variable = "dynamodb:LeadingKeys"
+      values   = ["false"]
+    }
+  }
+
+  statement {
+    sid       = "ReadAndWriteETLBatchControl"
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
+    resources = [var.bronze_incremental.etl_control_table_arn]
+
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "dynamodb:LeadingKeys"
+      values   = local.incremental_batch_ids
     }
 
     condition {

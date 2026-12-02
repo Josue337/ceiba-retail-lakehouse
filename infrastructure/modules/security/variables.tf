@@ -44,13 +44,14 @@ variable "batch_control_table_arn" {
 }
 
 variable "bronze_incremental" {
-  description = "Approved Bronze incremental artifacts, writable prefixes and log groups. Null disables its role."
+  description = "Approved Bronze incremental artifacts, run and temporary prefixes, log groups and ETL table ARN. Null disables its role."
   type = object({
-    role_name       = string
-    artifact_keys   = set(string)
-    output_prefixes = set(string)
-    temp_prefix     = string
-    log_group_arns  = set(string)
+    role_name             = string
+    artifact_keys         = set(string)
+    output_prefixes       = set(string)
+    temp_prefix           = string
+    log_group_arns        = set(string)
+    etl_control_table_arn = string
   })
   default = null
 }

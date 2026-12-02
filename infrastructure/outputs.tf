@@ -72,6 +72,16 @@ output "batch_control_table_arn" {
   value       = aws_dynamodb_table.batch_control.arn
 }
 
+output "etl_control_table_name" {
+  description = "DynamoDB ETL batch control table name"
+  value       = aws_dynamodb_table.etl_batches.name
+}
+
+output "etl_control_table_arn" {
+  description = "DynamoDB ETL batch control table ARN"
+  value       = aws_dynamodb_table.etl_batches.arn
+}
+
 output "neon_oltp_secret_arn" {
   description = "ARN of the Neon OLTP connection secret"
   value       = module.security.neon_oltp_secret_arn
