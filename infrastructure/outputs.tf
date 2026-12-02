@@ -97,6 +97,11 @@ output "neon_dw_api_secret_arn" {
   value       = module.security.neon_dw_api_secret_arn
 }
 
+output "customer_hmac_secret_arn" {
+  description = "Customer HMAC secret ARN for a future explicitly authorized Gold role."
+  value       = module.security.customer_hmac_secret_arn
+}
+
 output "landing_crawler_name" {
   description = "Glue crawler for historical Landing data"
   value       = aws_glue_crawler.landing.name
