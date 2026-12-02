@@ -1,3 +1,10 @@
+locals {
+  bronze_incremental_table_names = [
+    lookup(var.bronze_incremental_arguments, "--control-table", ""),
+    lookup(var.bronze_incremental_arguments, "--etl-control-table", ""),
+  ]
+}
+
 resource "aws_glue_job" "phase2" {
   for_each = var.phase2_jobs
 
@@ -41,6 +48,15 @@ resource "aws_glue_job" "phase2" {
     precondition {
       condition     = each.value.role_arn != var.glue_role_arn
       error_message = "Phase 2 jobs must use an execution role separate from the historical Glue role."
+    }
+
+    precondition {
+      condition = each.key != "bronze-incremental" || (
+        length(distinct(local.bronze_incremental_table_names)) == 2 && alltrue([
+          for name in local.bronze_incremental_table_names : can(regex("^[A-Za-z0-9_.-]{3,255}$", name))
+        ])
+      )
+      error_message = "Bronze incremental requires distinct plain DynamoDB names for the Landing and ETL control tables."
     }
   }
 }

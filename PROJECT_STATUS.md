@@ -379,3 +379,99 @@ before dimensional loading; and reserve batch 03 for the final defense.
 Structured, redacted evidence and its limitations are recorded in
 [`docs/evidence/neon-dw-security-validation.json`](docs/evidence/neon-dw-security-validation.json).
 See the [Neon DW security contract](docs/architecture/neon-dw-security.md).
+
+## Bronze incremental ETL infrastructure — checkpoint 168-B.3
+
+Branch `feat/bronze-etl-infrastructure` starts at `ac72bac`, which integrated
+the Bronze control separation from PR #13 (`7938a83`). Terraform now defines
+the independent ETL table and its name and ARN outputs. The incremental
+Bronze role uses versioned reads on the exact Landing keys and read-only
+access to Landing control. It uses `GetItem` and `PutItem` on ETL control for
+lots 01 and 02 and writes to the four approved Bronze table paths, run
+manifests, and dedicated temporary storage. The three stage jobs remain
+disabled by default. The changes are local and await independent review.
+
+Local validation passed for Terraform formatting and schema validation,
+Git whitespace, and offline checks of IAM paths and conditions, protected
+arguments and disabled defaults. Ruff passed. Pytest passed 231 tests and
+skipped 3 Spark modules that require the Glue runtime.
+
+The Bronze job contract has seven required arguments. Terraform fixes the
+bucket and separate Landing and ETL table names. The authorized invoker
+must validate the four per-run arguments against the same Landing batch.
+The ETL `PUBLISHED` item is the authority for the Bronze manifest reference.
+
+Activation requires verified script and ZIP revisions, an approved invoker,
+validation of the Glue 5.0 committer within the IAM scope, and agreement on
+published version retention and recovery from partial writes. Review any
+runtime changes with Juan. Reserve batch 03 for the final demonstration.
+With `phase2_glue_jobs = {}` and no drift, the only expected new resource
+in a future authorized plan is `aws_dynamodb_table.etl_batches`.
+
+See the [Glue infrastructure and IAM matrix](docs/architecture/phase2-glue-infrastructure.md)
+and the [incremental handoff](docs/ingestion/incremental-handoff.md).
+
+## Bronze incremental IAM review — checkpoint 168-B.4.4
+
+The fixed table prefixes already cover nested Spark paths such as
+`<table>/_temporary/...`. The deployed Glue 5.0 committer, its probes and
+its cleanup actions remain to be verified. Terraform shares one Bronze
+temporary prefix between the job and IAM and explicitly denies nested
+`_published.json` writes and versioned reads. The Bronze code continues to
+validate hexadecimal execution IDs. The IAM matrix and offline tests record
+which paths the literal patterns allow, including nested table descendants.
+
+Bronze incremental, Silver and Gold remain disabled. With empty
+`phase2_glue_jobs` and no drift, the expected addition in a future authorized
+plan is the independent ETL table with its name and ARN outputs. Table
+creation and Glue activation require separate approvals. The pilot depends
+on the approved artifact revision and verified script and ZIP metadata, an
+approved invoker, and committer, concurrency and recovery evidence.
+
+Local checks passed for Terraform formatting, Git whitespace and Ruff.
+The AWS provider could not open its Unix socket inside the sandbox.
+Terraform schema validation passed outside the sandbox with a clean
+environment. The 56 offline audit tests passed. Full Pytest passed 287 tests
+and skipped 3 Spark integration modules.
+
+[IAM matrix, audit reconciliation and activation requirements](docs/architecture/phase2-glue-infrastructure.md)
+
+## DynamoDB ETL deployment — checkpoint 168-B.8.1
+
+Operator-reported deployment on `feat/bronze-etl-infrastructure` over
+`ac72bac`: the plan contained 1 add, 0 changes and 0 destroys, with
+`aws_dynamodb_table.etl_batches` as the only new resource. The saved plan was
+reported as `bronze-etl-disabled.tfplan`; this documentation does not inspect
+that file. Apply reported 1 added, 0 changed and 0 destroyed, completing in
+9 seconds. The operator reported 28 managed resources afterward, in
+`us-east-2`, with `phase2_glue_jobs = {}`.
+
+The operator reported the ETL table ACTIVE, PAY_PER_REQUEST, keyed by String
+`batch_id` and String `stage`, with SSE enabled (KMS), deletion protection
+false, PITR disabled and TTL disabled. `ItemCount` was reported as 0; it is
+an approximate service metric and must not be treated as an exact real-time
+count. Strongly consistent reads reported Landing stages `lote_01/landing`
+and `lote_02/landing` as `PUBLISHED`, while both ETL keys
+`lote_01/bronze` and `lote_02/bronze` were null. Glue `list-jobs` reported
+only the historical `ceiba-retail-lakehouse-dev-bronze` job; no incremental,
+Silver or Gold job was activated. These are operator-reported results, not
+independently queried results. Structured evidence:
+[checkpoint evidence](docs/evidence/bronze-etl-infrastructure-validation.json).
+
+The independent IAM audit approved the table-only plan and marked Bronze
+activation NOT READY. Its 56 IAM tests are static policy-pattern tests, not
+an AWS authorization evaluation. The earlier complete suite reported 287
+passed and 3 skipped; Ruff passed with 70 files formatted, and Terraform fmt,
+validate and `git diff --check` passed (validate was also confirmed by the
+operator in WSL).
+
+### Checkpoint 168-C requirements
+
+Keep all Glue jobs disabled until the invoker is validated against a single
+approved batch and rejects extra or altered arguments; verify the approved
+script and ZIP revisions, object versions, hashes and ZIP import; test the
+effective Glue 5.0 committer and its IAM needs; resolve isolation of DynamoDB
+ETL access by `stage`; test concurrency, lease expiry/recovery and partial
+S3/DynamoDB failures; and agree version retention, temporary/output cleanup
+and recovery windows. Confirm effective AWS authorization separately from
+the static IAM tests. Keep lote 03 reserved for the final demonstration.

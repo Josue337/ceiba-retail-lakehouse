@@ -1,0 +1,73 @@
+{
+  "checkpoint": "168-B.8.1",
+  "branch": "feat/bronze-etl-infrastructure",
+  "base": "ac72bac",
+  "evidence_status": "operator_reported",
+  "plan": {
+    "adds": 1,
+    "changes": 0,
+    "destroys": 0,
+    "only_new_resource": "aws_dynamodb_table.etl_batches",
+    "saved_plan": "bronze-etl-disabled.tfplan"
+  },
+  "apply": {
+    "adds": 1,
+    "changes": 0,
+    "destroys": 0,
+    "creation_time_seconds": 9,
+    "managed_resources_after_apply": 28,
+    "region": "us-east-2",
+    "phase2_glue_jobs": {}
+  },
+  "table": {
+    "name": "ceiba-retail-lakehouse-dev-etl-batches",
+    "status": "ACTIVE",
+    "billing_mode": "PAY_PER_REQUEST",
+    "partition_key": {"name": "batch_id", "type": "String"},
+    "sort_key": {"name": "stage", "type": "String"},
+    "sse": {"status": "ENABLED", "type": "KMS"},
+    "deletion_protection": false,
+    "item_count_reported": 0,
+    "item_count_note": "Approximate service metric; not an exact real-time count.",
+    "pitr": "DISABLED",
+    "ttl": "DISABLED"
+  },
+  "consistent_control_reads": {
+    "landing": {
+      "lote_01": "PUBLISHED",
+      "lote_02": "PUBLISHED"
+    },
+    "etl_bronze": {
+      "lote_01": null,
+      "lote_02": null
+    }
+  },
+  "glue_list_jobs": {
+    "jobs_reported": ["ceiba-retail-lakehouse-dev-bronze"],
+    "incremental_activated": false,
+    "silver_activated": false,
+    "gold_activated": false
+  },
+  "audit": {
+    "dynamodb_etl_plan": "APPROVED FOR PLAN",
+    "bronze_incremental_activation": "NOT READY",
+    "iam_static_tests": {"passed": 56, "authorization_effective_in_aws": false},
+    "previous_full_suite": {"passed": 287, "skipped": 3},
+    "ruff": "passed",
+    "ruff_formatted_files": 70,
+    "terraform_fmt": "passed",
+    "terraform_validate": "passed",
+    "terraform_validate_operator_wsl": "passed",
+    "git_diff_check": "passed"
+  },
+  "checkpoint_168_c_pending": [
+    "Validate authorized invoker identity, closed argument allowlist, and batch-reference binding.",
+    "Verify approved script and ZIP revisions, object versions, SHA-256 hashes, and ZIP import.",
+    "Validate the effective Glue 5.0 committer and its required IAM actions.",
+    "Resolve ETL DynamoDB isolation by stage.",
+    "Test concurrency, lease expiry and recovery, and partial S3/DynamoDB failures.",
+    "Agree on version retention, temporary and orphan output cleanup, and recovery windows.",
+    "Evaluate effective AWS authorization separately from static policy tests."
+  ],
+  "batch_03_processed": false
+}

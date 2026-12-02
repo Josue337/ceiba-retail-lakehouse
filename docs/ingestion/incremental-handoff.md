@@ -22,25 +22,30 @@ garantía absoluta para ejecuciones concurrentes. La conciliación usó
 manifiestos y checksums con resultados locales. Los objetos remotos no fueron
 recontados físicamente.
 
-## Argumentos de entrada del futuro Glue Job
+## Siete argumentos del job Bronze incremental
 
-Ejecutar por lote, usando las referencias confirmadas para ese lote:
+Cada futura ejecución autorizada usa las referencias confirmadas de un lote.
 
-| Argumento | Lote 01 | Lote 02 |
-|---|---|---|
-| `--bucket` | Bucket aprobado del proyecto | El mismo bucket aprobado |
-| `--batch-id` | `lote_01` | `lote_02` |
-| `--manifest-key` | `artifacts/manifests/incremental/lote=01/_published.json` | `artifacts/manifests/incremental/lote=02/_published.json` |
-| `--manifest-version-id` | `URnU0ZUDQQeswB4afCR2eR8.y7CEK1R9` | `MVNqcTFq.Kl.zQfEdzRV5BNWPzD7uS75` |
-| `--manifest-sha256` | `4795f260d0e82c1bfeaab1fe4c222760f7ba54befc258c3a211574a08c2ca737` | `d44f62ab8d04fe895ff3e1bab654599e0850bba3b90424a5dce2af63772b1eec` |
-| `--control-table` | Tabla de control del entorno dev | Tabla de control del entorno dev |
+| Argumento | Procedencia | Lote 01 | Lote 02 |
+|---|---|---|---|
+| `--bucket` | Fijo por Terraform | Bucket aprobado del proyecto | Mismo bucket |
+| `--control-table` | Fijo por Terraform | Nombre simple de la tabla Landing (`${local.name_prefix}-batches`) | Misma tabla Landing |
+| `--etl-control-table` | Fijo por Terraform | Nombre simple de la tabla ETL (`${local.name_prefix}-etl-batches`) | Misma tabla ETL |
+| `--batch-id` | Por ejecución | `lote_01` | `lote_02` |
+| `--manifest-key` | Por ejecución | `artifacts/manifests/incremental/lote=01/_published.json` | `artifacts/manifests/incremental/lote=02/_published.json` |
+| `--manifest-version-id` | Por ejecución | `URnU0ZUDQQeswB4afCR2eR8.y7CEK1R9` | `MVNqcTFq.Kl.zQfEdzRV5BNWPzD7uS75` |
+| `--manifest-sha256` | Por ejecución | `4795f260d0e82c1bfeaab1fe4c222760f7ba54befc258c3a211574a08c2ca737` | `d44f62ab8d04fe895ff3e1bab654599e0850bba3b90424a5dce2af63772b1eec` |
 
-Mediante una lectura consistente de DynamoDB (`ConsistentRead=True`), el job debe verificar que el ítem `(batch_id, stage=landing)` esté
-`PUBLISHED`, y que `manifest_key`, `manifest_version_id` y
-`manifest_sha256` coincidan con los argumentos. Debe obtener esa versión del
-manifiesto, comprobar su SHA-256 y leer los objetos de datos usando cada
-`s3_key` y `version_id` declarados. Validar el checksum de cada archivo antes
-de transformarlo. La implementación del job corresponde a Juan.
+Terraform usa `non_overridable_arguments` para el bucket y los dos nombres de
+tabla distintos. El invocador autorizado debe validar los cuatro nombres
+exactos de las opciones por ejecución y sus valores como una sola referencia
+de lote. Debe rechazar argumentos extra y ajustes del runtime sin aprobación.
+
+El job lee con `ConsistentRead=True` el ítem `(batch_id, stage=landing)` de
+la tabla Landing y valida `PUBLISHED`, clave, versión y hash del manifiesto.
+Lee esa versión del manifiesto y cada `s3_key` con el `version_id` declarado.
+Verifica los checksums antes de transformar. El código Bronze integrado en
+PR #13 usa la tabla ETL para el ítem `(batch_id, stage=bronze)`.
 
 ## Interpretación de registros
 
@@ -61,30 +66,41 @@ de transformarlo. La implementación del job corresponde a Juan.
 
 El lote 03 permanece reservado para la demostración final.
 
-## Permisos para leer versiones exactas
+## Permisos y publicación de Bronze
 
-La política Glue observada en el repositorio permite `s3:GetObject` para los
-prefijos Landing y artefactos. No se encontró `s3:GetObjectVersion` en esa
-política. Josue debe revisar y aprobar el permiso mínimo antes de ejecutar el
-job:
+El rol dedicado definido en Terraform limita `s3:GetObjectVersion` de Landing
+a estas seis claves de datos y a los dos manifiestos de la tabla anterior.
 
-- `s3:GetObjectVersion` sobre las claves del manifiesto y de los seis objetos
-  incrementales, limitado al bucket y prefijos de esta entrega.
-- `dynamodb:GetItem` sobre la tabla de control, limitado a las claves
-  `lote_01` y `lote_02` mediante `dynamodb:LeadingKeys` cuando sea compatible.
+| Lote | Claves exactas de datos |
+|---|---|
+| 01 | `landing/incremental/lote=01/clientes.csv`, `landing/incremental/lote=01/detalle_factura.csv`, `landing/incremental/lote=01/facturas.csv`, `landing/incremental/lote=01/pagos_factura.csv` |
+| 02 | `landing/incremental/lote=02/clientes.jsonl`, `landing/incremental/lote=02/ventas.jsonl` |
 
-No otorgar permisos de escritura Landing al consumidor Bronze. La concesión
-efectiva y la prueba de acceso siguen pendientes.
+El rol limita `GetItem` a la tabla Landing y `GetItem` y `PutItem` a la
+tabla ETL, con `LeadingKeys` para `lote_01` y `lote_02` y `Null=false` en
+ambas. `LeadingKeys` aplica a `batch_id`. El código selecciona `stage`, la
+sort key. Las salidas se limitan a las cuatro tablas de cada corrida y a su
+manifiesto Bronze en `bronze/incremental/lote=<01|02>/runs/<id>/`.
+
+La publicación queda confirmada con `PUBLISHED` en la tabla ETL. Este ítem
+es la referencia a la clave, versión y SHA-256 del manifiesto Bronze que deben
+usar futuros consumidores. Si el manifiesto existe y falta la confirmación,
+tratar esa corrida como incompleta. La matriz IAM, el procedimiento de
+recuperación y los riesgos de concurrencia y retención están en la
+[arquitectura de Glue](../architecture/phase2-glue-infrastructure.md).
 
 ## Secuencia de aceptación
 
-1. Juan implementa el consumidor Glue según los seis argumentos y valida el
-   manifiesto antes de leer cualquier archivo.
-2. Josue verifica los permisos de lectura de versiones exactas y las referencias
-   de cada lote, sin cambiar el manifiesto.
-3. Ejecutar cada lote de forma controlada y registrar por separado estado Glue,
-   conteos de salida y hashes de artefactos.
-4. Reconciliar conteos Bronze con los valores de referencia y conservar los
+1. Juan entrega el script y ZIP del contrato de siete argumentos. Josue
+   verifica su existencia, registra el `VersionId` y SHA-256 de ambos contra
+   la revisión aprobada y confirma las referencias Landing de cada lote.
+2. Mantener los jobs deshabilitados hasta aprobar el invocador, los permisos
+   efectivos, la retención y la compatibilidad del committer en Glue 5.0, con
+   pruebas de concurrencia y recuperación. La creación de la tabla ETL y la
+   activación de Glue tienen aprobaciones separadas.
+3. Tras autorización de ejecución, procesar los lotes en secuencia y registrar
+   estado Glue, ítem de control ETL, inventario, conteos y hashes por separado.
+4. Reconciliar los conteos con los valores de referencia y conservar los
    resultados como evidencia. Informar desviaciones para revisión de Juan.
 5. No declarar Silver, Gold, DW ni serving completos por el solo hecho de
    completar este handoff. No procesar lote_03 antes de la demostración.
@@ -93,3 +109,20 @@ Las capturas locales de ambos lotes fueron verificadas posteriormente
 desde WSL. La comparación antes/después confirmó que los archivos,
 manifiestos y registros de control permanecieron sin cambios.
 Esta verificación no realizó nuevas consultas a AWS.
+
+## Estado de infraestructura ETL — checkpoint 168-B.8.1
+
+El operador reportó que la tabla de control ETL fue desplegada de forma
+independiente, con `phase2_glue_jobs = {}`. Las lecturas consistentes
+reportadas confirmaron los dos controles Landing como `PUBLISHED` y ausencia
+de ítems `(lote_01, bronze)` y `(lote_02, bronze)` en ETL. Glue reportó solo
+el job histórico; Bronze incremental, Silver y Gold siguen desactivados.
+Esto valida la preparación del control ETL, no la ejecución del procesamiento.
+Los resultados son `operator_reported` y están en
+[la evidencia del despliegue](../evidence/bronze-etl-infrastructure-validation.json).
+
+Antes del piloto de Bronze siguen pendientes la validación del invocador,
+los artefactos aprobados, el committer Glue 5.0, el aislamiento IAM entre
+stages, las pruebas de concurrencia y recuperación, y la política de
+retención/limpieza. Las 56 pruebas IAM son estáticas y no evalúan autorización
+efectiva AWS. Mantener lote 03 reservado.
