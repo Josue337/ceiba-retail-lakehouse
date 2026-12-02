@@ -9,11 +9,11 @@ import KpiCard from "@/components/dashboard/kpi-card";
 import SalesCharts from "@/components/dashboard/sales-charts";
 
 import { useTheme } from "@/hooks/use-theme";
+import { useSalesSummary } from "@/hooks/use-sales-summary";
 import { mockSales, defaultFilters } from "@/data/mock-sales";
 
 import {
   filterSales,
-  calculateIndicators,
   calculateSalesTrend,
   calculateCitySales,
 } from "@/lib/sales-analytics";
@@ -42,10 +42,8 @@ export default function Home() {
     [filters]
   );
 
-  const indicators = useMemo(
-    () => calculateIndicators(filteredSales),
-    [filteredSales]
-  );
+  const { indicators, loading, error } =
+    useSalesSummary(filters);
 
   const salesTrend = useMemo(
     () => calculateSalesTrend(filteredSales, filters),
@@ -60,22 +58,22 @@ export default function Home() {
   const cards = [
     {
       title: "Ventas totales",
-      value: currency.format(indicators.totalSales),
+      value: indicators ? currency.format(indicators.totalSales) : "—",
       color: colors.green,
     },
     {
       title: "Facturas",
-      value: number.format(indicators.invoiceCount),
+      value: indicators ? number.format(indicators.invoiceCount) : "—",
       color: colors.blue,
     },
     {
       title: "Ticket promedio",
-      value: currency.format(indicators.averageTicket),
+      value: indicators ? currency.format(indicators.averageTicket) : "—",
       color: colors.accent,
     },
     {
       title: "Clientes únicos",
-      value: number.format(indicators.customerCount),
+      value: indicators ? number.format(indicators.customerCount) : "—",
       color: colors.purple,
     },
   ];
@@ -149,7 +147,7 @@ export default function Home() {
         </h2>
 
         <p className="mt-2 text-sm">
-          Prototipo académico | Datos simulados | COP
+          Prototipo académico | Indicadores desde API | COP
         </p>
 
         <DashboardFilters
@@ -159,8 +157,11 @@ export default function Home() {
         />
 
         <p className="mt-6 text-sm" aria-live="polite">
-          {number.format(filteredSales.length)}
-          {" facturas encontradas"}
+          {loading
+            ? "Consultando indicadores..."
+            : error
+              ? error
+              : `${number.format(indicators?.invoiceCount ?? 0)} ${indicators?.invoiceCount === 1 ? "factura encontrada" : "facturas encontradas"}`}
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -175,6 +176,11 @@ export default function Home() {
             />
           ))}
         </div>
+
+        <p className="mt-8 text-sm font-semibold">
+          Gráficas de demostración — datos simulados,
+          independientes de los indicadores de la API.
+        </p>
 
         <SalesCharts
           trend={salesTrend}
