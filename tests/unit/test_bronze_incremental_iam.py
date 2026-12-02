@@ -149,6 +149,15 @@ def condition_matches(condition, context):
         return str(not actual).lower() in expected
     if test == "ForAllValues:StringEquals":
         return all(value in expected for value in actual or [])
+    if test == "StringEquals":
+        return actual is not None and actual in expected
+    if test == "NumericEquals":
+        try:
+            return actual is not None and float(actual) in [
+                float(value) for value in expected
+            ]
+        except (TypeError, ValueError):
+            return False
     if test == "StringLike":
         return actual is not None and any(glob_matches(actual, p) for p in expected)
     raise AssertionError(f"Unsupported condition {test}")
@@ -196,24 +205,96 @@ def test_writer_paths(policy, batch_id, table):
     )
 
 
+@pytest.mark.parametrize("batch_id", BATCHES)
+@pytest.mark.parametrize("table", TABLES)
+def test_list_table_without_trailing_slash(policy, batch_id, table):
+    prefix = output_prefix(batch_id, RUN_ID, table).removesuffix("/")
+    context = {"s3:prefix": prefix}
+    assert decision(policy, "s3:ListBucket", BUCKET, **context) == "allowed"
+    assert (
+        decision(policy, "s3:ListBucket", BUCKET + "-other", **context)
+        == "implicitDeny"
+    )
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "bronze/",
+        "bronze/incremental/",
+        "bronze/incremental/lote=01/",
+        "bronze/incremental/lote=02/",
+        "bronze/incremental/lote=01/runs/",
+        "bronze/incremental/lote=02/runs/",
+        RUN,
+        "bronze/incremental/lote=02/runs/" + RUN_ID + "/",
+    ],
+)
+def test_authorized_ancestor_probes_require_exact_context(policy, prefix):
+    context = {"s3:prefix": prefix, "s3:delimiter": "/", "s3:max-keys": "1"}
+    assert decision(policy, "s3:ListBucket", BUCKET, **context) == "allowed"
+    for bad in (
+        {**context, "s3:delimiter": "-"},
+        {key: value for key, value in context.items() if key != "s3:delimiter"},
+        {**context, "s3:max-keys": "2"},
+        {key: value for key, value in context.items() if key != "s3:max-keys"},
+    ):
+        assert decision(policy, "s3:ListBucket", BUCKET, **bad) == "implicitDeny"
+    assert (
+        decision(policy, "s3:ListBucket", BUCKET + "-other", **context)
+        == "implicitDeny"
+    )
+
+
 @pytest.mark.parametrize(
     "prefix",
     [
         "",
+        "bronze/other/",
+        "bronze/incremental/lote=03/",
+        "bronze/incremental/lote=03/runs/" + RUN_ID + "/",
+    ],
+)
+def test_ancestor_probes_reject_unapproved_prefixes(policy, prefix):
+    context = {"s3:prefix": prefix, "s3:delimiter": "/", "s3:max-keys": "1"}
+    assert decision(policy, "s3:ListBucket", BUCKET, **context) == "implicitDeny"
+    for action in ("PutObject", "AbortMultipartUpload", "DeleteObject"):
+        assert decision(policy, f"s3:{action}", f"{BUCKET}/{prefix}") == "implicitDeny"
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "",
+        "/",
+        "bronze",
         "bronze/",
+        "bronze/incremental",
+        "bronze/incremental/",
+        "bronze/incremental/lote=01",
+        "bronze/incremental/lote=01/",
+        "bronze/incremental/lote=01/runs",
         "bronze/incremental/lote=01/runs/",
+        RUN.rstrip("/"),
         RUN,
         RUN + "_temporary/0/",
         RUN + f".staging-{RUN_ID}/",
+        RUN + "fuente=client",
         RUN + "fuente=cliente-copy/",
+        RUN + "fuente=cliente-copy",
         RUN + "fuente=other/",
+        RUN + "fuente=other",
         RUN + "fuente=Cliente/",
-        TABLE.rstrip("/"),
-        TEMP.rstrip("/"),
+        RUN + "fuente=Cliente",
+        TABLE.rstrip("/") + "_$folder$",
+        "artifacts/temp",
+        "artifacts/temp/",
         TEMP.replace("incremental/", "incremental-extra/"),
         "artifacts/temp/silver/",
         "bronze/incremental/lote=01-alt/runs/" + RUN_ID + "/fuente=cliente/",
+        "bronze/incremental/lote=01-alt/runs/" + RUN_ID + "/fuente=cliente",
         "bronze/incremental/lote=03/runs/" + RUN_ID + "/fuente=cliente/",
+        "bronze/incremental/lote=03/runs/" + RUN_ID + "/fuente=cliente",
         f"bronze/fuente=cliente/lote=01/.staging-{RUN_ID}/",
     ],
 )
@@ -222,7 +303,7 @@ def test_outside_output_prefixes(policy, prefix):
         decision(policy, "s3:ListBucket", BUCKET, **{"s3:prefix": prefix})
         == "implicitDeny"
     )
-    key = prefix + "part.parquet"
+    key = f"{prefix.rstrip('/')}/part.parquet" if prefix else "part.parquet"
     assert decision(policy, "s3:PutObject", f"{BUCKET}/{key}") == "implicitDeny"
 
 
@@ -236,6 +317,12 @@ def test_temporary_and_literal_prefixes(policy):
             decision(policy, "s3:PutObject", f"{BUCKET}/{prefix}part.parquet")
             == "allowed"
         )
+    temp_root = TEMP.removesuffix("/")
+    assert (
+        decision(policy, "s3:ListBucket", BUCKET, **{"s3:prefix": temp_root})
+        == "implicitDeny"
+    )
+    assert decision(policy, "s3:PutObject", f"{BUCKET}/{temp_root}") == "implicitDeny"
     assert decision(policy, "s3:ListBucket", BUCKET) == "implicitDeny"
     assert (
         decision(policy, "s3:ListBucket", BUCKET + "-other", **{"s3:prefix": TABLE})
@@ -269,6 +356,11 @@ def test_run_id_glob_and_writer_validation(
     policy, run_id, table_access, manifest_access
 ):
     prefix = f"bronze/incremental/lote=01/runs/{run_id}/"
+    for suffix in ("fuente=cliente", "fuente=cliente/"):
+        assert (
+            decision(policy, "s3:ListBucket", BUCKET, **{"s3:prefix": prefix + suffix})
+            == table_access
+        )
     assert (
         decision(policy, "s3:PutObject", f"{BUCKET}/{prefix}fuente=cliente/_SUCCESS")
         == table_access

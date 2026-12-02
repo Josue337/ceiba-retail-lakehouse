@@ -18,3 +18,10 @@ resource "aws_secretsmanager_secret" "neon_dw_api" {
 
   recovery_window_in_days = 7
 }
+
+resource "aws_secretsmanager_secret" "customer_hmac" {
+  name        = "${var.project_name}/${var.environment}/customer-hmac"
+  description = "Versioned HMAC key metadata for Gold customer pseudonymization"
+
+  recovery_window_in_days = 7
+}
