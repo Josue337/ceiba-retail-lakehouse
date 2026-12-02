@@ -4,8 +4,9 @@ Terraform define tres jobs opcionales en `us-east-2`.
 El job histórico conserva su dirección `module.glue.aws_glue_job.bronze` y su
 referencia a `artifacts/bronze/ee8e8c4/`. Los jobs nuevos reutilizan el bucket del
 proyecto. Terraform define una tabla DynamoDB exclusiva para el control ETL.
-Los tres jobs siguen deshabilitados. El checkpoint 168-B.4.4 revisa los
-permisos estáticos del rol incremental antes del piloto.
+El checkpoint 168-B.4.4 revisa los permisos estáticos del rol incremental antes
+del piloto. El checkpoint D20.9 detalla los controles, roles y requisitos de
+activación de [Silver y Gold](silver-gold-infrastructure.md).
 
 ## Activación
 
@@ -15,12 +16,12 @@ En la configuración del entorno, usar `phase2_glue_jobs` con las claves
 
 | Campo | Cuándo se requiere |
 |---|---|
-| `enabled` | Bronze incremental admite activación tras verificar su entrega. Terraform rechaza la activación de Silver y Gold hasta que se revisen sus roles, argumentos y contratos de datos. |
+| `enabled` | Bronze incremental admite activación tras verificar su entrega. Silver y Gold requieren además los controles independientes habilitados y sus artefactos aprobados. |
 | `script_key`, `zip_key` | Obligatorios al habilitar. Las dos claves deben compartir exactamente el directorio `artifacts/<job>/<revisión>/` dentro del bucket existente. Cada revisión usa su propio directorio. |
 | `output_prefixes` | Opcional. Terraform fija las raíces de salida de Bronze en `bronze/incremental/lote=01/runs/` y `bronze/incremental/lote=02/runs/`. Si se declara el campo para Bronze, debe contener ambas raíces sin barra final. Silver y Gold lo dejan vacío. |
-| `role_arn` | Para Silver o Gold, cuando se apruebe su activación. El ARN debe ser de la cuenta del despliegue y corresponder a un rol distinto de los dos roles Bronze. Terraform asigna el rol dedicado de Bronze incremental. |
+| `role_arn` | Omitir. Terraform asigna el rol dedicado de cada etapa. |
 | `arguments` | Omitir o dejar vacío. La lista de argumentos personalizados permitidos en Terraform está vacía para cada job en este punto de control. |
-| `worker_type`, `workers`, `timeout_minutes` | `G.1X`, exactamente 2 workers y entre 1 y 15 minutos enteros. El timeout predeterminado es 15 minutos. Cualquier ampliación requiere justificación y aprobación expresa. |
+| `worker_type`, `workers`, `timeout_minutes` | `G.1X`, exactamente 2 workers y 15 minutos. Bronze incremental también admite un entero de 1 a 15 minutos. |
 
 Antes de habilitar Bronze incremental, registrar la revisión de código
 aprobada, la clave, el `VersionId` actual y el SHA-256 de cada artefacto

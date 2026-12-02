@@ -522,6 +522,11 @@ def glue_config():
         "data.aws_caller_identity.current.account_id": json.dumps(ACCOUNT),
         "module.security.glue_role_name": '"historical-role"',
         "module.security.bronze_incremental_role_arn": '"incremental-role"',
+        "aws_iam_role.silver_gold[name].arn": '"managed-publication-role"',
+        "local.silver_gold_jobs": "{}",
+        "local.silver_gold_temp": "{}",
+        "var.silver_gold_arguments": "{}",
+        "var.silver_gold_control_enabled": "false",
         "module.storage.bucket_name": json.dumps(BUCKET.split(":::")[1]),
         "aws_dynamodb_table.batch_control.name": '"test-batches"',
         "aws_dynamodb_table.etl_batches.name": '"test-etl-batches"',
@@ -620,12 +625,12 @@ def test_glue_protected_arguments(tmp_path):
         (
             "silver",
             {"role_arn": f"arn:aws:iam::{ACCOUNT}:role/test-silver"},
-            "must stay disabled",
+            "Omit role_arn",
         ),
         (
             "gold",
             {"role_arn": f"arn:aws:iam::{ACCOUNT}:role/test-gold"},
-            "must stay disabled",
+            "Omit role_arn",
         ),
     ],
 )
