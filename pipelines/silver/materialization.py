@@ -160,13 +160,26 @@ def materialize_batch(
     bucket,
     owner,
     execution_id=None,
+    expected_reference=None,
 ):
     if execution_id is None:
         execution_id = uuid4().hex
 
     prefix = staging_prefix(batch_id, execution_id)
 
-    publication = read_bronze_publication(s3, control_table, batch_id, bucket, owner)
+    if expected_reference is None:
+        publication = read_bronze_publication(
+            s3, control_table, batch_id, bucket, owner
+        )
+    else:
+        publication = read_bronze_publication(
+            s3,
+            control_table,
+            batch_id,
+            bucket,
+            owner,
+            expected_reference=expected_reference,
+        )
 
     require_empty_prefix(s3, bucket, owner, prefix)
 

@@ -219,9 +219,26 @@ def validate_inventory(s3, bucket, owner, prefix, objects):
         raise ValueError("Bronze Parquet inventory mismatch")
 
 
-def read_bronze_publication(s3, table, batch_id, bucket, owner):
+def read_bronze_publication(
+    s3,
+    table,
+    batch_id,
+    bucket,
+    owner,
+    expected_reference=None,
+):
     """Verify a complete incremental Bronze publication."""
     item = read_bronze_control(table, batch_id, bucket, owner)
+
+    if expected_reference is not None:
+        from pipelines.silver.source_binding import (
+            require_publication_reference,
+        )
+
+        require_publication_reference(
+            item,
+            expected_reference,
+        )
 
     versioning = s3.get_bucket_versioning(
         Bucket=bucket,
