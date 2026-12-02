@@ -548,3 +548,37 @@ Structured evidence:
 No production algorithm or migration was changed.
 No AWS job or remote migration was executed.
 Batch 03 remains reserved for the final demonstration.
+
+## Transactional ETL publication control — checkpoint 320
+
+Implemented a deterministic publication identity and a
+transactional DynamoDB control protocol for Silver.
+
+The protocol separates CURRENT, LOCK and RUN records,
+preserves the previous successful publication on failure,
+and uses conditional revisions, leases and monotonic
+fencing tokens to coordinate concurrent executions.
+
+Lost transaction responses are recovered by reading
+the exact persisted records and comparing their revisions
+and contents against the intended writes.
+
+Local validation:
+- 89 automated tests passed in 1.41 seconds.
+- Concurrent claims and expired lease recovery passed.
+- Historical replay rejection passed.
+- Published replay without additional writes passed.
+- Lost claim, renewal, completion and failure responses passed.
+- Unconfirmed transactions stop execution.
+- Ruff validation passed.
+
+Tests use an in-memory transactional simulator and
+botocore Stubber. Real DynamoDB behavior remains unverified.
+
+Silver publication remains disabled pending authorized
+input binding, output verification and integration.
+Gold remains disabled pending PostgreSQL recovery design.
+
+No AWS resources were created or modified.
+No remote database migration was executed.
+Batch 03 remains untouched.
