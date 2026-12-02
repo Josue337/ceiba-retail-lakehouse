@@ -1,0 +1,84 @@
+{
+  "artifact_revision": "50e7efff79d08a504835934e03cc653a481e5ca4",
+  "artifacts": {
+    "ceiba_gold.gluewheels.zip": {
+      "sha256": "7529c152fc4a7031f6482674bb7191f0293ca72f258e16409916a0cfc8768646",
+      "size_bytes": 4209588
+    },
+    "ceiba_gold_job.py": {
+      "sha256": "69d99f05c510677bdd64ffe8d16798b1e6b435ee2b166badb59c173fa5b57a09",
+      "size_bytes": 139
+    },
+    "ceiba_gold_lib.zip": {
+      "sha256": "16ff7bddfbd7f30b0ae616518003ccd874b1fedff9c262a62f0f8fcc3a7426ea",
+      "size_bytes": 99234
+    },
+    "release.json": {
+      "sha256": "d172bfe3f4e276226d38633fd08e889252205e661bca6096a8c99f1e110e4f1f",
+      "size_bytes": 1084
+    }
+  },
+  "wheels": {
+    "psycopg-3.3.9-py3-none-any.whl": {
+      "sha256": "d2d7d04a1ce6dab4f5b27316bea3b52585cafa2f2d631e5b09dd69823f5c26f6",
+      "size_bytes": 219041
+    },
+    "psycopg_binary-3.3.9-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": {
+      "sha256": "0953c1b94c73f97efce5b8fb1dad85cf5e4085b94902e439e27e6805ebc8be99",
+      "size_bytes": 3944426
+    },
+    "typing_extensions-4.16.0-py3-none-any.whl": {
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "size_bytes": 45571
+    }
+  },
+  "verification": {
+    "pytest_offline": {
+      "passed": 768,
+      "skipped": 13
+    },
+    "terraform_mock_plans": {
+      "passed": 7,
+      "failed": 0,
+      "terraform": "1.13.5",
+      "provider": "6.74.0"
+    },
+    "proxy_cases_passed": 27,
+    "two_builds_identical": true,
+    "wheel_install_no_index": {
+      "passed": true,
+      "python": "3.11.18",
+      "architecture": "x86_64",
+      "psycopg": "3.3.9",
+      "implementation": "binary",
+      "libpq_version": 180006
+    },
+    "glue_container_import": "Pending interactive sudo authentication",
+    "physical_rollback": {
+      "test": "test_physical_rollback_recovery_and_api_role",
+      "result": "1 passed in 1.07s",
+      "postgresql": "17.5",
+      "dynamodb": "Simulated",
+      "spark": "Row iterator test adapter",
+      "before_commit_failure": "Prior financial rows, pointer, audit and DynamoDB CURRENT unchanged",
+      "after_commit_failure": "New data retained; DynamoDB CURRENT unchanged until verified receipt recovery",
+      "recovery": "RECOVERED without applying values again, original execution ID retained",
+      "sales_totals_cop": [
+        "50000.00",
+        "50000.02"
+      ],
+      "api_routes_http_200": 9,
+      "api_direct_customer_and_write_access_denied": true,
+      "source": {
+        "rollback-final.xml": {
+          "sha256": "6e27328e3a354d201d2100805ab0dbbc1c5b4227d6c522d64f69866c36f810dd",
+          "size_bytes": 390
+        },
+        "rollback-final.log": {
+          "sha256": "b3634ada821ed90bc490bdadc743fe74a1c5a55261f3235ef02701cf9d70934c",
+          "size_bytes": 98
+        }
+      }
+    }
+  }
+}

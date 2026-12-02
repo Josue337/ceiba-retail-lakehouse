@@ -753,6 +753,29 @@ have been validated.
 - 220 pruebas agrupadas aprobadas, incluidas 101 focalizadas de Silver.
   Ruff, Git whitespace, Terraform formato y validación aprobados. Siete
   planes simulados aprobados. Dos compilaciones con hashes idénticos.
-- Revisión de Silver lista para decidir el push. Gold queda en pausa.
+- Push Silver confirmado por el operador en `eed416e`.
 
 [Informe actualizado para Josué](docs/architecture/silver-release-handoff.md).
+
+### Entrega Gold — 2026-12-02
+
+- Release `50e7efff79d08a504835934e03cc653a481e5ca4`, reproducido dos
+  veces. El paquete de wheels se instaló con `--no-index` en CPython
+  3.11 x86_64 y cargó psycopg 3.3.9 con implementación binaria.
+- El invocador verifica aprobación versionada, control Silver, manifiesto
+  e inventario. Terraform protege las versiones de HMAC y del secreto ETL,
+  el control Silver, los wheels y la base temporal. Los jobs siguen
+  deshabilitados. El release Silver publicado se conserva.
+- En PostgreSQL 17.5 aislado se comprobó rollback antes del commit y
+  recuperación después del commit. Los nueve endpoints funcionaron con el
+  rol `ceiba_api`, que recibió denegación de lectura directa de clientes
+  y de escritura. Se preservó `/dev` con 27 pruebas de proxy.
+- 768 pruebas aprobaron y 13 se omitieron en la suite del host. La
+  prueba física adicional aprobó en 1,07 s. Siete planes Terraform
+  simulados y Ruff aprobaron.
+- Pendientes de activación: importación dentro de Glue por autenticación
+  interactiva de Docker, VersionId y aprobación oficiales, conectividad
+  TLS, IAM efectivo, política financiera, capacidad y prueba del piloto.
+  No hubo push ni cambios remotos.
+
+[Entrega Gold y reproducción](docs/architecture/gold-release-handoff.md).
