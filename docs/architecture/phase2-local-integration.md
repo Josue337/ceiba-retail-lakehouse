@@ -92,15 +92,19 @@ bootstrap evita reescribir un DW existente sin una estrategia de migración.
 | Pruebas unitarias de API agrupadas | 158 aprobadas en 1,11 s |
 | Casos nuevos de inventarios y publicación simulada | 10 aprobados en 0,39 s |
 | Artefactos Glue | Dos compilaciones idénticas, importaciones desde ZIP y cierre de ambos entrypoints verificados |
-| Integración física en Docker | Pendiente. `sudo` exigió autenticación interactiva antes de crear contenedores |
+| Integración física en Docker | 1 aprobada en 198,30 s con `--with-integration` |
 
 Las omisiones incluyen pruebas Spark, la integración que requiere el
 PostgreSQL aislado y las comprobaciones estáticas que requieren Terraform.
 La recuperación aprobada por el simulador recreó el recibo de un commit
 previo y finalizó DynamoDB con el nuevo propietario sin repetir la carga.
 También se rechazaron archivos alterados y colisiones de manifiesto con
-distinto contenido. La equivalencia financiera de la nueva carga y las
-nueve rutas con PostgreSQL quedan pendientes de ejecución.
+distinto contenido. La corrida física verificó dos generaciones en PostgreSQL, nueve respuestas
+HTTP 200 por el handler, ventas de COP 50.000,00 y 50.000,02, conciliación
+independiente de los tres totales en la segunda generación, claves sustitutas
+estables, replay idempotente y rechazo del replay antiguo. La prueba física
+no induce un fallo de escritura para demostrar rollback. DynamoDB fue
+simulado. [Evidencia verificada](../evidence/phase2-physical-integration.json).
 
 | Artefacto | SHA-256 local |
 | --- | --- |

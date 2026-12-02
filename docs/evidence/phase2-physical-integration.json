@@ -1,0 +1,64 @@
+{
+  "revision_under_test": "2ee4996",
+  "runner_delta": "Add --with-integration to the pytest invocation",
+  "runtime": {
+    "glue_image_id": "sha256:a54bd25fb72c55a2f28d07656a3cda943a042f345cc25f4c2c170667be864f01",
+    "network": "none",
+    "postgresql_major": 17
+  },
+  "pytest": {
+    "summary": "1 passed in 198.30s (0:03:18)",
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "suite_seconds": 198.315,
+    "case_seconds": 197.891,
+    "test": "tests.integration.test_phase2_local::test_silver_gold_postgres_api"
+  },
+  "source_sha256": {
+    "junit.xml": "b4322626c6f290a254461bf043e98c44937e70d29e36ff82578be037999a19bc",
+    "run.log": "c163f2fcbaad63803f79d43a4f5e3a4170479525e7a53b3bd2a8fdb335305f7c"
+  },
+  "asserted": {
+    "silver_generations": [
+      1,
+      2
+    ],
+    "synthetic_currency": "COP",
+    "api_sales_totals": [
+      "50000.00",
+      "50000.02"
+    ],
+    "second_generation_invoice_detail_payment_totals": [
+      "50000.02",
+      "50000.02",
+      "50000.02"
+    ],
+    "summary_invoice_count": 1,
+    "invoice_changes_generation_2": {
+      "inserted": 0,
+      "updated": 1
+    },
+    "invoice_detail_payment_surrogates_stable": true,
+    "same_generation_replay": "ALREADY_PUBLISHED",
+    "older_generation_replay": "REJECTED_STALE",
+    "http_200_routes": [
+      "/sales/summary",
+      "/sales/temporal",
+      "/sales/geography",
+      "/sales/customers",
+      "/sales/products",
+      "/sales/payments",
+      "/sales/targets",
+      "/sales/filters",
+      "/lakehouse/status"
+    ]
+  },
+  "coverage_limits": [
+    "DynamoDB simulated",
+    "PostgreSQL rollback after an induced failure not exercised",
+    "API handler used a local read-only connection; network and production role grants were outside the test",
+    "Per-test Parquet artifacts inside pytest directory were inaccessible to this session"
+  ]
+}

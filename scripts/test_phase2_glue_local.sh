@@ -53,5 +53,5 @@ fi
     python3 -c "import psycopg, pyspark"
     python3 -m pytest -c /workspace/pyproject.toml -p no:cacheprovider \
       --basetemp=/ceiba-evidence/pytest --junitxml=/ceiba-evidence/junit.xml \
-      -q /workspace/tests/integration/test_phase2_local.py
+      --with-integration -q /workspace/tests/integration/test_phase2_local.py
   ' 2>&1 | tee "$test_root/evidence/run.log"

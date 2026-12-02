@@ -598,11 +598,11 @@ Batch 03 remains untouched.
 - Verificación de esta sesión: Ruff y Git whitespace aprobados, 592 pruebas
   aprobadas y 67 omitidas. Las 158 pruebas unitarias de API agrupadas
   aprobaron. Dos builds produjeron los mismos tres artefactos.
-- La verificación integral sintética requiere Spark Glue 5.0 y PostgreSQL
-  local aislado. Docker exigió autenticación interactiva con sudo antes
-  de crear contenedores. El script utiliza otro PostgreSQL con socket
-  Unix compartido y red deshabilitada. La corrida física
-  de la carga y las nueve rutas queda pendiente.
+- Integración física confirmada en Glue 5.0 y PostgreSQL local aislado:
+  1 prueba aprobada en 198,30 s. Dos generaciones, nueve rutas HTTP 200
+  por el handler, COP 50.000,00 y 50.000,02, claves sustitutas estables,
+  replay idempotente y rechazo del replay antiguo. La prueba no indujo
+  un fallo para verificar rollback. DynamoDB fue simulado.
 - La entrega oficial depende de manifiestos Bronze autorizados, inventario
   histórico, política financiera y exclusiones autorizadas. Para el 9 de
   diciembre quedan el invocador y Step Functions, la validación efectiva de
