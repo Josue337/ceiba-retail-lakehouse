@@ -300,3 +300,112 @@ No constituyen una validación de producción.
 
 No se autoriza despliegue AWS, modificación de Neon
 ni procesamiento del lote 03 mediante este documento.
+
+## 12. Actualización de almacenamiento
+
+Evidencia: docs/evidence/gold-storage-benchmark.json
+Commit: 5dd78bf.
+
+Mediciones locales PostgreSQL 17.12:
+
+- Base inicial: 9279155 bytes.
+- DW: 753664 bytes.
+- Índices DW: 557056 bytes.
+- Staging: 196608 bytes.
+- Registros analíticos iniciales: 12.
+- Registros sintéticos del benchmark: 800000.
+- Base durante benchmark: 134903475 bytes.
+- Rollback y limpieza: aprobados.
+
+Proyección de las cuatro tablas principales:
+
+| Escenario | DW MiB | Staging MiB | Total MiB |
+|---|---:|---:|---:|
+| Histórico | 611.00 | 376.88 | 987.88 |
+| Histórico + 01 + 02 | 685.75 | 423.49 | 1109.24 |
+
+Con margen ilustrativo del 30%: 1442.01 MiB.
+
+Esta proyección sustituye la estimación inicial
+como referencia preliminar de almacenamiento.
+No incluye todas las dimensiones ni el coste
+completo de reemplazar una publicación existente.
+
+La capacidad de Neon gratuito es un posible
+bloqueante pendiente de confirmación.
+
+## 13. Política financiera provisional
+
+Josue reportó los siguientes resultados históricos:
+
+| Estado | Facturas | Importe COP |
+|---|---:|---:|
+| E | 641718 | 97992790903.30 |
+| A | 6528 | 997948472.33 |
+| Total | 648246 | 98990739375.63 |
+
+Regla autorizada exclusivamente para pruebas locales:
+
+- E: incluir en indicadores de ventas.
+- A: conservar para trazabilidad, excluir de ventas.
+
+Prueba local:
+
+- Estado A: 0 ventas y 0 facturas.
+- Estado E: 50000 COP y 1 factura.
+- Rollback: aprobado.
+
+Interpretación definitiva pendiente de contrastar
+con restricciones OLTP y transiciones incrementales.
+
+## 14. Seguridad API verificada localmente
+
+Función: dw.sales_summary(date,date,text,text).
+
+- Propietario local: ceiba_admin.
+- Modalidad: SECURITY DEFINER.
+- Volatilidad: STABLE.
+- Lenguaje: plpgsql.
+- search_path: pg_catalog, pg_temp.
+- EXECUTE: ceiba_admin y ceiba_api.
+- PUBLIC: sin EXECUTE en la ACL observada.
+
+Definición SQL completa:
+sql/migrations/004_api_functions.sql
+
+Para producción se propone un propietario dedicado
+con privilegios mínimos, pendiente de aprobación.
+
+Verificar permisos efectivos, membresías y
+default privileges antes de publicar la API.
+
+## 15. Contrato HMAC aprobado para desarrollo local
+
+- Secreto: ceiba-retail-lakehouse/dev/customer-hmac.
+- Clave aleatoria de exactamente 32 bytes.
+- Codificación Base64 canónica.
+- Terraform administra únicamente metadatos.
+- Gold recibe secret como bytes.
+- Módulo: pipelines/gold/hmac_secret.py.
+
+Implementación adicional:
+
+- Recuperación por VersionId explícito.
+- Verificación de versión recibida.
+- Validación estricta de Base64 y longitud.
+- SecretString Base64 directo, pendiente de
+  confirmar este formato con Cloud Engineering.
+
+Pruebas locales con cliente simulado: aprobadas.
+
+La misma identidad serializada y la misma clave
+producen el mismo hash entre ejecuciones.
+
+Una rotación cambia los hashes y requiere
+reconstrucción o migración coordinada.
+
+Nunca registrar la clave ni su representación Base64.
+Registrar únicamente su versión cuando corresponda.
+
+Pendiente: integración con el ejecutor Gold y
+validación del runtime real.
