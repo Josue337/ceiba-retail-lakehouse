@@ -175,3 +175,48 @@ export interface ProductAnalytics {
   quantities: ProductQuantity[];
   privateLabels: PrivateLabelMetric[];
 }
+
+export interface MainPaymentMethod {
+  code: string;
+  name: string;
+  amount: number;
+}
+
+export interface PaymentSummary {
+  totalAmount: number;
+  paymentCount: number;
+  methodCount: number;
+  invoiceCount: number;
+  averagePayment: number;
+  mixedInvoiceCount: number;
+  mainMethod: MainPaymentMethod | null;
+}
+
+export interface PaymentMethod extends MainPaymentMethod {
+  type: string;
+  paymentCount: number;
+  invoiceCount: number;
+  averagePayment: number;
+  share: number | null;
+}
+
+export interface MonthlyPayment extends MainPaymentMethod {
+  month: string;
+  paymentCount: number;
+}
+
+export interface PaymentReconciliation {
+  invoiceCount: number;
+  invoiceAmount: number;
+  paymentAmount: number;
+  difference: number;
+  missingPaymentCount: number;
+  mismatchedInvoiceCount: number;
+}
+
+export interface PaymentAnalytics {
+  summary: PaymentSummary;
+  methods: PaymentMethod[];
+  monthly: MonthlyPayment[];
+  reconciliation: PaymentReconciliation;
+}

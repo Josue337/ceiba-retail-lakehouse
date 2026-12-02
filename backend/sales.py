@@ -348,3 +348,36 @@ def get_product_analytics(filters):
             raise RuntimeError("Invalid product analytics response")
 
     return result
+
+
+def get_payment_analytics(filters):
+    """Retrieve payment analytics from the warehouse."""
+    with connect_database() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT dw.payment_analytics(
+                    %s::date,
+                    %s::date,
+                    %s::text,
+                    %s::text
+                )
+                """,
+                filters,
+            )
+            row = cursor.fetchone()
+
+    if row is None or not isinstance(row[0], dict):
+        raise RuntimeError("Payment analytics unavailable")
+
+    result = row[0]
+
+    for key in ("summary", "reconciliation"):
+        if not isinstance(result.get(key), dict):
+            raise RuntimeError("Invalid payment analytics response")
+
+    for key in ("methods", "monthly"):
+        if not isinstance(result.get(key), list):
+            raise RuntimeError("Invalid payment analytics response")
+
+    return result
