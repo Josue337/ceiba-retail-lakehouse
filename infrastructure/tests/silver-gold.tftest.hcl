@@ -350,13 +350,14 @@ run "managed_roles_and_scoped_policies" {
       aws_iam_role_policy_attachment.silver_input["silver"].role == aws_iam_role.silver_gold["silver"].name &&
       length(aws_iam_policy.silver_input["silver"].policy) <= 6144 &&
       one(jsondecode(aws_iam_policy.silver_input["silver"].policy).Statement).Action == "s3:GetObjectVersion" &&
-      length(one(jsondecode(aws_iam_policy.silver_input["silver"].policy).Statement).Resource) == 37 &&
+      length(one(jsondecode(aws_iam_policy.silver_input["silver"].policy).Statement).Resource) == 38 &&
       alltrue([
         for resource in [
           "bronze/fuente=divipola_geografia/lote=catalogs/*.parquet",
           "bronze/manifests/historical/inventory.json",
           "manifests/silver-input/*.json",
           "manifests/authorizations/*.json",
+          "manifests/silver-approvals/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/*.json",
           ] : contains(
           one(jsondecode(aws_iam_policy.silver_input["silver"].policy).Statement).Resource,
           "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012/${resource}",

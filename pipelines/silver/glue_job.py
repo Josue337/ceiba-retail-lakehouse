@@ -45,6 +45,14 @@ def resolve_invocation(argv, resolver):
         or table == config.control_table
     ):
         raise ValueError("Silver and Bronze require distinct control tables")
+    historical_key = require_text(
+        args.get("historical_inventory_key"), "historical key"
+    )
+    if not re.fullmatch(
+        r"bronze/manifests/historical/[A-Za-z0-9_-][A-Za-z0-9_.-]*[.]json",
+        historical_key,
+    ):
+        raise ValueError("Invalid protected historical inventory key")
     return config, args
 
 
@@ -53,7 +61,9 @@ def invoke(config, args, release_revision, s3, dynamodb, control_client):
     from pipelines.common.publication_control import PublicationControl
 
     identity = verify_approval(s3, config, args, release_revision)
-    inputs = load_silver_inputs(s3, config)
+    inputs = load_silver_inputs(
+        s3, config, historical_inventory_key=args["historical_inventory_key"]
+    )
     require_empty_quarantine(inputs["quarantine_authorization"])
     inputs["release_approval"] = approval_reference(config, args, release_revision)
     store = ControlStore(control_client, config.control_table)

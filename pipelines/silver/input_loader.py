@@ -21,7 +21,7 @@ def read_reference(s3, config, key, version, digest):
     )
 
 
-def load_silver_inputs(s3, config):
+def load_silver_inputs(s3, config, *, historical_inventory_key=None):
     """Load the consolidated input and its exact references."""
     if config.stage != "silver":
         raise ValueError("Silver runtime required")
@@ -31,6 +31,11 @@ def load_silver_inputs(s3, config):
     # Incremental manifests are read only after the Bronze PUBLISHED control
     # record has matched the approved tuple. Historical uses a separate inventory.
     historical = manifest["sources"]["historical"]
+    if (
+        historical_inventory_key is not None
+        and historical["manifest_key"] != historical_inventory_key
+    ):
+        raise ValueError("Historical inventory differs from protected Glue key")
     inventory = read_reference(
         s3,
         config,

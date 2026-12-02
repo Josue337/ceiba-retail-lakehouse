@@ -95,6 +95,7 @@ def test_persisted_approval_binds_attempt_and_generation(arguments):
 
     arguments.update(
         bronze_control_table="ceiba-bronze-control",
+        historical_inventory_key="bronze/manifests/historical/test.json",
         approval_version_id="approved-v1",
         approval_sha256="d" * 64,
     )
@@ -171,7 +172,14 @@ def test_blocks_nonempty_quarantine_before_running_glue(arguments):
         patch("pipelines.silver.glue_job.execute") as execute,
         pytest.raises(ValueError, match="empty quarantine"),
     ):
-        invoke(config, {}, config.artifact_revision, s3, dynamodb, control_client)
+        invoke(
+            config,
+            {"historical_inventory_key": "bronze/manifests/historical/test.json"},
+            config.artifact_revision,
+            s3,
+            dynamodb,
+            control_client,
+        )
     execute.assert_not_called()
     dynamodb.Table.assert_not_called()
 
@@ -208,6 +216,7 @@ def test_invoker_hands_approved_inputs_to_runtime(arguments):
             config,
             {
                 "bronze_control_table": "bronze-control",
+                "historical_inventory_key": "bronze/manifests/historical/test.json",
                 "approval_version_id": "test",
                 "approval_sha256": "d" * 64,
             },

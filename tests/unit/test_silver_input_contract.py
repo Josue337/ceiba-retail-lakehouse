@@ -21,7 +21,7 @@ def manifest():
         "sources": {
             batch: {
                 "manifest_key": (
-                    "bronze/historical-inventories/test.json"
+                    "bronze/manifests/historical/test.json"
                     if batch == "historical"
                     else (
                         f"bronze/incremental/lote={batch}/runs/"
@@ -146,3 +146,21 @@ def test_reject_other_batch_path_before_io(manifest):
     reference["manifest_key"] = reference["manifest_key"].replace("lote=01", "lote=03")
     with pytest.raises(ValueError, match="incremental Bronze manifest key"):
         validate_silver_input(manifest)
+
+
+def test_protected_inventory_key_checked_before_nested_reads(manifest, monkeypatch):
+    from unittest.mock import Mock
+
+    from pipelines.silver.input_loader import load_silver_inputs
+
+    read = Mock(return_value=manifest)
+    monkeypatch.setattr("pipelines.silver.input_loader.read_input_manifest", read)
+    config = Mock(stage="silver")
+    s3 = Mock()
+    with pytest.raises(ValueError, match="protected Glue key"):
+        load_silver_inputs(
+            s3,
+            config,
+            historical_inventory_key="bronze/manifests/historical/other.json",
+        )
+    read.assert_called_once_with(s3, config)

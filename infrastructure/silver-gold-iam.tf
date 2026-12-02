@@ -235,6 +235,7 @@ resource "aws_iam_policy" "silver_input" {
           "${local.lakehouse_arn}/${each.value.historical_inventory_key}",
           "${local.lakehouse_arn}/manifests/silver-input/*.json",
           "${local.lakehouse_arn}/manifests/authorizations/*.json",
+          "${local.lakehouse_arn}/manifests/silver-approvals/${basename(dirname(each.value.script_key))}/*.json",
         ],
       )
     }]

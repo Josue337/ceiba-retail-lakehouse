@@ -7,6 +7,7 @@ from pipelines.silver.input_loader import read_reference
 
 EXTRA_ARGUMENTS = (
     "bronze_control_table",
+    "historical_inventory_key",
     "approval_version_id",
     "approval_sha256",
 )

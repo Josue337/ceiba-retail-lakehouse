@@ -71,7 +71,7 @@ def validate_inventory(inventory):
 def materialize_historical(s3, config, inventory):
     sources = validate_inventory(inventory)
     bucket, owner = config.bucket, config.bucket_owner
-    prefix = f"silver/_staging/execution_id={config.execution_id}/historical/"
+    prefix = f"silver/_staging/execution_id={config.execution_id}/lote=historical/"
     require_empty_prefix(s3, bucket, owner, prefix)
     paths = {}
     reports = []

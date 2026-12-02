@@ -83,7 +83,7 @@ def validate_silver_input(manifest):
         raise ValueError("Repeated Bronze reference")
 
     historical = sources["historical"]["manifest_key"]
-    if not historical.startswith("bronze/historical-inventories/"):
+    if not historical.startswith("bronze/manifests/historical/"):
         raise ValueError("Invalid historical Bronze inventory key")
 
     for batch in ("01", "02"):

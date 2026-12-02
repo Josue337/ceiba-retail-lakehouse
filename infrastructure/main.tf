@@ -48,13 +48,16 @@ module "glue" {
   bronze_artifact_prefix = "artifacts/bronze/ee8e8c4"
 
   silver_gold_arguments = {
-    for stage, job in local.silver_gold_jobs : stage => {
+    for stage, job in local.silver_gold_jobs : stage => merge({
       "--bucket"                 = module.storage.bucket_name
       "--bucket_owner"           = data.aws_caller_identity.current.account_id
       "--etl_control_table"      = aws_dynamodb_table.publication_control[stage].name
       "--artifact_revision"      = basename(dirname(job.script_key))
       "--custom-logGroup-prefix" = local.silver_gold_logs[stage]
-    }
+      }, stage == "silver" ? {
+      "--bronze_control_table"     = aws_dynamodb_table.etl_batches.name
+      "--historical_inventory_key" = job.historical_inventory_key
+    } : {})
   }
 
   phase2_jobs = {
