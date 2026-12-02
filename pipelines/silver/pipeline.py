@@ -2,6 +2,10 @@
 
 from pipelines.silver.catalogs import normalize_catalogs
 from pipelines.silver.consolidation import consolidate
+from pipelines.silver.cross_batch import (
+    compare_invoice_batches,
+    summarize_comparison,
+)
 from pipelines.silver.historical_reader import read_historical
 from pipelines.silver.materialization import (
     materialize_batch,
@@ -23,6 +27,16 @@ def prepare_candidates(historical, lote_01, lote_02):
     result["catalogs"] = normalize_catalogs(
         result.pop("catalogs_pending_normalization")
     )
+
+    comparisons = compare_invoice_batches(result)
+
+    result["cross_batch_comparison"] = comparisons
+
+    result["cross_batch_summary"] = {
+        name: summarize_comparison(frame) for name, frame in comparisons.items()
+    }
+
+    result["publication_ready"] = False
 
     return result
 
