@@ -1,6 +1,6 @@
 """Stream Gold datasets into PostgreSQL staging tables."""
 
-from datetime import time
+from datetime import UTC, datetime, time
 
 from psycopg import sql
 
@@ -137,6 +137,10 @@ def clear_staging(cursor):
 
 
 def normalize_value(column, value):
+    if column == "updated_at" and isinstance(value, datetime):
+        # PySpark emits driver-local datetimes; staging stores UTC wall time.
+        return value.astimezone(UTC).replace(tzinfo=None)
+
     if column in {"hora_apertura", "hora_cierre"}:
         if isinstance(value, str):
             value = time.fromisoformat(value)
@@ -147,8 +151,9 @@ def normalize_value(column, value):
     return value
 
 
-def copy_dataframe(cursor, table, dataframe):
-    target = staging_identifier(table)
+def copy_dataframe(cursor, table, dataframe, *, target=None):
+    if target is None:
+        target = staging_identifier(table)
     columns = TABLE_COLUMNS[table]
 
     if len(dataframe.columns) != len(columns) or set(dataframe.columns) != set(columns):

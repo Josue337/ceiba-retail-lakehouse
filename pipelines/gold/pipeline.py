@@ -55,6 +55,12 @@ def prepare_gold(
     if silver.get("family_publication_ready") is not True:
         raise ValueError("Invoice families are not approved")
 
+    return transform_gold(spark, silver, secret, timestamp_basis)
+
+
+def transform_gold(spark, silver, secret, timestamp_basis):
+    """Transform tables already verified by the calling publication adapter."""
+    validate_runtime(spark)
     families = silver["final_family_tables"]
 
     if set(families) != {

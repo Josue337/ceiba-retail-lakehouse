@@ -129,6 +129,10 @@ def publish_warehouse(
 
             acquire_publication_lock(cursor)
 
+            cursor.execute("SELECT to_regclass('dw.etl_gold_current')")
+            if cursor.fetchone()[0] is not None:
+                raise ValueError("Warehouse requires the differential Gold publisher")
+
             existing = find_publication(cursor, fingerprint)
 
             if existing is not None:

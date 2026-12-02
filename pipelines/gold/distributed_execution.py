@@ -1,0 +1,157 @@
+"""Use the exact committed Silver version for distributed Gold execution."""
+
+import hashlib
+import re
+
+from pipelines.bronze.incremental_manifest import validate_version_id
+from pipelines.common.manifest import read_input_manifest
+from pipelines.common.publication_identity import build_identity, require_hex
+from pipelines.common.versioned_output import put_manifest
+from pipelines.gold.execution import publish_gold
+from pipelines.gold.hmac_secret import read_hmac_secret
+from pipelines.gold.pipeline import transform_gold
+from pipelines.silver.execution import (
+    INVENTORY,
+    canonical_json,
+    gold_inputs,
+    read_current,
+)
+from pipelines.silver.materialization import (
+    MAX_COPY_BYTES,
+    copy_exact_object,
+    require_empty_prefix,
+    verify_staging,
+)
+
+
+def validate_manifest(config, manifest, current, run):
+    execution = require_hex(manifest["execution_id"], 32, "Silver execution")
+    prefix = f"silver/runs/execution_id={execution}/"
+    if (
+        config.manifest_key != f"{prefix}_published.json"
+        or manifest["schema_version"] != "1.0.0"
+        or manifest["stage"] != "silver"
+        or run["owner_token"] != execution
+        or manifest["fingerprint"] != current["fingerprint"]
+        or manifest["identity"] != run["identity"]
+        or manifest["generation"] != current["generation"]
+    ):
+        raise ValueError("Unverified Silver publication")
+
+    expected = {(group, table) for group, names in INVENTORY.items() for table in names}
+    seen = set()
+    for report in manifest["tables"]:
+        pair = (report["group"], report["table"])
+        folder = f"{prefix}{'/'.join(pair)}/"
+        if (
+            pair not in expected
+            or pair in seen
+            or type(report["rows"]) is not int
+            or report["rows"] < 0
+            or not report["objects"]
+        ):
+            raise ValueError("Invalid Silver table report")
+        seen.add(pair)
+        keys = set()
+        for entry in report["objects"]:
+            key = entry["key"]
+            if (
+                not key.startswith(folder)
+                or not re.fullmatch(r"[A-Za-z0-9_.-]+\.parquet", key[len(folder) :])
+                or key in keys
+                or type(entry["size_bytes"]) is not int
+                or not 0 < entry["size_bytes"] <= MAX_COPY_BYTES
+                or not re.fullmatch(r'"[a-f0-9]{32}(?:-[0-9]+)?"', entry["etag"])
+            ):
+                raise ValueError("Invalid Silver Parquet object")
+            validate_version_id(entry["version_id"])
+            keys.add(key)
+    if seen != expected or manifest["total_rows"] != sum(
+        report["rows"] for report in manifest["tables"]
+    ):
+        raise ValueError("Incomplete Silver publication")
+
+
+def stage_source(spark, s3, config, manifest):
+    prefix = f"gold/_staging/execution_id={config.execution_id}/"
+    bucket, owner = config.bucket, config.bucket_owner
+    require_empty_prefix(s3, bucket, owner, prefix)
+    tables = {group: {} for group in INVENTORY}
+    staging = {"prefix": prefix, "tables": []}
+    for report in manifest["tables"]:
+        group, table = report["group"], report["table"]
+        objects = [
+            copy_exact_object(
+                s3,
+                bucket,
+                owner,
+                entry,
+                f"{prefix}{group}/{table}/part-{index}.parquet",
+            )
+            for index, entry in enumerate(report["objects"])
+        ]
+        staging["tables"].append({"objects": objects})
+        frame = spark.read.parquet(
+            *[f"s3://{bucket}/{entry['key']}" for entry in objects]
+        )
+        fields = [(field.name, field.dataType.jsonValue()) for field in frame.schema]
+        expected = [
+            (field["name"], field["type"]) for field in report["schema"]["fields"]
+        ]
+        if fields != expected or frame.count() != report["rows"]:
+            raise ValueError(f"Invalid staged Silver data: {table}")
+        tables[group][table] = frame
+    verify_staging(s3, bucket, owner, staging)
+    return gold_inputs(tables), staging
+
+
+def run_gold(spark, s3, secrets_client, connection, config, silver_store, control):
+    options = control.identity["gold"]
+    if control.owner != config.execution_id or control.identity != build_identity(
+        config,
+        expected_generation=control.identity["expected_generation"],
+        expected_predecessor=control.identity["expected_predecessor"],
+        gold_options=options,
+    ):
+        raise ValueError("Gold execution is not bound to the owner and inputs")
+
+    staging = None
+    reference = {
+        "manifest_key": config.manifest_key,
+        "manifest_version_id": config.manifest_version_id,
+        "manifest_sha256": config.manifest_sha256,
+    }
+
+    def check_current():
+        current, run = read_current(silver_store)
+        if current["output_manifest"] != reference:
+            raise ValueError("Silver publication is no longer current")
+        return current, run
+
+    def read():
+        nonlocal staging
+        current, run = check_current()
+        manifest = read_input_manifest(s3, config)
+        validate_manifest(config, manifest, current, run)
+        tables, staging = stage_source(spark, s3, config, manifest)
+        return manifest, tables
+
+    def verify():
+        check_current()
+        verify_staging(s3, config.bucket, config.bucket_owner, staging)
+
+    def transform(tables):
+        secret = read_hmac_secret(
+            secrets_client,
+            options["hmac_secret_id"],
+            version_id=options["hmac_secret_version_id"],
+        )
+        return transform_gold(spark, tables, secret, options["timestamp_basis"])
+
+    def save(receipt, body):
+        payload = canonical_json(body)
+        if hashlib.sha256(payload).hexdigest() != receipt["manifest_sha256"]:
+            raise ValueError("PostgreSQL receipt checksum mismatch")
+        return put_manifest(s3, config, receipt["manifest_key"], payload)
+
+    return publish_gold(connection, control, read, transform, verify, save)
