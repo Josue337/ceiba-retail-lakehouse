@@ -220,3 +220,85 @@ export interface PaymentAnalytics {
   monthly: MonthlyPayment[];
   reconciliation: PaymentReconciliation;
 }
+
+export type TargetStatus =
+  | "achieved"
+  | "below_target"
+  | "no_target"
+  | "partial_period";
+
+export interface TargetSummary {
+  totalTarget: number;
+  comparableSales: number;
+  totalSales: number;
+  salesWithoutTarget: number;
+  achievement: number | null;
+  gap: number | null;
+  storeCount: number;
+  achievedStoreCount: number;
+  belowTargetStoreCount: number;
+  noTargetStoreCount: number;
+  partialStoreCount: number;
+  comparableStoreMonths: number;
+  missingTargetStoreMonths: number;
+  partialStoreMonths: number;
+}
+
+export interface MonthlyTarget {
+  month: string;
+  target: number | null;
+  comparableSales: number;
+  totalSales: number;
+  comparableStores: number;
+  missingTargetStores: number;
+  partialMonth: boolean;
+  achievement: number | null;
+}
+
+export interface StoreTarget {
+  storeId: string;
+  storeName: string;
+  city: string | null;
+  target: number | null;
+  comparableSales: number;
+  totalSales: number;
+  invoiceCount: number;
+  comparableMonths: number;
+  missingTargetMonths: number;
+  partialMonths: number;
+  achievement: number | null;
+  gap: number | null;
+  status: TargetStatus;
+}
+
+export interface TargetDetail {
+  storeId: string;
+  storeName: string;
+  city: string | null;
+  month: string;
+  target: number | null;
+  sales: number;
+  invoiceCount: number;
+  validTarget: boolean;
+  partialMonth: boolean;
+  comparable: boolean;
+  achievement: number | null;
+  gap: number | null;
+  status: TargetStatus;
+}
+
+export interface TargetScope {
+  startDate: string | null;
+  endDate: string | null;
+  completeMonthsOnly: boolean;
+  hasPartialMonths: boolean;
+  targetProration: boolean;
+}
+
+export interface TargetAnalytics {
+  summary: TargetSummary;
+  monthly: MonthlyTarget[];
+  stores: StoreTarget[];
+  details: TargetDetail[];
+  scope: TargetScope;
+}

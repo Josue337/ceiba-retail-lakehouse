@@ -10,6 +10,7 @@ from backend.sales import (
     get_sales_geography,
     get_sales_summary,
     get_sales_temporal,
+    get_target_analytics,
     parse_filters,
 )
 
@@ -37,6 +38,7 @@ def lambda_handler(event, context):
         "/sales/customers": get_customer_analytics,
         "/sales/products": get_product_analytics,
         "/sales/payments": get_payment_analytics,
+        "/sales/targets": get_target_analytics,
     }
 
     if method == "GET" and path in sales_routes:
