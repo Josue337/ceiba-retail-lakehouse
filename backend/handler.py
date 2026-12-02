@@ -5,6 +5,7 @@ import logging
 from backend.responses import json_response
 from backend.sales import (
     get_customer_analytics,
+    get_lakehouse_status,
     get_payment_analytics,
     get_product_analytics,
     get_sales_geography,
@@ -30,6 +31,29 @@ def lambda_handler(event, context):
                 "version": "0.1.0",
             },
         )
+
+    if method == "GET" and path == "/lakehouse/status":
+        if event.get("queryStringParameters"):
+            return json_response(
+                400,
+                {"error": "Monitoring does not accept filters"},
+            )
+
+        try:
+            return json_response(
+                200,
+                get_lakehouse_status(),
+            )
+        except Exception as exc:
+            logger.error(
+                "Lakehouse monitoring unavailable: %s",
+                type(exc).__name__,
+            )
+
+            return json_response(
+                503,
+                {"error": "Lakehouse status unavailable"},
+            )
 
     sales_routes = {
         "/sales/summary": get_sales_summary,

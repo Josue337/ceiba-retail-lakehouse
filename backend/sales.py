@@ -415,3 +415,40 @@ def get_target_analytics(filters):
             raise RuntimeError("Invalid target analytics response")
 
     return result
+
+
+def get_lakehouse_status():
+    """Retrieve warehouse inventory and publication diagnostics."""
+    with connect_database() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT dw.lakehouse_status()")
+            row = cursor.fetchone()
+
+    if row is None or not isinstance(row[0], dict):
+        raise RuntimeError("Lakehouse status unavailable")
+
+    result = row[0]
+
+    if not isinstance(result.get("checkedAt"), str):
+        raise RuntimeError("Invalid monitoring timestamp")
+
+    if not isinstance(result.get("summary"), dict):
+        raise RuntimeError("Invalid monitoring summary")
+
+    for key in (
+        "inventory",
+        "publications",
+        "approvedSalesStates",
+    ):
+        if not isinstance(result.get(key), list):
+            raise RuntimeError("Invalid monitoring response")
+
+    if "latestPublication" not in result:
+        raise RuntimeError("Missing publication status")
+
+    latest = result["latestPublication"]
+
+    if latest is not None and not isinstance(latest, dict):
+        raise RuntimeError("Invalid publication status")
+
+    return result
