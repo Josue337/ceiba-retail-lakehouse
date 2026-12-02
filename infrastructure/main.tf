@@ -29,11 +29,12 @@ module "security" {
   batch_control_table_arn = aws_dynamodb_table.batch_control.arn
 
   bronze_incremental = local.bronze_incremental_enabled ? {
-    role_name       = local.bronze_incremental_role_name
-    artifact_keys   = [local.bronze_incremental.script_key, local.bronze_incremental.zip_key]
-    output_prefixes = local.bronze_incremental.output_prefixes
-    temp_prefix     = "artifacts/temp/bronze-incremental"
-    log_group_arns  = [for group in aws_cloudwatch_log_group.bronze_incremental : group.arn]
+    role_name             = local.bronze_incremental_role_name
+    artifact_keys         = [local.bronze_incremental.script_key, local.bronze_incremental.zip_key]
+    output_prefixes       = local.bronze_incremental_run_prefixes
+    temp_prefix           = local.bronze_incremental_temp
+    log_group_arns        = [for group in aws_cloudwatch_log_group.bronze_incremental : group.arn]
+    etl_control_table_arn = aws_dynamodb_table.etl_batches.arn
   } : null
 }
 
@@ -55,13 +56,14 @@ module "glue" {
       worker_type     = job.worker_type
       workers         = job.workers
       timeout_minutes = job.timeout_minutes
-      temp_prefix     = "artifacts/temp/${name}"
+      temp_prefix     = name == "bronze-incremental" ? local.bronze_incremental_temp : "artifacts/temp/${name}"
     } if job.enabled
   }
 
   bronze_incremental_arguments = {
     "--bucket"                 = module.storage.bucket_name
     "--control-table"          = aws_dynamodb_table.batch_control.name
+    "--etl-control-table"      = aws_dynamodb_table.etl_batches.name
     "--custom-logGroup-prefix" = local.bronze_incremental_logs
   }
 

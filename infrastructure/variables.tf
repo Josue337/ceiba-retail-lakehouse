@@ -86,16 +86,11 @@ variable "phase2_glue_jobs" {
   validation {
     condition = var.phase2_glue_jobs == null ? true : alltrue([
       for name, job in var.phase2_glue_jobs : name == "bronze-incremental" ? (
-        (!job.enabled || length(job.output_prefixes) > 0) && alltrue([
-          for prefix in job.output_prefixes : try(
-            can(regex("^bronze/(incremental|fuente=[A-Za-z0-9_-]+/lote=0[12])(/[A-Za-z0-9_.=-]+)*$", prefix)) &&
-            !contains(split("/", prefix), ".") && !contains(split("/", prefix), ".."), false
-          )
-        ])
+        length(job.output_prefixes) == 0 || job.output_prefixes == local.bronze_incremental_run_prefixes
       ) : length(job.output_prefixes) == 0
       if job != null
     ])
-    error_message = "Only Bronze incremental may set output_prefixes. When enabled, it requires at least one valid incremental Bronze prefix without a trailing slash."
+    error_message = "Omit output_prefixes or use exactly the two approved Bronze incremental run prefixes without trailing slashes. Silver and Gold must leave output_prefixes empty."
   }
 
   validation {
