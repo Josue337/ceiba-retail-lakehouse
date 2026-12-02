@@ -625,6 +625,7 @@ Batch 03 remains untouched.
   staging. Sin ejecuciones AWS en esta sesión.
 
 [Informe para Josué](docs/architecture/silver-release-handoff.md).
+
 ## Bronze incremental AWS validation — D19
 
 Status: COMPLETED.
@@ -740,3 +741,18 @@ the final Silver input contract.
 Avance 2 remains incomplete until Silver, Gold,
 Neon publication and a real analytical endpoint
 have been validated.
+
+### Silver revisado tras integrar origin/main — 2026-12-02
+
+- Merge `a0440c2` incorpora `6131257` y preserva los hitos de ambas ramas.
+- Release actualizado a `75bfc70abfa1c45e57d7e3476b2f865a3ac5578a` tras
+  alinear el inventario histórico, su staging, los argumentos protegidos y
+  el acceso de solo lectura a aprobaciones versionadas.
+- Josué confirmó los controles Silver y Gold ACTIVE y los jobs deshabilitados.
+  Las referencias oficiales y la activación siguen bajo su revisión.
+- 220 pruebas agrupadas aprobadas, incluidas 101 focalizadas de Silver.
+  Ruff, Git whitespace, Terraform formato y validación aprobados. Siete
+  planes simulados aprobados. Dos compilaciones con hashes idénticos.
+- Revisión de Silver lista para decidir el push. Gold queda en pausa.
+
+[Informe actualizado para Josué](docs/architecture/silver-release-handoff.md).

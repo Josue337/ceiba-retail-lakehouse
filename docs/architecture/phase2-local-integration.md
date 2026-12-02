@@ -10,7 +10,7 @@ objetos, versiones, esquemas y conteos. Los datos de Landing permanecen
 fuera de esta ruta.
 
 Para el histórico se propone una referencia en
-`bronze/historical-inventories/<archivo>.json`. Se necesita un inventario
+`bronze/manifests/historical/<archivo>.json`. Se necesita un inventario
 oficial entregado por el propietario de los datos. Este formato se define
 para el intercambio y no asigna claves, versiones ni hashes a inventarios
 reales.

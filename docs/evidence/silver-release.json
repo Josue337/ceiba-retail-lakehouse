@@ -1,27 +1,33 @@
 {
-  "artifact_revision": "95b1051e2e34fa19383dac1b980615c9b495960c",
+  "artifact_revision": "75bfc70abfa1c45e57d7e3476b2f865a3ac5578a",
   "artifacts": {
     "ceiba_silver_job.py": {
-      "sha256": "3be2bcb63ef7c994e309cab99cbbb7230d5261c9bfa6da5036e5aae0d6247cff",
+      "sha256": "9eee51373b913c3702ce1cd3f231e4a756562f7c6ac524c74c84c79257499101",
       "size_bytes": 141
     },
     "ceiba_silver_lib.zip": {
-      "sha256": "c4905906daaa9209eee7fd7134e259fee4e7ec98dd2d52f5439634c377286f4b",
-      "size_bytes": 77501
-    },
-    "release.json": {
-      "sha256": "ca3d91f0558c6e0b71d44ea08157a414fa3404b4b84a837964dff926d6f9a40f",
-      "size_bytes": 382
+      "sha256": "6e1130f176ce0c8351a9137ceae21b0dc294c208950ebee6f9acb486c05292f2",
+      "size_bytes": 77697
     },
     "quarantine-empty.json": {
       "sha256": "d33ae7792c2f00b6a4f3c2e994a4871269404bd72d71f5ae11b504580f6e1f79",
       "size_bytes": 78
+    },
+    "release.json": {
+      "size_bytes": 382,
+      "sha256": "46daab7c9c5adc1ea9c68d56760fec655b3b811b21b461b8ac45023999f32f76"
     }
   },
+  "supersedes_artifact_revision": "95b1051e2e34fa19383dac1b980615c9b495960c",
   "historical_landing_contract_canonical_sha256": "4e7ae3dbc6cb23a3cf6d7b0982610fd6f40603a84c2d876d799316d3873ad19e",
   "local_validation": {
-    "targeted_tests_passed": 68,
+    "targeted_tests_passed": 101,
     "two_builds_identical": true,
-    "package_import_and_embedded_revision_verified": true
+    "package_import_and_embedded_revision_verified": true,
+    "grouped_tests_passed": 220,
+    "terraform_mock_plans_passed": 7,
+    "terraform_version": "1.13.5",
+    "aws_provider_version": "6.74.0",
+    "terraform_validate_passed": true
   }
 }

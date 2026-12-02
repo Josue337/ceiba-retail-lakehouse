@@ -10,16 +10,16 @@ oficiales y la validación IAM siguen a cargo de los responsables de la entrega.
 La [corrida física local](../evidence/phase2-physical-integration.json)
 confirma el adaptador local de Silver a PostgreSQL y el handler. La ruta
 distribuida y el invocador se comprobaron mediante pruebas focalizadas
-sin AWS. Las 68 pruebas aprobaron. La corrida física anterior no se repitió
+sin AWS. Aprobaron 220 pruebas agrupadas, incluidas 101 pruebas focalizadas de Silver. La corrida física anterior no se repitió
 porque los cambios afectan el adaptador distribuido.
 
-Release exacto: `95b1051e2e34fa19383dac1b980615c9b495960c`.
+Release exacto: `75bfc70abfa1c45e57d7e3476b2f865a3ac5578a`.
 
 | Archivo | Bytes | SHA-256 |
 | --- | ---: | --- |
-| `ceiba_silver_job.py` | 141 | `3be2bcb63ef7c994e309cab99cbbb7230d5261c9bfa6da5036e5aae0d6247cff` |
-| `ceiba_silver_lib.zip` | 77501 | `c4905906daaa9209eee7fd7134e259fee4e7ec98dd2d52f5439634c377286f4b` |
-| `release.json` | 382 | `ca3d91f0558c6e0b71d44ea08157a414fa3404b4b84a837964dff926d6f9a40f` |
+| `ceiba_silver_job.py` | 141 | `9eee51373b913c3702ce1cd3f231e4a756562f7c6ac524c74c84c79257499101` |
+| `ceiba_silver_lib.zip` | 77697 | `6e1130f176ce0c8351a9137ceae21b0dc294c208950ebee6f9acb486c05292f2` |
+| `release.json` | 382 | `46daab7c9c5adc1ea9c68d56760fec655b3b811b21b461b8ac45023999f32f76` |
 | `quarantine-empty.json` | 78 | `d33ae7792c2f00b6a4f3c2e994a4871269404bd72d71f5ae11b504580f6e1f79` |
 
 [Registro del release](../evidence/silver-release.json) y [documento vacío para revisión](../evidence/silver-quarantine-empty.json).
@@ -27,7 +27,7 @@ Release exacto: `95b1051e2e34fa19383dac1b980615c9b495960c`.
 ## Contratos previos al piloto
 
 1. **Histórico.** Publicar un JSON bajo
-   `bronze/historical-inventories/<archivo>.json`. Debe contener
+   `bronze/manifests/historical/<archivo>.json`. Debe contener
    `schema_version=1.0.0`, `stage=bronze-historical-inventory`,
    `contract_sha256` canónico del contrato Landing y `sources` con las 17
    fuentes. Cada fuente contiene `rows` según contrato y `objects` con
@@ -72,7 +72,7 @@ Release exacto: `95b1051e2e34fa19383dac1b980615c9b495960c`.
 | Parámetros | Procedencia |
 | --- | --- |
 | `--JOB_NAME` | Nombre efectivo del job Glue |
-| `--bucket`, `--bucket_owner`, `--etl_control_table`, `--bronze_control_table`, `--artifact_revision` | Valores fijos del job, protegidos en `NonOverridableArguments` |
+| `--bucket`, `--bucket_owner`, `--etl_control_table`, `--bronze_control_table`, `--historical_inventory_key`, `--artifact_revision` | Valores fijos del job, protegidos en `NonOverridableArguments` |
 | `--execution_id` | 32 hex minúsculas, aprobado para este intento |
 | `--input_manifest_key`, `--input_manifest_version_id`, `--input_manifest_sha256` | Referencia exacta aprobada del manifiesto Silver |
 | `--approval_version_id`, `--approval_sha256` | Versión exacta y SHA-256 de la aprobación de ese ID |
@@ -108,13 +108,44 @@ controles Bronze. Separar los roles de aprobación, de gestión del job y de
 lanzamiento. Probar permisos efectivos con el committer de Glue 5.0 y revisar
 el límite de 5.000.000.000 bytes por copia. [IAM de transacciones DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis-iam.html)
 
+## Revisión tras integrar main
+
+El merge `a0440c2` incorpora PR #16 y PR #17, con las evidencias de Bronze,
+Lambda y REST API, el diagnóstico EMRFS, el secreto HMAC y los controles
+aislados. `PROJECT_STATUS.md` conserva los hitos de ambos lados. El merge
+por sí solo no tocó módulos del paquete Silver. El ajuste posterior sí los
+modificó y sustituye la revisión anterior del release.
+
+Josué confirmó que `ceiba-retail-lakehouse-dev-silver-control` y
+`ceiba-retail-lakehouse-dev-gold-control` están ACTIVE. Silver usa su control
+con `(pipeline_id, record_id)` y lee Bronze en
+`ceiba-retail-lakehouse-dev-etl-batches` con `(batch_id, stage)`. Terraform
+protege los nombres de ambas tablas y la clave del histórico. El invocador
+coteja esa clave antes de leerla y materializa en
+`silver/_staging/execution_id=<id>/lote=historical/`. La política permite leer
+versiones de aprobaciones solo bajo el prefijo de la revisión del job.
+
+El esquema final todavía exige el inventario histórico autorizado con las
+17 fuentes. Debe cotejarse el candidato con el esquema y publicarse su
+versión exacta. También faltan la autorización del intento, verificar las
+versiones de los artefactos en S3 y validar IAM efectivo e inmutabilidad
+del staging. Los jobs siguen deshabilitados.
+
+En una copia aislada, `terraform fmt -check`, `terraform validate` y los
+siete planes de `tests/silver-gold.tftest.hcl` aprobaron con proveedor AWS
+simulado. Para probar los valores por defecto se apartaron los dos
+`.auto.tfvars` operativos solo en esa copia. Sigue el aviso previo de
+deprecación de `expected_bucket_owner` en el diagnóstico EMRFS. Las pruebas
+negativas de argumentos usan un plan sin proveedor para exigir un error
+real de validación con Terraform 1.13.5.
+
 ## Reproducción local
 
 Ejecutar desde la raíz del repositorio.
 
 ```bash
 export UV_CACHE_DIR=/tmp/ceiba-uv
-revision=95b1051e2e34fa19383dac1b980615c9b495960c
+revision=75bfc70abfa1c45e57d7e3476b2f865a3ac5578a
 release_root=$(mktemp -d /tmp/ceiba-silver-release.XXXXXX)
 uv run --offline --no-sync python scripts/build_silver_release.py \
   --revision "$revision" --output-dir "$release_root/a"

@@ -54,16 +54,19 @@ def block_body(source, header):
     return block[2]
 
 
-def terraform_console(directory, config, expression):
+def terraform_console(directory, config, expression, *, plan=False):
     """Evaluate copied HCL expressions in an empty, provider-free directory."""
     terraform = shutil.which("terraform")
     if terraform is None:
         pytest.skip("Terraform CLI is required for offline HCL evaluation")
 
+    if plan:
+        config += f'\noutput "evaluation" {{ value = {expression} }}\n'
     (directory / "main.tf").write_text(config)
+    command = ["plan", "-refresh=false", "-input=false"] if plan else ["console"]
     return subprocess.run(
-        [terraform, f"-chdir={directory}", "console", "-no-color"],
-        input=f"jsonencode({expression})\n",
+        [terraform, f"-chdir={directory}", *command, "-no-color"],
+        input=None if plan else f"jsonencode({expression})\n",
         text=True,
         capture_output=True,
         env={"TF_CLI_CONFIG_FILE": "/dev/null", "CHECKPOINT_DISABLE": "1"},
@@ -645,6 +648,9 @@ def test_terraform_rejects_unapproved_glue_options(
     (tmp_path / "test.auto.tfvars.json").write_text(
         json.dumps({"phase2_glue_jobs": {job_name: job}})
     )
-    result = terraform_console(tmp_path, glue_config(), "local.effective_jobs")
+    # Terraform console can report variable validation as a warning and exit 0.
+    result = terraform_console(
+        tmp_path, glue_config(), "local.effective_jobs", plan=True
+    )
     assert result.returncode != 0
     assert message in " ".join(result.stderr.split()), result.stderr
