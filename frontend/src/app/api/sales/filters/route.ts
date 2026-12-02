@@ -5,7 +5,7 @@ export async function GET(request: NextRequest) {
     process.env.RETAIL_API_URL ?? "http://127.0.0.1:8000";
 
   try {
-    const url = new URL("/sales/filters", baseUrl);
+    const url = new URL(`${baseUrl.replace(/\/+$/, "")}/sales/filters`);
 
     url.search = request.nextUrl.search;
 
