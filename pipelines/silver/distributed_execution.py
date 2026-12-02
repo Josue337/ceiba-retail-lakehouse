@@ -1,5 +1,9 @@
 """Coordinate Silver once the deployment authority supplies approved inputs."""
 
+from contextlib import ExitStack
+
+from pyspark import StorageLevel
+
 from pipelines.common.publication_identity import build_identity
 from pipelines.common.versioned_output import put_manifest
 from pipelines.silver.execution import canonical_json, validate_candidates
@@ -8,6 +12,12 @@ from pipelines.silver.invoker import require_empty_quarantine
 from pipelines.silver.materialization import verify_staging
 from pipelines.silver.pipeline import prepare_from_bronze
 from pipelines.silver.s3_outputs import inventory_objects, write_s3_outputs
+
+
+def retain_family_frame(resources, frame):
+    """Retain a shared family relation until the publication attempt finishes."""
+    resources.callback(frame.unpersist)
+    frame.persist(StorageLevel.MEMORY_AND_DISK)
 
 
 def run_silver(spark, s3, bronze_control, config, control, inputs):
@@ -30,6 +40,7 @@ def run_silver(spark, s3, bronze_control, config, control, inputs):
     def renew():
         control.renew(token)
 
+    resources = ExitStack()
     try:
         status = s3.get_bucket_versioning(
             Bucket=config.bucket,
@@ -53,6 +64,7 @@ def run_silver(spark, s3, bronze_control, config, control, inputs):
             paths,
             expected_references={batch: sources[batch] for batch in ("01", "02")},
             execution_id=control.owner,
+            retain_family_frame=lambda frame: retain_family_frame(resources, frame),
         )
         outputs, quarantine = validate_candidates(
             spark,
@@ -92,5 +104,7 @@ def run_silver(spark, s3, bronze_control, config, control, inputs):
     except Exception:
         control.fail(token, retryable=True)
         raise
+    finally:
+        resources.close()
 
     return {"status": "PUBLISHED", "current": control.complete(token, reference)}

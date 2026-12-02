@@ -7,7 +7,7 @@ from pipelines.silver.contracts import INVOICE_KEY
 BATCH_KEY = [*INVOICE_KEY, "_lote"]
 
 
-def select_family_candidates(consolidated):
+def select_family_candidates(consolidated, *, retain_family_frame=None):
     """Select same-batch families without authorizing publication."""
     invoices = consolidated["invoice_candidates"]["clean"]
 
@@ -24,6 +24,9 @@ def select_family_candidates(consolidated):
         BATCH_KEY,
         "left",
     )
+
+    if retain_family_frame is not None:
+        retain_family_frame(selected_reconciliation)
 
     consistent = F.coalesce(
         (~F.col("missing_details"))

@@ -17,12 +17,13 @@ from pipelines.silver.parquet_reader import (
 )
 
 
-def prepare_candidates(historical, lote_01, lote_02):
+def prepare_candidates(historical, lote_01, lote_02, *, retain_family_frame=None):
     result = consolidate(
         historical["operational"],
         lote_01,
         lote_02,
         historical["catalogs"],
+        retain_family_frame=retain_family_frame,
     )
 
     result["catalogs"] = normalize_catalogs(
@@ -37,7 +38,9 @@ def prepare_candidates(historical, lote_01, lote_02):
         name: summarize_comparison(frame) for name, frame in comparisons.items()
     }
 
-    result["family_selection"] = select_family_candidates(result)
+    result["family_selection"] = select_family_candidates(
+        result, retain_family_frame=retain_family_frame
+    )
 
     result["publication_ready"] = False
 
@@ -54,6 +57,7 @@ def prepare_from_bronze(
     *,
     expected_references=None,
     execution_id=None,
+    retain_family_frame=None,
 ):
     if spark.conf.get("spark.sql.session.timeZone") != "UTC":
         raise ValueError("Spark session timezone must be UTC")
@@ -107,6 +111,7 @@ def prepare_from_bronze(
         historical,
         batches["lote_01"],
         batches["lote_02"],
+        retain_family_frame=retain_family_frame,
     )
 
     for staged in materializations.values():

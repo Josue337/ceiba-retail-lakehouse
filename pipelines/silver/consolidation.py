@@ -66,7 +66,7 @@ def consolidate_operational(historical, lote_01, lote_02):
     return combined
 
 
-def analyze_consolidated(combined):
+def analyze_consolidated(combined, *, retain_family_frame=None):
     validate_sources(combined, CONTRACTS, "consolidated")
 
     clean = {}
@@ -88,6 +88,8 @@ def analyze_consolidated(combined):
     diagnostics = analyze_invoice_families(invoices, details, payments)
 
     issues = family_issues(diagnostics)
+    if retain_family_frame is not None:
+        retain_family_frame(issues)
 
     review = {}
     eligible = {}
@@ -136,12 +138,12 @@ def analyze_consolidated(combined):
     }
 
 
-def consolidate(historical, lote_01, lote_02, catalogs):
+def consolidate(historical, lote_01, lote_02, catalogs, *, retain_family_frame=None):
     validate_sources(catalogs, CATALOG_TABLES, "catalogs")
 
     combined = consolidate_operational(historical, lote_01, lote_02)
 
-    result = analyze_consolidated(combined)
+    result = analyze_consolidated(combined, retain_family_frame=retain_family_frame)
 
     result["catalogs_pending_normalization"] = catalogs
 
