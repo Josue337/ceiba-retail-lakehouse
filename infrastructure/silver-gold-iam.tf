@@ -28,8 +28,10 @@ locals {
   ]
   lakehouse_arn = module.storage.bucket_arn
   own_control_keys = {
-    "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = ["ceiba-retail"] }
-    Null                        = { "dynamodb:LeadingKeys" = "false" }
+    for stage in local.silver_gold_stages : stage => {
+      "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = [stage == "gold" ? "ceiba-retail-gold" : "ceiba-retail"] }
+      Null                        = { "dynamodb:LeadingKeys" = "false" }
+    }
   }
 
   publication_work_paths = {
@@ -83,7 +85,7 @@ locals {
       Effect    = "Allow"
       Action    = "dynamodb:GetItem"
       Resource  = try(aws_dynamodb_table.publication_control["silver"].arn, null)
-      Condition = local.own_control_keys
+      Condition = local.own_control_keys.silver
     },
     {
       Sid    = "ReadSilverPublicationVersions"
@@ -124,7 +126,7 @@ resource "aws_iam_role_policy" "silver_gold" {
         Effect   = "Allow"
         Action   = "dynamodb:GetItem"
         Resource = aws_dynamodb_table.publication_control[each.key].arn
-        Condition = merge(local.own_control_keys, {
+        Condition = merge(local.own_control_keys[each.key], {
           "ForAnyValue:StringEquals" = { "dynamodb:EnclosingOperation" = "TransactGetItems" }
         })
       },
@@ -133,7 +135,7 @@ resource "aws_iam_role_policy" "silver_gold" {
         Effect   = "Allow"
         Action   = ["dynamodb:PutItem", "dynamodb:ConditionCheckItem"]
         Resource = aws_dynamodb_table.publication_control[each.key].arn
-        Condition = merge(local.own_control_keys, {
+        Condition = merge(local.own_control_keys[each.key], {
           "ForAnyValue:StringEquals" = { "dynamodb:EnclosingOperation" = "TransactWriteItems" }
         })
       },
@@ -144,10 +146,13 @@ resource "aws_iam_role_policy" "silver_gold" {
         Resource = local.lakehouse_arn
       },
       {
-        Sid      = "ReadApprovedArtifacts"
-        Effect   = "Allow"
-        Action   = "s3:GetObject"
-        Resource = [for key in [each.value.script_key, each.value.zip_key] : "${local.lakehouse_arn}/${key}"]
+        Sid    = "ReadApprovedArtifacts"
+        Effect = "Allow"
+        Action = "s3:GetObject"
+        Resource = concat(
+          [for key in [each.value.script_key, each.value.zip_key] : "${local.lakehouse_arn}/${key}"],
+          each.key == "gold" ? ["${local.lakehouse_arn}/${dirname(each.value.script_key)}/ceiba_gold.gluewheels.zip"] : [],
+        )
       },
       {
         Sid      = "ListOwnWork"
@@ -203,15 +208,28 @@ resource "aws_iam_role_policy" "silver_gold" {
       }],
       [for statement in local.silver_iam : statement if each.key == "silver"],
       [for statement in local.gold_iam : statement if each.key == "gold"],
-      [for stage in [each.key] : {
-        Sid      = "ReadApprovedCustomerHmacVersion"
-        Effect   = "Allow"
-        Action   = "secretsmanager:GetSecretValue"
-        Resource = module.security.customer_hmac_secret_arn
-        Condition = {
-          StringEquals = { "secretsmanager:VersionId" = each.value.hmac_secret_version_id }
-        }
-      } if stage == "gold"],
+      [for statement in [
+        {
+          Sid       = "ReadApprovedCustomerHmacVersion"
+          Effect    = "Allow"
+          Action    = "secretsmanager:GetSecretValue"
+          Resource  = module.security.customer_hmac_secret_arn
+          Condition = { StringEquals = { "secretsmanager:VersionId" = each.value.hmac_secret_version_id } }
+        },
+        {
+          Sid       = "ReadApprovedWarehouseVersion"
+          Effect    = "Allow"
+          Action    = "secretsmanager:GetSecretValue"
+          Resource  = module.security.neon_dw_secret_arn
+          Condition = { StringEquals = { "secretsmanager:VersionId" = each.value.warehouse_secret_version_id } }
+        },
+        {
+          Sid      = "ReadGoldReleaseApprovals"
+          Effect   = "Allow"
+          Action   = "s3:GetObjectVersion"
+          Resource = "${local.lakehouse_arn}/manifests/gold-approvals/${basename(dirname(each.value.script_key))}/*.json"
+        },
+      ] : statement if each.key == "gold"],
     )
   })
 }

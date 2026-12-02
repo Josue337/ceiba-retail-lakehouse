@@ -57,7 +57,16 @@ module "glue" {
       }, stage == "silver" ? {
       "--bronze_control_table"     = aws_dynamodb_table.etl_batches.name
       "--historical_inventory_key" = job.historical_inventory_key
-    } : {})
+      } : {
+      "--silver_control_table"            = aws_dynamodb_table.publication_control["silver"].name
+      "--hmac_secret_id"                  = module.security.customer_hmac_secret_arn
+      "--hmac_secret_version_id"          = job.hmac_secret_version_id
+      "--warehouse_secret_id"             = module.security.neon_dw_secret_arn
+      "--warehouse_secret_version_id"     = job.warehouse_secret_version_id
+      "--timestamp_basis"                 = job.timestamp_basis
+      "--additional-python-modules"       = "s3://${module.storage.bucket_name}/${dirname(job.script_key)}/ceiba_gold.gluewheels.zip"
+      "--python-modules-installer-option" = "--no-index"
+    })
   }
 
   phase2_jobs = {

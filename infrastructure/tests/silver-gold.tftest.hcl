@@ -95,10 +95,16 @@ run "reject_controls_disabled" {
   variables {
     phase2_glue_jobs = {
       gold = {
-        enabled                = true
-        script_key             = "artifacts/gold/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/job.py"
-        zip_key                = "artifacts/gold/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/library.zip"
-        hmac_secret_version_id = "01234567890123456789012345678901"
+        enabled                     = true
+        script_key                  = "artifacts/gold/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/job.py"
+        zip_key                     = "artifacts/gold/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/library.zip"
+        hmac_secret_version_id      = "01234567890123456789012345678901"
+        warehouse_secret_version_id = "01234567890123456789012345678902"
+        timestamp_basis             = "utc"
+        wheels_approval = {
+          version_id = "approved-wheels-version"
+          sha256     = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
         artifact_approval = {
           script_version_id = "test-script-version"
           script_sha256     = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
@@ -160,10 +166,16 @@ run "managed_roles_and_scoped_policies" {
         }
       }
       gold = {
-        enabled                = true
-        script_key             = "artifacts/gold/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/job.py"
-        zip_key                = "artifacts/gold/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/library.zip"
-        hmac_secret_version_id = "01234567890123456789012345678901"
+        enabled                     = true
+        script_key                  = "artifacts/gold/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/job.py"
+        zip_key                     = "artifacts/gold/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/library.zip"
+        hmac_secret_version_id      = "01234567890123456789012345678901"
+        warehouse_secret_version_id = "01234567890123456789012345678902"
+        timestamp_basis             = "utc"
+        wheels_approval = {
+          version_id = "approved-wheels-version"
+          sha256     = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
         artifact_approval = {
           script_version_id = "test-script-version"
           script_sha256     = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
@@ -193,6 +205,11 @@ run "managed_roles_and_scoped_policies" {
     target          = aws_dynamodb_table.etl_batches
     override_during = plan
     values          = { arn = "arn:aws:dynamodb:us-east-2:123456789012:table/ceiba-retail-lakehouse-dev-etl-batches" }
+  }
+  override_resource {
+    target          = module.security.aws_secretsmanager_secret.neon_dw
+    override_during = plan
+    values          = { arn = "arn:aws:secretsmanager:us-east-2:123456789012:secret:ceiba-retail-lakehouse/dev/neon-dw-a1b2c3" }
   }
   override_resource {
     target          = module.security.aws_secretsmanager_secret.customer_hmac
@@ -251,7 +268,7 @@ run "managed_roles_and_scoped_policies" {
         alltrue([
           for s in jsondecode(policy.policy).Statement :
           s.Effect == "Allow" && s.Resource == output.silver_gold_control_tables[stage].arn &&
-          toset(s.Condition["ForAllValues:StringEquals"]["dynamodb:LeadingKeys"]) == toset(["ceiba-retail"]) &&
+          toset(s.Condition["ForAllValues:StringEquals"]["dynamodb:LeadingKeys"]) == toset([stage == "gold" ? "ceiba-retail-gold" : "ceiba-retail"]) &&
           s.Condition.Null["dynamodb:LeadingKeys"] == "false" &&
           (s.Sid == "ReadOwnControlTransactionally" ?
             (s.Action == "dynamodb:GetItem" && s.Condition["ForAnyValue:StringEquals"]["dynamodb:EnclosingOperation"] == "TransactGetItems") :
@@ -302,10 +319,19 @@ run "managed_roles_and_scoped_policies" {
           Condition = {
             StringEquals = { "secretsmanager:VersionId" = "01234567890123456789012345678901" }
           }
+        },
+        {
+          Sid      = "ReadApprovedWarehouseVersion"
+          Effect   = "Allow"
+          Action   = "secretsmanager:GetSecretValue"
+          Resource = "arn:aws:secretsmanager:us-east-2:123456789012:secret:ceiba-retail-lakehouse/dev/neon-dw-a1b2c3"
+          Condition = {
+            StringEquals = { "secretsmanager:VersionId" = "01234567890123456789012345678902" }
+          }
         }
       ]
     )
-    error_message = "Only Gold may read the exact HMAC secret VersionId. All Neon secrets and unpinned reads must be out of scope."
+    error_message = "Only Gold may read the exact HMAC and ETL warehouse secret versions. The API secret remains out of scope."
   }
 
   assert {

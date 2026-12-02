@@ -5,11 +5,14 @@ import re
 
 from pipelines.bronze.incremental_manifest import validate_version_id
 from pipelines.common.manifest import read_input_manifest
-from pipelines.common.publication_identity import build_identity, require_hex
+from pipelines.common.publication_identity import (
+    build_identity,
+    publication_fingerprint,
+    require_hex,
+)
 from pipelines.common.versioned_output import put_manifest
 from pipelines.gold.execution import publish_gold
 from pipelines.gold.hmac_secret import read_hmac_secret
-from pipelines.gold.pipeline import transform_gold
 from pipelines.silver.execution import (
     INVENTORY,
     canonical_json,
@@ -34,6 +37,10 @@ def validate_manifest(config, manifest, current, run):
         or run["owner_token"] != execution
         or manifest["fingerprint"] != current["fingerprint"]
         or manifest["identity"] != run["identity"]
+        or publication_fingerprint(manifest["identity"]) != current["fingerprint"]
+        or manifest["identity"].get("stage") != "silver"
+        or manifest["identity"].get("bucket") != config.bucket
+        or manifest["identity"].get("bucket_owner") != config.bucket_owner
         or manifest["generation"] != current["generation"]
     ):
         raise ValueError("Unverified Silver publication")
@@ -73,7 +80,7 @@ def validate_manifest(config, manifest, current, run):
 
 
 def stage_source(spark, s3, config, manifest):
-    prefix = f"gold/_staging/execution_id={config.execution_id}/"
+    prefix = f"artifacts/temp/gold/execution_id={config.execution_id}/"
     bucket, owner = config.bucket, config.bucket_owner
     require_empty_prefix(s3, bucket, owner, prefix)
     tables = {group: {} for group in INVENTORY}
@@ -106,6 +113,8 @@ def stage_source(spark, s3, config, manifest):
 
 
 def run_gold(spark, s3, secrets_client, connection, config, silver_store, control):
+    if control.store.table_name != config.control_table:
+        raise ValueError("Gold control table differs from runtime")
     options = control.identity["gold"]
     if control.owner != config.execution_id or control.identity != build_identity(
         config,
@@ -130,6 +139,13 @@ def run_gold(spark, s3, secrets_client, connection, config, silver_store, contro
 
     def read():
         nonlocal staging
+        if (
+            s3.get_bucket_versioning(
+                Bucket=config.bucket, ExpectedBucketOwner=config.bucket_owner
+            ).get("Status")
+            != "Enabled"
+        ):
+            raise ValueError("Gold requires bucket versioning")
         current, run = check_current()
         manifest = read_input_manifest(s3, config)
         validate_manifest(config, manifest, current, run)
@@ -141,6 +157,8 @@ def run_gold(spark, s3, secrets_client, connection, config, silver_store, contro
         verify_staging(s3, config.bucket, config.bucket_owner, staging)
 
     def transform(tables):
+        from pipelines.gold.pipeline import transform_gold
+
         secret = read_hmac_secret(
             secrets_client,
             options["hmac_secret_id"],

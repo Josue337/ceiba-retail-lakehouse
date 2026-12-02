@@ -41,7 +41,7 @@ if [[ "$ready" != true ]]; then
   exit 1
 fi
 "${docker_local[@]}" exec "$test_container" psql -X -v ON_ERROR_STOP=1 \
-  -h /ceiba-test-socket -U ceiba_admin -d postgres -c 'CREATE ROLE ceiba_api'
+  -h /ceiba-test-socket -U ceiba_admin -d postgres -c 'CREATE ROLE ceiba_api' -c 'CREATE ROLE ceiba_etl'
 
 "${docker_local[@]}" run --rm --pull=never --network=none --memory=5g --cpus=4 \
   -e TZ=UTC -e SPARK_LOCAL_IP=127.0.0.1 \

@@ -49,8 +49,10 @@ def validate_secret(secret):
     return secret
 
 
-def read_secret(secrets_client, secret_id):
-    response = secrets_client.get_secret_value(SecretId=secret_id)
+def read_secret(secrets_client, secret_id, *, version_id):
+    response = secrets_client.get_secret_value(SecretId=secret_id, VersionId=version_id)
+    if response.get("VersionId") != version_id:
+        raise ValueError("Unexpected warehouse secret version")
 
     if "SecretString" not in response:
         raise ValueError("Expected a JSON warehouse secret")

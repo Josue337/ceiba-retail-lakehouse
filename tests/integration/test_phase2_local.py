@@ -42,6 +42,8 @@ ROUTES = (
 
 @pytest.fixture
 def warehouse():
+    if not DSN:
+        pytest.skip("Set CEIBA_TEST_POSTGRES_DSN for isolated PostgreSQL")
     settings = conninfo_to_dict(DSN)
     host = settings.get("host", "")
     if (
@@ -157,7 +159,9 @@ def silver_candidates(spark, seed, amount, lot, stamp):
 
 def validate_api(monkeypatch, dsn, amount):
     def connect():
-        return psycopg.connect(dsn, options="-c default_transaction_read_only=on")
+        return psycopg.connect(
+            dsn, options="-c default_transaction_read_only=on -c role=ceiba_api"
+        )
 
     monkeypatch.setattr("backend.sales.connect_database", connect)
     responses = {}

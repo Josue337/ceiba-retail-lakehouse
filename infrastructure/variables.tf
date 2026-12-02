@@ -68,8 +68,14 @@ variable "phase2_glue_jobs" {
       zip_version_id    = string
       zip_sha256        = string
     }))
-    historical_inventory_key = optional(string)
-    hmac_secret_version_id   = optional(string)
+    historical_inventory_key    = optional(string)
+    hmac_secret_version_id      = optional(string)
+    warehouse_secret_version_id = optional(string)
+    timestamp_basis             = optional(string)
+    wheels_approval = optional(object({
+      version_id = string
+      sha256     = string
+    }))
   }))
   default = {}
 
@@ -142,10 +148,21 @@ variable "phase2_glue_jobs" {
         (name == "gold" ? (
           !job.enabled || can(regex("^[A-Za-z0-9_-]{32,64}$", job.hmac_secret_version_id))
         ) : job.hmac_secret_version_id == null) &&
+        (name == "gold" ? (
+          !job.enabled || try(
+            can(regex("^[A-Za-z0-9_-]{32,64}$", job.warehouse_secret_version_id)) &&
+            contains(["utc", "bogota_wall_clock"], job.timestamp_basis) &&
+            can(regex("^[^[:space:][:cntrl:]]+$", job.wheels_approval.version_id)) &&
+            length(job.wheels_approval.version_id) <= 1024 &&
+            job.wheels_approval.version_id != "null" &&
+            can(regex("^[0-9a-f]{64}$", job.wheels_approval.sha256)),
+            false
+          )
+        ) : job.warehouse_secret_version_id == null && job.timestamp_basis == null && job.wheels_approval == null) &&
         (name != "bronze-incremental" || job.artifact_approval == null)
       ) if job != null
     ])
-    error_message = "Enabled Silver requires a historical inventory key under bronze/manifests/historical/. Enabled Gold requires an approved HMAC VersionId. Keep stage-specific inputs on their own job."
+    error_message = "Enabled Silver requires a historical inventory key under bronze/manifests/historical/. Enabled Gold requires approved HMAC and warehouse VersionIds, a timestamp basis and approved wheels. Keep stage-specific inputs on their own job."
   }
 
   validation {
