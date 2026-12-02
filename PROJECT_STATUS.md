@@ -544,3 +544,50 @@ Silver and Gold jobs remain disabled.
 Batch 03 remains reserved for the final demonstration.
 
 The second academic delivery is not yet complete.
+
+## Silver and Gold infrastructure | D20.9
+
+The feature branch prepares optional, independent DynamoDB controls,
+separate Glue execution roles and scoped policies for Silver and Gold.
+The existing Phase 2 Glue resource provides both jobs, disabled by default.
+Silver is scoped to the verified historical sources and Bronze publications
+for batches 01 and 02. Gold uses an approved version of the customer HMAC
+secret. The checkpoint is local and includes no deployment or job execution.
+
+The historical inventory candidate remains local and unpublished. Activation
+depends on Juan's agreed historical inventory and publication contracts,
+complete Glue entrypoints and approved reproducible artifacts. See the
+[infrastructure and integration handoff](docs/architecture/silver-gold-infrastructure.md).
+
+
+## Silver and Gold control deployment — D20.10
+
+Both independent DynamoDB publication control tables
+have been deployed and verified in AWS.
+
+- Silver control: ACTIVE.
+- Gold control: ACTIVE.
+- PAY_PER_REQUEST billing.
+- String partition key: pipeline_id.
+- String sort key: record_id.
+- Encryption enabled.
+- TTL disabled.
+- Both tables empty at deployment.
+- Terraform apply: 2 added, 0 changed, 0 destroyed.
+- Post-apply Terraform plan: no changes.
+
+Silver and Gold Glue jobs remain disabled.
+Their activation requires approved executable artifacts
+and final runtime contracts.
+
+Historical Bronze inventory validated locally:
+17 sources, 29 Parquet files, 3872647 rows.
+
+Historical inventory publication remains pending
+the final Silver input contract.
+
+[Control deployment evidence](docs/evidence/silver-gold-controls-validation.json)
+
+Avance 2 remains incomplete until Silver, Gold,
+Neon publication and a real analytical endpoint
+have been validated.

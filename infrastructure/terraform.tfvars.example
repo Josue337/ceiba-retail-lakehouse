@@ -5,7 +5,11 @@ aws_region   = "us-east-2"
 # Before enabling Bronze incremental, verify both artifacts' current versions
 # and SHA-256 under artifacts/bronze-incremental/<release>/.
 # Custom arguments must be empty. Capacity is G.1X, 2 workers, at most 15 minutes.
-# Silver and Gold must stay disabled pending role, argument and contract review.
+# To prepare only the independent controls, explicitly set this to true.
+silver_gold_control_enabled = false
+
+# Keep Silver and Gold disabled until their contracts and artifacts are approved.
+# See docs/architecture/silver-gold-infrastructure.md for activation inputs.
 phase2_glue_jobs = {
   bronze-incremental = { enabled = false }
   silver             = { enabled = false }

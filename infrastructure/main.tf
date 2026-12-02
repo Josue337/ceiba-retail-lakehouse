@@ -47,17 +47,27 @@ module "glue" {
 
   bronze_artifact_prefix = "artifacts/bronze/ee8e8c4"
 
+  silver_gold_arguments = {
+    for stage, job in local.silver_gold_jobs : stage => {
+      "--bucket"                 = module.storage.bucket_name
+      "--bucket_owner"           = data.aws_caller_identity.current.account_id
+      "--etl_control_table"      = aws_dynamodb_table.publication_control[stage].name
+      "--artifact_revision"      = basename(dirname(job.script_key))
+      "--custom-logGroup-prefix" = local.silver_gold_logs[stage]
+    }
+  }
+
   phase2_jobs = {
     for name, job in local.phase2_glue_jobs : name => {
       script_key      = job.script_key
       zip_key         = job.zip_key
-      role_arn        = name == "bronze-incremental" ? module.security.bronze_incremental_role_arn : job.role_arn
+      role_arn        = name == "bronze-incremental" ? module.security.bronze_incremental_role_arn : aws_iam_role.silver_gold[name].arn
       arguments       = job.arguments
       worker_type     = job.worker_type
       workers         = job.workers
       timeout_minutes = job.timeout_minutes
-      temp_prefix     = name == "bronze-incremental" ? local.bronze_incremental_temp : "artifacts/temp/${name}"
-    } if job.enabled
+      temp_prefix     = name == "bronze-incremental" ? local.bronze_incremental_temp : local.silver_gold_temp[name]
+    } if job.enabled && (name == "bronze-incremental" || contains(keys(local.silver_gold_jobs), name))
   }
 
   bronze_incremental_arguments = {
@@ -69,6 +79,8 @@ module "glue" {
 
   depends_on = [
     aws_cloudwatch_log_group.glue_error,
-    aws_cloudwatch_log_group.glue_output
+    aws_cloudwatch_log_group.glue_output,
+    aws_iam_role_policy.silver_gold,
+    aws_iam_role_policy_attachment.silver_input,
   ]
 }
