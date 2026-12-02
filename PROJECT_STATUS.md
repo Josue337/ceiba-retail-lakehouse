@@ -475,3 +475,31 @@ ETL access by `stage`; test concurrency, lease expiry/recovery and partial
 S3/DynamoDB failures; and agree version retention, temporary/output cleanup
 and recovery windows. Confirm effective AWS authorization separately from
 the static IAM tests. Keep lote 03 reserved for the final demonstration.
+
+## Monetary normalization regression — checkpoint 270
+
+Local Glue 5.0 integration tests confirmed that equivalent JSON
+numbers and decimal strings produce identical normalized Bronze
+hashes and Silver business payloads.
+
+Nine synthetic regression tests passed across two executions
+(75.48 and 78.00 seconds). Real one-cent conflicts, invalid
+precision, invalid values and required nulls were rejected.
+
+The complete synthetic invoice family retained one invoice,
+two details and two payments after deduplication. All three
+financial totals reconciled exactly at COP 100000.25.
+
+The production transformation and deduplication algorithms
+remain unchanged. General Decimal normalization and
+deduplication rules were approved by the project lead.
+
+Validation of the four official invoice families remains
+pending access to their authorized original records.
+No specific quarantine or publication was authorized.
+
+Evidence:
+[Monetary normalization validation](docs/evidence/monetary-normalization-validation.json).
+
+Development remains local. Dashboard feature development
+is frozen. Batch 03 remains reserved for the final demonstration.

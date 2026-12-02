@@ -1,0 +1,56 @@
+{
+  "base_revision": "bb98f9d8168ce06d5377388989043117709f28b1",
+  "validation_date_utc": "2026-12-02",
+  "environment": "AWS Glue 5.0 local Docker",
+  "dataset": "synthetic",
+  "test_file": "tests/integration/test_monetary_normalization.py",
+  "executions": [
+    {
+      "passed": 8,
+      "failed": 0,
+      "duration_seconds": 75.48
+    },
+    {
+      "passed": 1,
+      "failed": 0,
+      "deselected": 8,
+      "duration_seconds": 78.0
+    }
+  ],
+  "total_passed": 9,
+  "monetary_normalization": {
+    "numeric_and_string_equivalence": true,
+    "decimal_scale_equivalence": true,
+    "normalized_hash_equivalence": true,
+    "business_payload_equivalence": true,
+    "one_cent_conflict_detected": true,
+    "invalid_precision_rejected": true,
+    "invalid_value_rejected": true,
+    "required_null_rejected": true
+  },
+  "complete_family": {
+    "input": {
+      "factura": 2,
+      "detalle_factura": 4,
+      "pago_factura": 4
+    },
+    "selected": {
+      "factura": 1,
+      "detalle_factura": 2,
+      "pago_factura": 2
+    },
+    "invoice_total": "100000.25",
+    "detail_total": "100000.25",
+    "payment_total": "100000.25",
+    "detail_difference": "0.00",
+    "payment_difference": "0.00",
+    "pending_reconciliation": 0
+  },
+  "production_algorithm_changed": false,
+  "official_four_families_validated": false,
+  "quarantine_authorized": false,
+  "publication_ready": false,
+  "aws_jobs_executed": false,
+  "remote_migrations_executed": false,
+  "batch_03_processed": false
+}
