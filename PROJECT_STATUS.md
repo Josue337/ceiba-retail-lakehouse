@@ -475,3 +475,72 @@ ETL access by `stage`; test concurrency, lease expiry/recovery and partial
 S3/DynamoDB failures; and agree version retention, temporary/output cleanup
 and recovery windows. Confirm effective AWS authorization separately from
 the static IAM tests. Keep lote 03 reserved for the final demonstration.
+
+## Bronze incremental AWS validation — D19
+
+Status: COMPLETED.
+
+The EMRFS ancestor permission issue was resolved using
+an isolated synthetic diagnostic and restricted S3
+ListBucket permissions.
+
+The diagnostic infrastructure was deployed and tested.
+Its teardown remains pending.
+
+The production Bronze incremental IAM policy was
+validated through 66 successful IAM simulations.
+All 12 original statements were preserved and two
+restricted ancestor-listing statements were added.
+
+Both authorized incremental batches completed:
+
+| Batch | Glue | DynamoDB | Rows | Parquet files |
+|---|---|---|---:|---:|
+| lote_01 | SUCCEEDED | PUBLISHED | 236279 | 16 |
+| lote_02 | SUCCEEDED | PUBLISHED | 235312 | 16 |
+| Total | | | 471591 | 32 |
+
+Independent validation confirmed manifest SHA-256,
+exact S3 object versions, ETags, object sizes,
+AES256 encryption, required Bronze metadata and
+physical Parquet metadata row counts.
+
+Historical Bronze and catalogs: 3872647 rows.
+Combined Bronze: 4344238 rows before Silver deduplication.
+
+Successful incremental runs consumed 544 DPU-seconds.
+Estimated successful compute cost: USD 0.066489,
+excluding failed attempts and diagnostic executions.
+
+Evidence:
+[Bronze incremental validation](docs/evidence/bronze-incremental-validation.json)
+
+## Supporting infrastructure
+
+- Customer HMAC secret metadata deployed.
+- HMAC secret value provisioned and independently verified.
+- Lambda Python 3.11 runtime deployed.
+- Regional REST API Gateway deployed.
+- Public GET /health validated.
+- Analytical API routes remain disabled.
+- Neon DW roles and secret access prepared.
+- Remote dimensional migrations remain unauthorized.
+
+Operational Terraform variable files remain local.
+Diagnostic teardown and API TLS hardening remain pending.
+
+## Avance 2 — outstanding integration
+
+- Historical Bronze version-pinned input inventory.
+- Final Silver and Gold runtime contracts.
+- Independent Silver and Gold DynamoDB controls.
+- Least-privilege execution roles.
+- Reproducible Glue artifacts.
+- Full-volume Silver and Gold execution.
+- Optimized dimensional model publication to Neon.
+- Real analytical endpoint verification.
+
+Silver and Gold jobs remain disabled.
+Batch 03 remains reserved for the final demonstration.
+
+The second academic delivery is not yet complete.
