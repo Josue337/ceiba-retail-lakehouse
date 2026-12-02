@@ -7,6 +7,7 @@ from botocore.exceptions import ClientError
 
 from pipelines.bronze.incremental_manifest import validate_version_id
 from pipelines.common.manifest import read_input_manifest
+from pipelines.common.s3_create_only import put_create_only
 
 
 def current_reference(s3, config, key, digest):
@@ -38,13 +39,13 @@ def current_reference(s3, config, key, digest):
 def put_manifest(s3, config, key, payload):
     digest = hashlib.sha256(payload).hexdigest()
     try:
-        response = s3.put_object(
+        response = put_create_only(
+            s3,
             Bucket=config.bucket,
             Key=key,
             ExpectedBucketOwner=config.bucket_owner,
             Body=payload,
             ContentType="application/json",
-            IfNoneMatch="*",
             ServerSideEncryption="AES256",
         )
     except ClientError as error:

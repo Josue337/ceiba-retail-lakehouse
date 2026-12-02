@@ -228,3 +228,33 @@ def test_versioned_output_retries_only_identical_payload(previous):
         }
     assert s3.put_object.call_args.kwargs["IfNoneMatch"] == "*"
     assert s3.get_object.call_args.kwargs["VersionId"] == version
+
+
+@pytest.mark.parametrize(
+    ("response_version", "head_version", "encryption", "error"),
+    [
+        (None, "v1", "AES256", "Invalid S3 version ID"),
+        ("null", "v1", "AES256", "Invalid S3 version ID"),
+        ("v1", None, "AES256", "Invalid S3 version ID"),
+        ("v1", "v2", "AES256", "version changed"),
+        ("v1", "v1", "aws:kms", "Unexpected publication manifest encryption"),
+    ],
+)
+def test_versioned_output_rejects_invalid_publication_reference(
+    response_version, head_version, encryption, error
+):
+    s3 = Mock()
+    payload = canonical_json({"stage": "gold"})
+    s3.put_object.return_value = {"VersionId": response_version}
+    s3.head_object.return_value = {
+        "VersionId": head_version,
+        "ServerSideEncryption": encryption,
+    }
+    s3.get_object.return_value = {
+        "VersionId": head_version,
+        "ContentLength": len(payload),
+        "Body": BytesIO(payload),
+    }
+    with pytest.raises(ValueError, match=error):
+        put_manifest(s3, CONFIG, "gold/_published.json", payload)
+    assert s3.put_object.call_count == 1

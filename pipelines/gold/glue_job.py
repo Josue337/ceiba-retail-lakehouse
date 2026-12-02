@@ -7,6 +7,7 @@ from pipelines.common.control_store import ControlStore
 from pipelines.common.glue_arguments import GLUE_ARGUMENTS, resolve_runtime
 from pipelines.common.publication_control import PublicationControl
 from pipelines.common.publication_identity import require_hex, require_text
+from pipelines.common.s3_create_only import create_s3_client
 from pipelines.gold.connection import connect_warehouse, read_secret
 from pipelines.gold.invoker import EXTRA_ARGUMENTS, verify_approval
 
@@ -98,7 +99,7 @@ def main(argv=None, *, release_revision=None):
         config,
         args,
         release_revision,
-        session.client("s3"),
+        create_s3_client(session),
         session.client("dynamodb"),
         session.client("secretsmanager"),
     )

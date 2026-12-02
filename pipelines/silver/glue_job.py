@@ -5,6 +5,7 @@ import sys
 
 from pipelines.common.glue_arguments import GLUE_ARGUMENTS, resolve_runtime
 from pipelines.common.publication_identity import require_hex, require_text
+from pipelines.common.s3_create_only import create_s3_client
 from pipelines.silver.input_loader import load_silver_inputs
 from pipelines.silver.invoker import (
     EXTRA_ARGUMENTS,
@@ -103,7 +104,7 @@ def main(argv=None, *, release_revision=None):
         config,
         args,
         release_revision,
-        session.client("s3"),
+        create_s3_client(session),
         session.resource("dynamodb"),
         session.client("dynamodb"),
     )
