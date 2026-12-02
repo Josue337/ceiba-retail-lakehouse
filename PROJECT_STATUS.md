@@ -582,3 +582,30 @@ Gold remains disabled pending PostgreSQL recovery design.
 No AWS resources were created or modified.
 No remote database migration was executed.
 Batch 03 remains untouched.
+
+## Integración local Silver y Gold para el avance del 2 de diciembre
+
+- Silver tiene un contrato versionado para inventario histórico, validación
+  de referencias exactas para ambos lotes incrementales y publicación de
+  salidas verificadas bajo el lease.
+- Gold tiene un cargador diferencial para el modelo optimizado, un puntero
+  transaccional de PostgreSQL y reconciliación posterior del recibo con
+  DynamoDB. El puntero permite completar un intento ya confirmado en
+  PostgreSQL sin aplicar sus filas otra vez.
+- Los dos scripts Glue se empaquetan con un ZIP reproducible y permanecen
+  deshabilitados para invocación oficial. Dashboard e infraestructura sin
+  modificaciones en este avance.
+- Verificación de esta sesión: Ruff y Git whitespace aprobados, 592 pruebas
+  aprobadas y 67 omitidas. Las 158 pruebas unitarias de API agrupadas
+  aprobaron. Dos builds produjeron los mismos tres artefactos.
+- La verificación integral sintética requiere Spark Glue 5.0 y PostgreSQL
+  local aislado. Docker exigió autenticación interactiva con sudo antes
+  de crear contenedores. El script utiliza otro PostgreSQL con socket
+  Unix compartido y red deshabilitada. La corrida física
+  de la carga y las nueve rutas queda pendiente.
+- La entrega oficial depende de manifiestos Bronze autorizados, inventario
+  histórico, política financiera y exclusiones autorizadas. Para el 9 de
+  diciembre quedan el invocador y Step Functions, la validación efectiva de
+  IAM e inmutabilidad, capacidad de Neon y la demostración final reservada.
+
+[Contratos, resultados y reproducción](docs/architecture/phase2-local-integration.md).
