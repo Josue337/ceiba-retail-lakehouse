@@ -10,9 +10,13 @@ mock_provider "aws" {
 }
 
 variables {
-  budget_alert_email = "terraform-test@example.invalid"
-  phase2_glue_jobs   = {}
-  emrfs_diagnostic   = { phase = "capture" }
+  budget_alert_email          = "terraform-test@example.invalid"
+  phase2_glue_jobs            = {}
+  emrfs_diagnostic            = { phase = "capture" }
+  silver_gold_control_enabled = false
+  silver_operations_enabled   = false
+  silver_release_versions     = null
+  silver_candidate_revision   = null
 }
 
 run "disabled_by_default" {
@@ -21,6 +25,7 @@ run "disabled_by_default" {
   assert {
     condition = (
       length(output.silver_gold_control_tables) == 0 &&
+      length(aws_iam_role.silver_operator) == 0 &&
       length(aws_iam_role.silver_gold) == 0 &&
       length(aws_iam_role_policy.silver_gold) == 0 &&
       length(aws_iam_policy.silver_input) == 0 &&
@@ -69,6 +74,51 @@ run "tables_only" {
     )
     error_message = "Explicit table activation must provision two scoped controls without enabling their jobs."
   }
+}
+
+run "operator_bootstrap_keeps_jobs_disabled" {
+  command = plan
+
+  variables {
+    silver_gold_control_enabled = true
+    silver_operations_enabled   = true
+  }
+
+  assert {
+    condition = (
+      toset(keys(output.silver_operator_role_arns)) == toset(["publisher", "approver", "invoker"]) &&
+      toset(keys(aws_iam_role_policy.silver_operator)) == toset(["publisher", "approver", "invoker"]) &&
+      length(aws_iam_role.silver_gold) == 0 &&
+      length(aws_cloudwatch_log_group.silver_gold) == 0 &&
+      length(output.phase2_glue_jobs) == 0
+    )
+    error_message = "Create only the operator roles and their policies before activating Silver."
+  }
+
+  assert {
+    condition = alltrue([
+      for name, role in aws_iam_role.silver_operator :
+      role.name == "ceiba-retail-lakehouse-dev-silver-${name}" &&
+      role.max_session_duration == 3600 &&
+      one(jsondecode(role.assume_role_policy).Statement).Principal.AWS == "arn:aws:iam::123456789012:role/managed/AccountFullAccessRole" &&
+      one(jsondecode(role.assume_role_policy).Statement).Action == "sts:AssumeRole"
+    ])
+    error_message = "Only the same-account managed login role may assume the one-hour operator roles."
+  }
+}
+
+run "release_cannot_activate_without_operators" {
+  command = plan
+
+  variables {
+    silver_gold_control_enabled = true
+    silver_release_versions = {
+      script_version_id = "test-script-version"
+      zip_version_id    = "test-zip-version"
+    }
+  }
+
+  expect_failures = [var.silver_release_versions]
 }
 
 run "reject_unapproved_release" {
@@ -147,23 +197,16 @@ run "managed_roles_and_scoped_policies" {
 
   variables {
     silver_gold_control_enabled = true
+    silver_operations_enabled   = true
+    silver_release_versions = {
+      script_version_id = "test-script-version"
+      zip_version_id    = "test-zip-version"
+    }
     phase2_glue_jobs = {
       bronze-incremental = {
         enabled    = true
         script_key = "artifacts/bronze-incremental/approved/job.py"
         zip_key    = "artifacts/bronze-incremental/approved/library.zip"
-      }
-      silver = {
-        enabled                  = true
-        script_key               = "artifacts/silver/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/job.py"
-        zip_key                  = "artifacts/silver/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/library.zip"
-        historical_inventory_key = "bronze/manifests/historical/inventory.json"
-        artifact_approval = {
-          script_version_id = "test-script-version"
-          script_sha256     = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-          zip_version_id    = "test-zip-version"
-          zip_sha256        = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
-        }
       }
       gold = {
         enabled                     = true
@@ -264,17 +307,20 @@ run "managed_roles_and_scoped_policies" {
   assert {
     condition = alltrue([
       for stage, policy in aws_iam_role_policy.silver_gold : (
-        length([for s in jsondecode(policy.policy).Statement : s if strcontains(jsonencode(s.Action), "dynamodb:")]) == 3 &&
+        length([for s in jsondecode(policy.policy).Statement : s if strcontains(jsonencode(s.Action), "dynamodb:")]) == 4 &&
         alltrue([
           for s in jsondecode(policy.policy).Statement :
           s.Effect == "Allow" && s.Resource == output.silver_gold_control_tables[stage].arn &&
           toset(s.Condition["ForAllValues:StringEquals"]["dynamodb:LeadingKeys"]) == toset([stage == "gold" ? "ceiba-retail-gold" : "ceiba-retail"]) &&
           s.Condition.Null["dynamodb:LeadingKeys"] == "false" &&
-          (s.Sid == "ReadOwnControlTransactionally" ?
-            (s.Action == "dynamodb:GetItem" && s.Condition["ForAnyValue:StringEquals"]["dynamodb:EnclosingOperation"] == "TransactGetItems") :
-            (toset(s.Action) == toset(["dynamodb:PutItem", "dynamodb:ConditionCheckItem"]) && s.Condition["ForAnyValue:StringEquals"]["dynamodb:EnclosingOperation"] == "TransactWriteItems")
+          (s.Sid == "CheckOwnControlTransactionally" ?
+            (s.Action == "dynamodb:ConditionCheckItem" && !can(s.Condition["ForAnyValue:StringEquals"])) :
+            (s.Sid == "ReadOwnControlTransactionally" ?
+              (s.Action == "dynamodb:GetItem" && s.Condition["ForAnyValue:StringEquals"]["dynamodb:EnclosingOperation"] == "TransactGetItems") :
+              (s.Action == "dynamodb:PutItem" && s.Condition["ForAnyValue:StringEquals"]["dynamodb:EnclosingOperation"] == "TransactWriteItems")
+            )
           )
-          if contains(["ReadOwnControlTransactionally", "WriteOwnControlTransactionally"], s.Sid)
+          if contains(["ReadOwnControlTransactionally", "WriteOwnControlTransactionally", "CheckOwnControlTransactionally"], s.Sid)
         ])
       )
     ])
@@ -380,10 +426,10 @@ run "managed_roles_and_scoped_policies" {
       alltrue([
         for resource in [
           "bronze/fuente=divipola_geografia/lote=catalogs/*.parquet",
-          "bronze/manifests/historical/inventory.json",
-          "manifests/silver-input/*.json",
-          "manifests/authorizations/*.json",
-          "manifests/silver-approvals/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/*.json",
+          "bronze/manifests/historical/d64dd604578f68270a2915bb394eb43659e8d2d89b2363e9b4a92306a1bf5ff5.json",
+          "manifests/silver-input/????????????????????????????????????????????????????????????????.json",
+          "manifests/authorizations/silver-empty-75bfc70abfa1c45e57d7e3476b2f865a3ac5578a.json",
+          "manifests/silver-approvals/75bfc70abfa1c45e57d7e3476b2f865a3ac5578a/????????????????????????????????.json",
           ] : contains(
           one(jsondecode(aws_iam_policy.silver_input["silver"].policy).Statement).Resource,
           "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012/${resource}",
@@ -437,13 +483,19 @@ run "publication_glue_runtime" {
       }
     }
     silver_gold_arguments = {
-      for stage in ["silver", "gold"] : stage => {
+      for stage in ["silver", "gold"] : stage => merge({
         "--bucket"                 = "ceiba-retail-lakehouse-dev-123456789012"
         "--bucket_owner"           = "123456789012"
         "--etl_control_table"      = "ceiba-retail-lakehouse-dev-${stage}-control"
         "--artifact_revision"      = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         "--custom-logGroup-prefix" = "/aws-glue/jobs/ceiba-retail-lakehouse-dev-${stage}"
-      }
+        }, stage == "silver" ? {
+        "--bronze_control_table"                  = "ceiba-retail-lakehouse-dev-etl-batches"
+        "--historical_inventory_key"              = "bronze/manifests/historical/inventory.json"
+        "--enable-s3-parquet-optimized-committer" = "true"
+        "--additional-python-modules"             = "s3://ceiba-retail-lakehouse-dev-123456789012/artifacts/silver/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/ceiba_silver_sdk.gluewheels.zip"
+        "--python-modules-installer-option"       = "--no-index"
+      } : {})
     }
   }
 
@@ -470,5 +522,162 @@ run "publication_glue_runtime" {
       one(job.command).script_location == job.non_overridable_arguments["--scriptLocation"]
     ])
     error_message = "Both jobs must run the reviewed Glue configuration and leave per-run arguments out of the protected map."
+  }
+}
+
+run "silver_bucket_protection" {
+  command = plan
+
+  module {
+    source = "./modules/storage"
+  }
+
+  variables {
+    name_prefix = "ceiba-retail-lakehouse-dev"
+    account_id  = "123456789012"
+    silver_protection = {
+      input_keys         = ["bronze/manifests/historical/approved.json"]
+      publisher_role_arn = "arn:aws:iam::123456789012:role/silver-publisher"
+      approver_role_arn  = "arn:aws:iam::123456789012:role/silver-approver"
+      execution_role_arn = "arn:aws:iam::123456789012:role/silver-executor"
+    }
+  }
+
+  override_resource {
+    target          = aws_s3_bucket.lakehouse
+    override_during = plan
+    values          = { arn = "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012" }
+  }
+
+  assert {
+    condition = (
+      toset([for s in data.aws_iam_policy_document.lakehouse.statement : s.sid]) == toset([
+        "DenyInsecureTransport", "RequireSilverCreateOnly", "RestrictSilverApprovalWriter",
+        "RestrictSilverInputWriter", "RestrictSilverWorkWriter", "ProtectSilverReferencesFromDeletion",
+      ]) &&
+      alltrue([
+        for s in data.aws_iam_policy_document.lakehouse.statement :
+        s.effect == "Deny" &&
+        alltrue([for arn in s.resources : !strcontains(arn, "/landing/") && !strcontains(arn, "/gold/")]) &&
+        (s.sid == "RestrictSilverInputWriter" ? (
+          one(s.condition).variable == "aws:PrincipalArn" &&
+          one(s.condition).test == "ArnNotEquals" &&
+          toset(one(s.condition).values) == toset([var.silver_protection.publisher_role_arn]) &&
+          toset(s.resources) == toset([
+            "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012/bronze/manifests/historical/approved.json",
+            "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012/manifests/silver-input/*.json",
+          ])
+        ) : true) &&
+        (s.sid == "RequireSilverCreateOnly" ? (
+          toset(s.actions) == toset(["s3:PutObject"]) &&
+          one(s.condition).test == "StringNotEquals" &&
+          one(s.condition).variable == "s3:if-none-match" &&
+          toset(one(s.condition).values) == toset(["*"]) &&
+          !contains(s.resources, "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012/silver/_staging/*")
+        ) : true)
+      ])
+    )
+    error_message = "Require create-only release documents without blocking Silver's versioned CopyObject staging."
+  }
+}
+
+run "protect_third_release_before_activation" {
+  command = plan
+
+  variables {
+    silver_gold_control_enabled = true
+    silver_operations_enabled   = true
+    silver_candidate_revision   = "cccccccccccccccccccccccccccccccccccccccc"
+    silver_release_versions = {
+      revision          = "80c90428241eb146f3c797a2d08875240d6957e4"
+      script_version_id = "test-previous-script-version"
+      zip_version_id    = "test-previous-library-version"
+    }
+  }
+
+  assert {
+    condition = (
+      local.silver_active_revision == "80c90428241eb146f3c797a2d08875240d6957e4" &&
+      local.silver_release_jobs.silver.workers == 2 &&
+      local.silver_release_jobs.silver.timeout_minutes == 15 &&
+      !local.silver_recovery_active &&
+      length(local.silver_protected_artifacts) == 10 &&
+      length(local.silver_quarantine) == 3 &&
+      local.silver_operator_artifacts == [
+        for name in local.silver_release_filenames :
+        "artifacts/silver/cccccccccccccccccccccccccccccccccccccccc/${name}"
+      ]
+    )
+    error_message = "Protection must include the three revisions while leaving the installed Silver release operational."
+  }
+}
+
+run "reject_candidate_activation_missing_hashes" {
+  command = plan
+
+  variables {
+    silver_gold_control_enabled = true
+    silver_operations_enabled   = true
+    silver_candidate_revision   = "cccccccccccccccccccccccccccccccccccccccc"
+    silver_release_versions = {
+      revision          = "cccccccccccccccccccccccccccccccccccccccc"
+      script_version_id = "test-script-version"
+      zip_version_id    = "test-library-version"
+    }
+  }
+
+  expect_failures = [var.silver_release_versions]
+}
+
+run "activate_third_release_with_scoped_events" {
+  command = plan
+
+  variables {
+    silver_gold_control_enabled = true
+    silver_operations_enabled   = true
+    silver_candidate_revision   = "cccccccccccccccccccccccccccccccccccccccc"
+    silver_release_versions = {
+      revision          = "cccccccccccccccccccccccccccccccccccccccc"
+      script_version_id = "test-script-version"
+      zip_version_id    = "test-library-version"
+      script_sha256     = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      zip_sha256        = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    }
+  }
+
+  override_resource {
+    target          = module.storage.aws_s3_bucket.lakehouse
+    override_during = plan
+    values          = { arn = "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012" }
+  }
+
+  override_resource {
+    target          = aws_dynamodb_table.publication_control["silver"]
+    override_during = plan
+    values          = { arn = "arn:aws:dynamodb:us-east-2:123456789012:table/ceiba-retail-lakehouse-dev-silver-control" }
+  }
+
+  override_resource {
+    target          = aws_dynamodb_table.etl_batches
+    override_during = plan
+    values          = { arn = "arn:aws:dynamodb:us-east-2:123456789012:table/ceiba-retail-lakehouse-dev-etl-batches" }
+  }
+
+  assert {
+    condition = (
+      local.silver_recovery_active &&
+      local.silver_release_jobs.silver.worker_type == "G.1X" &&
+      local.silver_release_jobs.silver.workers == 4 &&
+      local.silver_release_jobs.silver.timeout_minutes == 30 &&
+      local.silver_release_jobs.silver.artifact_approval.script_version_id == "test-script-version" &&
+      local.silver_release_jobs.silver.artifact_approval.zip_version_id == "test-library-version" &&
+      length(local.silver_protected_artifacts) == 10 &&
+      one([
+        for statement in jsondecode(aws_iam_role_policy.silver_gold["silver"].policy).Statement :
+        statement.Resource if statement.Sid == "WriteSilverSparkEvents"
+      ]) == "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012/artifacts/spark-events/silver/cccccccccccccccccccccccccccccccccccccccc/*" &&
+      toset(keys(local.silver_gold_jobs)) == toset(["silver"])
+    )
+    error_message = "Only Silver may use the third-attempt worker profile and the revision-scoped event path."
   }
 }

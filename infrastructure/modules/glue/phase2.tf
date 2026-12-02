@@ -34,7 +34,6 @@ resource "aws_glue_job" "phase2" {
 
   non_overridable_arguments = merge(
     each.key == "bronze-incremental" ? var.bronze_incremental_arguments : {},
-    lookup(var.silver_gold_arguments, each.key, {}),
     {
       "--scriptLocation"      = "s3://${var.bucket_name}/${each.value.script_key}"
       "--job-language"        = "python"
@@ -42,7 +41,8 @@ resource "aws_glue_job" "phase2" {
       "--enable-spark-ui"     = "false"
       "--extra-py-files"      = "s3://${var.bucket_name}/${each.value.zip_key}"
       "--TempDir"             = "s3://${var.bucket_name}/${each.value.temp_prefix}/"
-    }
+    },
+    lookup(var.silver_gold_arguments, each.key, {})
   )
 
   lifecycle {

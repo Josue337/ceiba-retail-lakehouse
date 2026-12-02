@@ -780,3 +780,78 @@ have been validated.
   No hubo push ni cambios remotos.
 
 [Entrega Gold y reproducción](docs/architecture/gold-release-handoff.md).
+
+## Integración del release Silver | D21.2
+
+El release Silver `75bfc70abfa1c45e57d7e3476b2f865a3ac5578a` se construyó
+en un clon aislado. Los cuatro artefactos coinciden con la evidencia
+corregida de Juan en `eed416eb02a42abbbc8ad088d59700192172b2d1`. El
+inventario histórico oficial se validó localmente con 17 fuentes, 29
+archivos y 3872647 filas. Los manifiestos de entrada y aprobación finales
+requieren VersionId reales y aprobación del intento.
+
+Terraform protege la tabla Bronze y la clave histórica, limita el rol Silver
+y prepara la política de creación única para las referencias. Glue 5.0
+requiere un SDK complementario para el PUT condicional del manifiesto.
+La operación de Silver sigue pendiente de aprobación y verificación en AWS.
+Silver y Gold permanecen deshabilitados.
+
+[Contrato operativo y secuencia autorizable](docs/architecture/d21-2-silver-deployment.md)
+
+## Roles operativos Silver | D21.3.3
+
+Terraform prepara los roles independientes de publicación, aprobación e
+invocación. Los tres confían en `role/managed/AccountFullAccessRole` de la
+cuenta y usan perfiles STS derivados de `ceiba`. El primer Plan real
+confirmó 6 altas, 1 cambio de política S3 y 0 bajas. El cambio protege las
+referencias Silver antes de publicar. Los jobs Silver y Gold siguen
+deshabilitados.
+
+La activación posterior añade siete recursos Silver y guarda los VersionId
+en una configuración Terraform independiente de Bronze. Sigue pendiente
+autorizar los dos Apply, la publicación de entradas y aprobación, y el
+primer intento Silver. [Procedimiento operativo](docs/architecture/d21-2-silver-deployment.md)
+
+## Silver · corrección de bootstrap | D21.4.7
+
+El primer intento del job desplegado falló en el instalador de dependencias.
+Glue y CloudWatch confirmaron el conflicto del SDK complementario 1.35.2
+con Glue 5.0 y el fallo de resolución offline de jmespath. La partición
+Silver de DynamoDB seguía vacía y las rutas consultadas en S3 no contenían
+resultados parciales.
+
+La revisión `80c90428241eb146f3c797a2d08875240d6957e4` conserva el SDK
+nativo y genera PUT condicional firmado con checksum SHA-256. Dos builds
+locales coincidieron y la prueba de transporte pasó con boto3 y botocore
+1.34.131. El plan de protección confirmó 0 altas, 4 cambios y 0 bajas.
+La comprobación de activación con VersionId sintéticos confirmó tres
+cambios en sitio adicionales.
+Quedan pendientes los Apply autorizados, la publicación del release
+corregido y un intento nuevo con su propia aprobación.
+
+[Evidencia y comandos de recuperación](docs/architecture/d21-4-7-silver-bootstrap.md)
+
+## Integración definitiva Silver y Gold · D21.4.17
+
+La rama local `feat/activate-silver` avanzó a la base existente
+`5062eb911ae092bd7a1187c97ba6e7a2d892bed3`. Los dos parches aprobados
+quedaron reconciliados con las modificaciones locales. El release oficial
+queda pendiente de registrar la integración con sus autorías y construir
+desde el commit resultante.
+
+AWS confirmó el segundo intento Silver como `TIMEOUT` a los 900 segundos,
+con 1801 DPU-seconds. En la lectura de las 07:39:14 UTC, el LOCK conservaba
+fencing 1 y el RUN seguía en `IN_PROGRESS`, con generación esperada 0 y
+sin CURRENT. S3 conservaba los 61 archivos de staging y registraba cero
+objetos o versiones de salida. Transcurrió el vencimiento registrado
+(07:45:51 UTC). La sesión de AWS expiró antes de la lectura posterior y el
+plan real. Volver a autenticar el perfil `ceiba` para comprobar el estado
+vigente y planificar.
+
+La preparación local conserva un único adaptador S3 para los dos jobs y
+retiene las dos relaciones Spark aprobadas en `MEMORY_AND_DISK`. Los
+planes simulados cubren protección de la nueva revisión y activación con
+Glue 5.0, SDK nativo, cuatro G.1X durante 30 minutos y un prefijo de
+eventos Spark privado.
+
+[Procedimiento, validación y comandos del tercer intento](docs/architecture/d21-4-17-silver-timeout.md).

@@ -108,6 +108,7 @@ def policy(tmp_path_factory):
         f"locals {{\n{block_body(source, 'locals')}\n"
         f"statements = [{','.join(statements)}]\n}}\n"
         f"locals {{\n{block_body(root, 'locals')}\n}}\n"
+        "locals { silver_release_jobs = {} }\n"
         'variable "project_name" { default = "synthetic" }\n'
         'variable "environment" { default = "test" }\n'
         'variable "phase2_glue_jobs" { default = {} }\n'
@@ -517,7 +518,11 @@ def glue_config():
     """
     config += "\n".join(
         block[0]
-        for name in ("project_name", "environment", "phase2_glue_jobs")
+        for name in (
+            "project_name",
+            "environment",
+            "phase2_glue_jobs",
+        )
         for block in formatted_blocks(variables, f'variable "{name}"')
     )
     # Stub resource references, leaving defaults, validations and wiring intact.
@@ -527,6 +532,7 @@ def glue_config():
         "module.security.bronze_incremental_role_arn": '"incremental-role"',
         "aws_iam_role.silver_gold[name].arn": '"managed-publication-role"',
         "local.silver_gold_jobs": "{}",
+        "local.silver_release_jobs": "{}",
         "local.silver_gold_temp": "{}",
         "var.silver_gold_arguments": "{}",
         "var.silver_gold_control_enabled": "false",

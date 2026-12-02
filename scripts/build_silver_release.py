@@ -51,6 +51,10 @@ def build(revision, destination):
         if package.testzip() is not None:
             raise ValueError("Invalid Silver ZIP")
         package.getinfo("pipelines/silver/invoker.py")
+        if b"from pipelines.common.s3_create_only import" in package.read(
+            "pipelines/silver/glue_job.py"
+        ):
+            package.getinfo("pipelines/common/s3_create_only.py")
 
     script = root / "ceiba_silver_job.py"
     script.write_text(

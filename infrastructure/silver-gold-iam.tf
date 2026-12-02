@@ -9,6 +9,11 @@ locals {
   silver_staging_paths = [
     for batch in ["historical", "01", "02"] : "${local.silver_staging_run}/lote=${batch}"
   ]
+  silver_work_directories = concat(local.silver_staging_paths, [
+    local.silver_staging_run,
+    local.publication_runs.silver,
+    local.silver_gold_temp.silver,
+  ])
 
   silver_historical_paths = [
     for name, spec in jsondecode(file("${path.module}/../pipelines/ingestion/schemas/landing_contract.json")).sources :
@@ -27,6 +32,11 @@ locals {
     "${pair[0]}/fuente=${pair[1]}"
   ]
   lakehouse_arn = module.storage.bucket_arn
+  # The log-group name is already known during planning, even for new groups.
+  publication_log_group_arns = {
+    for key, group in aws_cloudwatch_log_group.silver_gold :
+    key => "arn:aws:logs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:log-group:${group.name}"
+  }
   own_control_keys = {
     for stage in local.silver_gold_stages : stage => {
       "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = [stage == "gold" ? "ceiba-retail-gold" : "ceiba-retail"] }
@@ -42,17 +52,19 @@ locals {
     gold = [local.publication_runs.gold, local.silver_gold_temp.gold]
   }
 
+  silver_read_bronze_control = {
+    Sid      = "ReadBronzeControl"
+    Effect   = "Allow"
+    Action   = "dynamodb:GetItem"
+    Resource = aws_dynamodb_table.etl_batches.arn
+    Condition = {
+      "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = local.silver_bronze_batch_ids }
+      Null                        = { "dynamodb:LeadingKeys" = "false" }
+    }
+  }
+
   silver_iam = [
-    {
-      Sid      = "ReadBronzeControl"
-      Effect   = "Allow"
-      Action   = "dynamodb:GetItem"
-      Resource = aws_dynamodb_table.etl_batches.arn
-      Condition = {
-        "ForAllValues:StringEquals" = { "dynamodb:LeadingKeys" = local.silver_bronze_batch_ids }
-        Null                        = { "dynamodb:LeadingKeys" = "false" }
-      }
-    },
+    local.silver_read_bronze_control,
     {
       Sid      = "ReadIncrementalParquetMetadata"
       Effect   = "Allow"
@@ -76,6 +88,41 @@ locals {
         [for path in local.silver_bronze_tables : "${local.lakehouse_arn}/${path}/*.parquet"],
         [for path in values(local.silver_bronze_runs) : "${local.lakehouse_arn}/${path}/_published.json"],
       )
+    },
+    {
+      Sid      = "ReadSilverDirectoryMarkers"
+      Effect   = "Allow"
+      Action   = "s3:GetObject"
+      Resource = [for path in local.silver_work_directories : "${local.lakehouse_arn}/${path}"]
+    },
+    {
+      Sid      = "ProbeSilverDirectoriesWithoutSlash"
+      Effect   = "Allow"
+      Action   = "s3:ListBucket"
+      Resource = local.lakehouse_arn
+      Condition = {
+        StringLike    = { "s3:prefix" = local.silver_work_directories }
+        StringEquals  = { "s3:delimiter" = "/" }
+        NumericEquals = { "s3:max-keys" = "1" }
+      }
+    },
+  ]
+
+  silver_event_iam = [
+    {
+      Sid      = "ListSilverSparkEvents"
+      Effect   = "Allow"
+      Action   = "s3:ListBucket"
+      Resource = local.lakehouse_arn
+      Condition = {
+        StringLike = { "s3:prefix" = [local.silver_event_prefix, "${local.silver_event_prefix}/*"] }
+      }
+    },
+    {
+      Sid      = "WriteSilverSparkEvents"
+      Effect   = "Allow"
+      Action   = ["s3:PutObject", "s3:GetObject", "s3:AbortMultipartUpload"]
+      Resource = "${local.lakehouse_arn}/${local.silver_event_prefix}/*"
     },
   ]
 
@@ -105,11 +152,20 @@ resource "aws_iam_role" "silver_gold" {
   name = "${local.name_prefix}-${each.key}-role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
+    Statement = [merge({
       Effect    = "Allow"
       Action    = "sts:AssumeRole"
       Principal = { Service = "glue.amazonaws.com" }
-    }]
+      }, each.key == "silver" ? {
+      Condition = {
+        StringEquals = {
+          "aws:SourceAccount" = data.aws_caller_identity.current.account_id
+        }
+        ArnEquals = {
+          "aws:SourceArn" = local.silver_operator_job_arn
+        }
+      }
+    } : {})]
   })
 }
 
@@ -133,11 +189,19 @@ resource "aws_iam_role_policy" "silver_gold" {
       {
         Sid      = "WriteOwnControlTransactionally"
         Effect   = "Allow"
-        Action   = ["dynamodb:PutItem", "dynamodb:ConditionCheckItem"]
+        Action   = "dynamodb:PutItem"
         Resource = aws_dynamodb_table.publication_control[each.key].arn
         Condition = merge(local.own_control_keys[each.key], {
           "ForAnyValue:StringEquals" = { "dynamodb:EnclosingOperation" = "TransactWriteItems" }
         })
+      },
+      {
+        # ConditionCheckItem is itself a transaction-only permission.
+        Sid       = "CheckOwnControlTransactionally"
+        Effect    = "Allow"
+        Action    = "dynamodb:ConditionCheckItem"
+        Resource  = aws_dynamodb_table.publication_control[each.key].arn
+        Condition = local.own_control_keys[each.key]
       },
       {
         Sid      = "ReadBucketConfiguration"
@@ -149,10 +213,11 @@ resource "aws_iam_role_policy" "silver_gold" {
         Sid    = "ReadApprovedArtifacts"
         Effect = "Allow"
         Action = "s3:GetObject"
-        Resource = concat(
-          [for key in [each.value.script_key, each.value.zip_key] : "${local.lakehouse_arn}/${key}"],
-          each.key == "gold" ? ["${local.lakehouse_arn}/${dirname(each.value.script_key)}/ceiba_gold.gluewheels.zip"] : [],
-        )
+        Resource = [for key in concat(
+          [each.value.script_key, each.value.zip_key],
+          each.key == "silver" && local.silver_active_legacy ? ["${dirname(each.value.script_key)}/${local.silver_legacy_sdk}"] : [],
+          each.key == "gold" ? ["${dirname(each.value.script_key)}/ceiba_gold.gluewheels.zip"] : [],
+        ) : "${local.lakehouse_arn}/${key}"]
       },
       {
         Sid      = "ListOwnWork"
@@ -186,27 +251,25 @@ resource "aws_iam_role_policy" "silver_gold" {
         Resource = [for path in local.publication_work_paths[each.key] : "${local.lakehouse_arn}/${path}/*"]
       },
       {
-        Sid    = "CleanOwnTemporaries"
-        Effect = "Allow"
-        Action = "s3:DeleteObject"
-        Resource = concat(
-          ["${local.lakehouse_arn}/${local.silver_gold_temp[each.key]}/*"],
-          each.key == "silver" ? [for path in local.silver_staging_paths : "${local.lakehouse_arn}/${path}/*"] : [],
-        )
+        Sid      = "CleanOwnTemporaries"
+        Effect   = "Allow"
+        Action   = "s3:DeleteObject"
+        Resource = ["${local.lakehouse_arn}/${local.silver_gold_temp[each.key]}/*"]
       },
       {
         Sid      = "CreateOwnLogGroups"
         Effect   = "Allow"
         Action   = "logs:CreateLogGroup"
-        Resource = [for type in ["error", "output"] : "${trimsuffix(aws_cloudwatch_log_group.silver_gold["${each.key}/${type}"].arn, ":*")}:*"]
+        Resource = [for type in ["error", "output"] : "${local.publication_log_group_arns["${each.key}/${type}"]}:*"]
       },
       {
         Sid      = "WriteOwnLogStreams"
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-        Resource = [for type in ["error", "output"] : "${trimsuffix(aws_cloudwatch_log_group.silver_gold["${each.key}/${type}"].arn, ":*")}:log-stream:*"]
+        Resource = [for type in ["error", "output"] : "${local.publication_log_group_arns["${each.key}/${type}"]}:log-stream:*"]
       }],
       [for statement in local.silver_iam : statement if each.key == "silver"],
+      [for statement in local.silver_event_iam : statement if each.key == "silver" && local.silver_recovery_active],
       [for statement in local.gold_iam : statement if each.key == "gold"],
       [for statement in [
         {
@@ -249,12 +312,7 @@ resource "aws_iam_policy" "silver_input" {
       Resource = concat(
         [for path in local.silver_historical_paths : "${local.lakehouse_arn}/${path}/*.parquet"],
         [for path in local.silver_historical_paths : "${local.lakehouse_arn}/${path}/_published.json"],
-        [
-          "${local.lakehouse_arn}/${each.value.historical_inventory_key}",
-          "${local.lakehouse_arn}/manifests/silver-input/*.json",
-          "${local.lakehouse_arn}/manifests/authorizations/*.json",
-          "${local.lakehouse_arn}/manifests/silver-approvals/${basename(dirname(each.value.script_key))}/*.json",
-        ],
+        [for path in concat(local.silver_sources[local.silver_active_revision], [local.silver_approval[local.silver_active_revision]]) : "${local.lakehouse_arn}/${path}"],
       )
     }]
   })

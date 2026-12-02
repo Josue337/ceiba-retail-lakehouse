@@ -1,5 +1,6 @@
 """Coordinate Silver once the deployment authority supplies approved inputs."""
 
+import logging
 from contextlib import ExitStack
 
 from pyspark import StorageLevel
@@ -13,10 +14,21 @@ from pipelines.silver.materialization import verify_staging
 from pipelines.silver.pipeline import prepare_from_bronze
 from pipelines.silver.s3_outputs import inventory_objects, write_s3_outputs
 
+logger = logging.getLogger(__name__)
+
+
+def unpersist_family_frame(frame):
+    try:
+        frame.unpersist()
+    except Exception:
+        # Spark may already be stopping. A cleanup error must not hide the
+        # primary exception or strand a successfully written manifest.
+        logger.warning("Could not unpersist a Silver family DataFrame")
+
 
 def retain_family_frame(resources, frame):
     """Retain a shared family relation until the publication attempt finishes."""
-    resources.callback(frame.unpersist)
+    resources.callback(unpersist_family_frame, frame)
     frame.persist(StorageLevel.MEMORY_AND_DISK)
 
 

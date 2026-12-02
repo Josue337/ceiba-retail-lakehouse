@@ -80,6 +80,11 @@ def build(revision, wheelhouse, destination):
         for entry in sorted(tar, key=lambda item: item.name):
             if entry.isfile() and entry.name.endswith((".py", ".json")):
                 add(archive, entry.name, tar.extractfile(entry).read(), ZIP_DEFLATED)
+    with ZipFile(library) as archive:
+        if b"from pipelines.common.s3_create_only import" in archive.read(
+            "pipelines/gold/glue_job.py"
+        ):
+            archive.getinfo("pipelines/common/s3_create_only.py")
     script = root / "ceiba_gold_job.py"
     script.write_text(
         "from pipelines.gold.glue_job import main\n\n"

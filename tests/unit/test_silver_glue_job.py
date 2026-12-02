@@ -231,3 +231,33 @@ def test_invoker_hands_approved_inputs_to_runtime(arguments):
     assert actual_config == config and received_inputs is inputs
     assert control.owner == config.execution_id and control.identity == identity
     assert control.store.table_name == config.control_table
+
+
+@pytest.mark.parametrize("primary_error", [False, True])
+def test_failing_unpersist_still_releases_the_other_frame(primary_error, caplog):
+    from contextlib import ExitStack
+    from unittest.mock import Mock
+
+    pyspark = pytest.importorskip("pyspark")
+    from pipelines.silver.distributed_execution import retain_family_frame
+
+    first, second = Mock(), Mock()
+    second.unpersist.side_effect = RuntimeError("synthetic cleanup error")
+
+    def run():
+        with ExitStack() as resources:
+            retain_family_frame(resources, first)
+            retain_family_frame(resources, second)
+            if primary_error:
+                raise ValueError("primary failure")
+
+    if primary_error:
+        with pytest.raises(ValueError, match="primary failure"):
+            run()
+    else:
+        run()
+    for frame in (first, second):
+        frame.persist.assert_called_once_with(pyspark.StorageLevel.MEMORY_AND_DISK)
+        frame.unpersist.assert_called_once_with()
+    assert "Could not unpersist a Silver family DataFrame" in caplog.text
+    assert "synthetic cleanup error" not in caplog.text

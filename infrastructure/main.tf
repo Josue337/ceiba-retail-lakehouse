@@ -3,6 +3,13 @@ module "storage" {
 
   name_prefix = local.name_prefix
   account_id  = data.aws_caller_identity.current.account_id
+
+  silver_protection = !var.silver_operations_enabled ? null : {
+    input_keys         = concat(local.silver_protected_artifacts, [local.silver_inventory_key], values(local.silver_quarantine))
+    publisher_role_arn = local.silver_operator_role_arns.publisher
+    approver_role_arn  = local.silver_operator_role_arns.approver
+    execution_role_arn = "${local.silver_iam_role_prefix}-role"
+  }
 }
 
 module "catalog" {
@@ -55,8 +62,9 @@ module "glue" {
       "--artifact_revision"      = basename(dirname(job.script_key))
       "--custom-logGroup-prefix" = local.silver_gold_logs[stage]
       }, stage == "silver" ? {
-      "--bronze_control_table"     = aws_dynamodb_table.etl_batches.name
-      "--historical_inventory_key" = job.historical_inventory_key
+      "--bronze_control_table"                  = aws_dynamodb_table.etl_batches.name
+      "--historical_inventory_key"              = job.historical_inventory_key
+      "--enable-s3-parquet-optimized-committer" = "true"
       } : {
       "--silver_control_table"            = aws_dynamodb_table.publication_control["silver"].name
       "--hmac_secret_id"                  = module.security.customer_hmac_secret_arn
@@ -66,7 +74,13 @@ module "glue" {
       "--timestamp_basis"                 = job.timestamp_basis
       "--additional-python-modules"       = "s3://${module.storage.bucket_name}/${dirname(job.script_key)}/ceiba_gold.gluewheels.zip"
       "--python-modules-installer-option" = "--no-index"
-    })
+      }, stage == "silver" && local.silver_active_legacy ? {
+      "--additional-python-modules"       = "s3://${module.storage.bucket_name}/${dirname(job.script_key)}/${local.silver_legacy_sdk}"
+      "--python-modules-installer-option" = "--no-index"
+      } : {}, stage == "silver" && local.silver_recovery_active ? {
+      "--enable-spark-ui"       = "true"
+      "--spark-event-logs-path" = "s3://${module.storage.bucket_name}/${local.silver_event_prefix}/"
+    } : {})
   }
 
   phase2_jobs = {

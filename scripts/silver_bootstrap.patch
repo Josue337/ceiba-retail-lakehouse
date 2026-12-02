@@ -1,0 +1,61 @@
+--- a/pipelines/silver/glue_job.py
++++ b/pipelines/silver/glue_job.py
+@@ -1,5 +1,7 @@
+ """AWS Glue 5.0 entry point for Silver."""
+
++import base64
++import hashlib
+ import re
+ import sys
+
+@@ -88,12 +90,39 @@
+     )
+
+
++def configure_silver_s3(client):
++    """Preserve create-only PUTs when Glue's S3 model lacks IfNoneMatch."""
++    put_model = client.meta.service_model.operation_model("PutObject")
++    models_condition = "IfNoneMatch" in put_model.input_shape.members
++    marker = "ceiba_silver_create_only"
++
++    def prepare_put(params, context, **kwargs):
++        if params.get("IfNoneMatch") == "*":
++            params["ChecksumSHA256"] = base64.b64encode(
++                hashlib.sha256(params["Body"]).digest()
++            ).decode("ascii")
++            if not models_condition:
++                del params["IfNoneMatch"]
++                context[marker] = True
++
++    def add_condition(params, context, **kwargs):
++        # This request dictionary is used to build and sign the HTTP request.
++        if context.get(marker):
++            params["headers"]["If-None-Match"] = "*"
++
++    events = client.meta.events
++    events.register("before-parameter-build.s3.PutObject", prepare_put)
++    events.register("before-call.s3.PutObject", add_condition)
++    return client
++
++
+ def main(argv=None, *, release_revision=None):
+     """Run a packaged Silver release with exact, persistently approved inputs."""
+     require_hex(release_revision, 40, "packaged Silver artifact revision")
+
+     import boto3
+     from awsglue.utils import getResolvedOptions
++    from botocore.config import Config
+
+     config, args = resolve_invocation(
+         sys.argv if argv is None else argv, getResolvedOptions
+@@ -103,7 +132,9 @@
+         config,
+         args,
+         release_revision,
+-        session.client("s3"),
++        configure_silver_s3(
++            session.client("s3", config=Config(signature_version="s3v4"))
++        ),
+         session.resource("dynamodb"),
+         session.client("dynamodb"),
+     )

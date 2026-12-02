@@ -14,10 +14,10 @@ locals {
     gold               = toset([])
   }
 
-  phase2_glue_jobs = {
+  phase2_glue_jobs = merge({
     for name, job in coalesce(var.phase2_glue_jobs, {}) : name => job
     if job != null && contains(keys(local.phase2_allowed_arguments), name)
-  }
+  }, local.silver_release_jobs)
 
   bronze_incremental           = try(local.phase2_glue_jobs["bronze-incremental"], null)
   bronze_incremental_enabled   = try(local.bronze_incremental.enabled, false)
