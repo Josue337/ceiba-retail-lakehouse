@@ -409,3 +409,39 @@ Registrar únicamente su versión cuando corresponda.
 
 Pendiente: integración con el ejecutor Gold y
 validación del runtime real.
+
+## 16. Validación integral Gold con Spark
+
+Fecha: 2026-12-02.
+Entorno: AWS Glue 5.0 local mediante Docker.
+Revisión base: f17fa34.
+Pruebas: tests/test_gold_pipeline.py.
+
+Resultados:
+
+- 3 pruebas aprobadas en 58.26 segundos.
+- Ruff aprobado sobre 104 archivos.
+- 8 dimensiones y 4 tablas de hechos.
+- dim_fecha: 730 registros.
+- dim_hora: 1440 registros.
+- Otras dimensiones: 1 registro por tabla.
+- Tablas de hechos: 1 registro por tabla.
+- HMAC consistente entre cliente y factura.
+- Identificadores originales excluidos de dim_cliente.
+- Conversión UTC a America/Bogota aprobada.
+- Reconciliación sintética de 50000 COP aprobada.
+- Meta sin referencia detectada.
+- Rechazo de Silver no aprobado verificado.
+- Gold conserva publication_ready=False.
+
+La protección contra reintentos históricos también
+pasó su prueba aislada.
+
+Limitaciones:
+
+- Datos exclusivamente sintéticos.
+- Sin publicación real de Silver o Gold.
+- Sin modificación de Neon.
+- Sin procesamiento del lote 03.
+- Semántica temporal de origen pendiente.
+- Orden definitivo de publicaciones pendiente.
