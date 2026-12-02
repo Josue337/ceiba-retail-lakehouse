@@ -221,3 +221,90 @@ def get_sales_geography(filters):
         )
 
     return {"stores": stores}
+
+
+def get_customer_analytics(filters):
+    """Return aggregated customer purchasing indicators."""
+    result = {
+        "summary": None,
+        "frequency": [],
+        "monthly": [],
+        "cities": [],
+    }
+
+    with connect_database() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    grouping_type,
+                    label,
+                    customer_count,
+                    recurrent_count,
+                    invoice_count,
+                    sales
+                FROM dw.customer_analytics(
+                    %s::date,
+                    %s::date,
+                    %s::text,
+                    %s::text
+                )
+                ORDER BY grouping_type, label
+                """,
+                filters,
+            )
+
+            rows = cursor.fetchall()
+
+    for grouping, label, customers, recurrent, invoices, sales in rows:
+        customer_count = int(customers)
+        invoice_count = int(invoices)
+        total_sales = float(sales)
+
+        item = {
+            "customerCount": customer_count,
+            "invoiceCount": invoice_count,
+            "sales": total_sales,
+        }
+
+        if grouping == "summary":
+            recurrent_count = int(recurrent)
+
+            result["summary"] = {
+                **item,
+                "recurrentCount": recurrent_count,
+                "recurrenceRate": round(recurrent_count / customer_count * 100, 2)
+                if customer_count
+                else 0,
+                "averageFrequency": round(invoice_count / customer_count, 2)
+                if customer_count
+                else 0,
+                "averageTicket": round(total_sales / invoice_count, 2)
+                if invoice_count
+                else 0,
+                "averageSpend": round(total_sales / customer_count, 2)
+                if customer_count
+                else 0,
+            }
+
+        elif grouping == "frequency":
+            item["segment"] = label
+            result["frequency"].append(item)
+
+        elif grouping == "monthly":
+            item["month"] = label
+            result["monthly"].append(item)
+
+        elif grouping == "city":
+            item["city"] = label
+            result["cities"].append(item)
+
+        else:
+            raise RuntimeError("Unexpected customer grouping")
+
+    if result["summary"] is None:
+        raise RuntimeError("Customer summary unavailable")
+
+    result["cities"].sort(key=lambda item: (-item["customerCount"], item["city"]))
+
+    return result

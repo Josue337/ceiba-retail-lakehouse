@@ -82,3 +82,38 @@ export interface MunicipalityAnalytics {
   invoiceCount: number;
   storeCount: number;
 }
+
+export interface CustomerMetric {
+  customerCount: number;
+  invoiceCount: number;
+  sales: number;
+}
+
+export interface CustomerSummary extends CustomerMetric {
+  recurrentCount: number;
+  recurrenceRate: number;
+  averageFrequency: number;
+  averageTicket: number;
+  averageSpend: number;
+}
+
+export type CustomerSegment = "1" | "2-3" | "4-6" | "7+";
+
+export interface CustomerFrequency extends CustomerMetric {
+  segment: CustomerSegment;
+}
+
+export interface MonthlyCustomers extends CustomerMetric {
+  month: string;
+}
+
+export interface CityCustomers extends CustomerMetric {
+  city: string;
+}
+
+export interface CustomerAnalytics {
+  summary: CustomerSummary;
+  frequency: CustomerFrequency[];
+  monthly: MonthlyCustomers[];
+  cities: CityCustomers[];
+}
