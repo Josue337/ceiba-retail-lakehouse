@@ -51,6 +51,9 @@ def prepare_from_bronze(
     bucket,
     owner,
     historical_inventory,
+    *,
+    expected_references=None,
+    execution_id=None,
 ):
     if spark.conf.get("spark.sql.session.timeZone") != "UTC":
         raise ValueError("Spark session timezone must be UTC")
@@ -58,18 +61,36 @@ def prepare_from_bronze(
     if spark.conf.get("spark.sql.ansi.enabled") != "true":
         raise ValueError("Spark ANSI mode is required")
 
+    if expected_references is not None:
+        if set(expected_references) != {"01", "02"}:
+            raise ValueError("Incomplete incremental Bronze references")
+
+        if execution_id is None:
+            raise ValueError("Bound execution identity required")
+
     historical = read_historical(spark, historical_inventory)
 
     batches = {}
     materializations = {}
 
     for batch_id in ("lote_01", "lote_02"):
+        options = {}
+
+        if expected_references is not None:
+            number = batch_id.removeprefix("lote_")
+
+            options = {
+                "execution_id": execution_id,
+                "expected_reference": expected_references[number],
+            }
+
         staged = materialize_batch(
             s3,
             bronze_control,
             batch_id,
             bucket,
             owner,
+            **options,
         )
 
         materializations[batch_id] = staged

@@ -6,6 +6,7 @@ from operator import or_
 from pyspark.sql import functions as F
 
 from pipelines.silver.contracts import INVOICE_KEY, business_key
+from pipelines.silver.reconciliation import reconcile_invoice_batches
 
 FAMILY_TABLES = frozenset(
     {
@@ -142,6 +143,34 @@ def validate_family_candidates(silver):
             "left_anti",
         ),
         "Unexpected accepted reconciliation",
+    )
+
+    independently_reconciled = reconcile_invoice_batches(
+        tables["factura"],
+        tables["detalle_factura"],
+        tables["pago_factura"],
+    )
+
+    independent_validity = F.coalesce(
+        (~F.col("missing_details"))
+        & (~F.col("missing_payments"))
+        & (F.col("detail_difference") == 0)
+        & (F.col("payment_difference") == 0),
+        F.lit(False),
+    )
+
+    require_empty(
+        independently_reconciled.filter(~independent_validity),
+        "Independent monetary reconciliation failed",
+    )
+
+    require_empty(
+        parents.join(
+            independently_reconciled.select(*batch_keys),
+            batch_keys,
+            "left_anti",
+        ),
+        "Missing independent reconciliation",
     )
 
     return {

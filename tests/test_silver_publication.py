@@ -6,7 +6,6 @@ pytest.importorskip("pyspark")
 
 from pyspark.sql import SparkSession  # noqa: E402
 
-from pipelines.silver.contracts import business_key  # noqa: E402
 from pipelines.silver.publication import (  # noqa: E402
     validate_family_candidates,
 )
@@ -31,20 +30,81 @@ def spark():
 
 
 def make_table(spark, table, batch="01"):
-    keys = list(business_key(table))
+    import json
 
-    values = {
-        "cod_tienda": "TEST01",
-        "prefijo": "FV",
-        "numero": 1,
-    }
+    from pyspark.sql import functions as F
 
-    row = tuple(values.get(key, 1) for key in keys)
-
-    return spark.createDataFrame(
-        [(*row, batch)],
-        [*keys, "_lote"],
+    from pipelines.bronze.historical import CONTRACTS
+    from pipelines.bronze.incremental_distributed import read_jsonl_bytes
+    from pipelines.bronze.incremental_transform import transform_table
+    from pipelines.bronze.lote_02 import (
+        SALES_SCHEMA,
+        camel,
+        flatten_child,
+        flatten_invoice,
     )
+
+    invoice = {camel(field["name"]): None for field in CONTRACTS["factura"]["fields"]}
+
+    invoice.update(
+        {
+            "codTienda": "TEST01",
+            "prefijo": "FV",
+            "numero": "1",
+            "fechaHora": "2026-08-01T12:00:00Z",
+            "numCaja": "1",
+            "codCanal": "001",
+            "subtotal": "100000.25",
+            "descuento": "0.00",
+            "iva": "0.00",
+            "total": "100000.25",
+            "estado": "E",
+            "updatedAt": "2026-08-01T12:00:00Z",
+            "detalle": [
+                {
+                    "linea": "1",
+                    "sku": "SKU001",
+                    "cantidad": "1.000",
+                    "precioUnitario": "100000.25",
+                    "descuentoLinea": None,
+                    "ivaLinea": "0.00",
+                    "totalLinea": "100000.25",
+                }
+            ],
+            "pagos": [
+                {
+                    "secuencia": "1",
+                    "codMedioPago": "001",
+                    "valor": "100000.25",
+                    "franquicia": None,
+                    "cuotas": None,
+                    "numAutorizacion": None,
+                }
+            ],
+        }
+    )
+
+    content = (json.dumps(invoice) + "\\n").encode("utf-8")
+    raw = read_jsonl_bytes(spark, content, SALES_SCHEMA)
+
+    if table == "factura":
+        flattened = flatten_invoice(raw)
+    else:
+        field = {
+            "detalle_factura": "detalle",
+            "pago_factura": "pagos",
+        }[table]
+
+        flattened = flatten_child(raw, table, field)
+
+    result = transform_table(
+        flattened,
+        table,
+        "02",
+        "2026-12-02T03:00:00+00:00",
+    )
+
+    return result.withColumn("_lote", F.lit(batch))
 
 
 @pytest.fixture
@@ -202,5 +262,39 @@ def test_unauthorized_batch(silver, spark):
     with pytest.raises(
         ValueError,
         match="Unauthorized source batch",
+    ):
+        validate_family_candidates(silver)
+
+
+@pytest.mark.parametrize(
+    ("table", "column"),
+    [
+        ("detalle_factura", "total_linea"),
+        ("pago_factura", "valor"),
+    ],
+)
+def test_independent_reconciliation_rejects_one_cent(
+    silver,
+    table,
+    column,
+):
+    from decimal import Decimal
+
+    from pyspark.sql import functions as F
+
+    tables = silver["family_selection"]["candidate_tables"]
+
+    frame = tables[table]
+
+    original_type = frame.schema[column].dataType
+
+    tables[table] = frame.withColumn(
+        column,
+        (F.col(column) + F.lit(Decimal("0.01"))).cast(original_type),
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Independent monetary reconciliation failed",
     ):
         validate_family_candidates(silver)
