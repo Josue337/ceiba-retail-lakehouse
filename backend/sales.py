@@ -159,3 +159,65 @@ def get_sales_temporal(filters):
         result[granularity].append(item)
 
     return result
+
+
+def get_sales_geography(filters):
+    """Return geographic sales indicators by store."""
+    with connect_database() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    store_id,
+                    store_name,
+                    municipality_code,
+                    city,
+                    department,
+                    region,
+                    store_format,
+                    latitude,
+                    longitude,
+                    area_m2,
+                    sales,
+                    invoice_count,
+                    average_ticket,
+                    sales_per_m2
+                FROM dw.sales_geography(
+                    %s::date,
+                    %s::date,
+                    %s::text,
+                    %s::text
+                )
+                ORDER BY sales DESC, store_id
+                """,
+                filters,
+            )
+
+            rows = cursor.fetchall()
+
+    def optional_number(value):
+        return float(value) if value is not None else None
+
+    stores = []
+
+    for row in rows:
+        stores.append(
+            {
+                "storeId": row[0],
+                "storeName": row[1],
+                "municipalityCode": row[2],
+                "city": row[3],
+                "department": row[4],
+                "region": row[5],
+                "storeFormat": row[6],
+                "latitude": optional_number(row[7]),
+                "longitude": optional_number(row[8]),
+                "areaM2": optional_number(row[9]),
+                "sales": float(row[10]),
+                "invoiceCount": int(row[11]),
+                "averageTicket": float(row[12]),
+                "salesPerM2": optional_number(row[13]),
+            }
+        )
+
+    return {"stores": stores}

@@ -4,6 +4,7 @@ import logging
 
 from backend.responses import json_response
 from backend.sales import (
+    get_sales_geography,
     get_sales_summary,
     get_sales_temporal,
     parse_filters,
@@ -29,6 +30,7 @@ def lambda_handler(event, context):
     sales_routes = {
         "/sales/summary": get_sales_summary,
         "/sales/temporal": get_sales_temporal,
+        "/sales/geography": get_sales_geography,
     }
 
     if method == "GET" and path in sales_routes:

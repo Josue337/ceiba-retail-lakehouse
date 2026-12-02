@@ -50,3 +50,35 @@ export interface TemporalAnalytics {
   hourly: HourlySales[];
   heatmap: HeatmapSales[];
 }
+
+export interface StoreAnalytics {
+  storeId: string;
+  storeName: string;
+  municipalityCode: string;
+  city: string | null;
+  department: string | null;
+  region: string | null;
+  storeFormat: string;
+  latitude: number | null;
+  longitude: number | null;
+  areaM2: number | null;
+  sales: number;
+  invoiceCount: number;
+  averageTicket: number;
+  salesPerM2: number | null;
+}
+
+export interface GeographicAnalytics {
+  stores: StoreAnalytics[];
+}
+
+export interface MunicipalityAnalytics {
+  municipalityCode: string;
+  city: string | null;
+  department: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  sales: number;
+  invoiceCount: number;
+  storeCount: number;
+}
