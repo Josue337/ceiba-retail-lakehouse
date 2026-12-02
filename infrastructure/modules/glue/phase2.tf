@@ -34,6 +34,7 @@ resource "aws_glue_job" "phase2" {
 
   non_overridable_arguments = merge(
     each.key == "bronze-incremental" ? var.bronze_incremental_arguments : {},
+    lookup(var.silver_gold_arguments, each.key, {}),
     {
       "--scriptLocation"      = "s3://${var.bucket_name}/${each.value.script_key}"
       "--job-language"        = "python"

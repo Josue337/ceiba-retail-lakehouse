@@ -43,6 +43,13 @@ variable "budget_alert_email" {
   }
 }
 
+variable "silver_gold_control_enabled" {
+  description = "Explicitly provision the independent Silver and Gold publication control tables."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "phase2_glue_jobs" {
   description = "Opt-in Glue jobs and their approved artifacts, runtime arguments and capacity."
   type = map(object({
@@ -55,6 +62,14 @@ variable "phase2_glue_jobs" {
     worker_type     = optional(string, "G.1X")
     workers         = optional(number, 2)
     timeout_minutes = optional(number, 15)
+    artifact_approval = optional(object({
+      script_version_id = string
+      script_sha256     = string
+      zip_version_id    = string
+      zip_sha256        = string
+    }))
+    historical_inventory_key = optional(string)
+    hmac_secret_version_id   = optional(string)
   }))
   default = {}
 
@@ -94,35 +109,55 @@ variable "phase2_glue_jobs" {
   }
 
   validation {
+    condition     = var.phase2_glue_jobs == null ? true : alltrue([for job in values(var.phase2_glue_jobs) : job.role_arn == null if job != null])
+    error_message = "Phase 2 jobs use dedicated Terraform-managed execution roles. Omit role_arn."
+  }
+
+  validation {
     condition = var.phase2_glue_jobs == null ? true : alltrue([
-      for name, job in var.phase2_glue_jobs : name == "bronze-incremental" ? job.role_arn == null : (
-        job.role_arn == null ? !job.enabled : (
-          can(regex("^arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/([!-~]{1,510}/)?[A-Za-z0-9_+=,.@-]{1,64}$", job.role_arn)) &&
-          !contains([
-            lower(module.security.glue_role_name),
-            lower(local.bronze_incremental_role_name)
-          ], lower(basename(job.role_arn)))
+      for name, job in var.phase2_glue_jobs : !job.enabled || name == "bronze-incremental" ? true : (
+        var.silver_gold_control_enabled &&
+        try(
+          can(regex("^[0-9a-f]{40}$", basename(dirname(job.script_key)))) &&
+          alltrue([
+            for id in [job.artifact_approval.script_version_id, job.artifact_approval.zip_version_id] :
+            can(regex("^[^[:space:][:cntrl:]]+$", id)) && length(id) <= 1024 && id != "null"
+          ]) &&
+          alltrue([
+            for digest in [job.artifact_approval.script_sha256, job.artifact_approval.zip_sha256] :
+            can(regex("^[0-9a-f]{64}$", digest))
+          ]), false
         )
-      )
-      if job != null
+      ) if job != null
     ])
-    error_message = "Bronze incremental uses its managed role. A Silver or Gold execution role must be a valid IAM role ARN in the deployment account and distinct from both Bronze roles."
-  }
-
-  validation {
-    condition     = var.phase2_glue_jobs == null ? true : alltrue([for name, job in var.phase2_glue_jobs : name == "bronze-incremental" || !job.enabled if job != null])
-    error_message = "Silver and Gold must stay disabled until their execution roles, job arguments and data contracts are reviewed."
+    error_message = "Silver and Gold require enabled control tables and approved script/ZIP versions and SHA-256 values under the same full Git revision."
   }
 
   validation {
     condition = var.phase2_glue_jobs == null ? true : alltrue([
-      for job in values(var.phase2_glue_jobs) :
+      for name, job in var.phase2_glue_jobs : (
+        (name == "silver" ? (
+          !job.enabled || can(regex("^bronze/manifests/historical/[A-Za-z0-9_-][A-Za-z0-9_.-]*[.]json$", job.historical_inventory_key))
+        ) : job.historical_inventory_key == null) &&
+        (name == "gold" ? (
+          !job.enabled || can(regex("^[A-Za-z0-9_-]{32,64}$", job.hmac_secret_version_id))
+        ) : job.hmac_secret_version_id == null) &&
+        (name != "bronze-incremental" || job.artifact_approval == null)
+      ) if job != null
+    ])
+    error_message = "Enabled Silver requires a historical inventory key under bronze/manifests/historical/. Enabled Gold requires an approved HMAC VersionId. Keep stage-specific inputs on their own job."
+  }
+
+  validation {
+    condition = var.phase2_glue_jobs == null ? true : alltrue([
+      for name, job in var.phase2_glue_jobs :
       job.worker_type == "G.1X" && job.workers == 2 &&
       job.timeout_minutes >= 1 && job.timeout_minutes <= 15 &&
-      floor(job.timeout_minutes) == job.timeout_minutes
+      floor(job.timeout_minutes) == job.timeout_minutes &&
+      (name == "bronze-incremental" || job.timeout_minutes == 15)
       if job != null
     ])
-    error_message = "Phase 2 jobs require G.1X, exactly two workers and an integer timeout from 1 to 15 minutes."
+    error_message = "Phase 2 jobs require two G.1X workers. Timeout must be 15 minutes for Silver and Gold, or an integer from 1 to 15 for Bronze incremental."
   }
 
   validation {

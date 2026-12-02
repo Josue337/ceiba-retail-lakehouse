@@ -63,7 +63,66 @@ data "aws_iam_policy_document" "bronze_incremental" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values   = [for prefix in local.incremental_data_prefixes : "${prefix}/*"]
+      # Cover EMRFS table directory probes that may omit the trailing slash.
+      values = concat(
+        local.incremental_table_paths,
+        [for prefix in local.incremental_data_prefixes : "${prefix}/*"]
+      )
+    }
+  }
+
+  statement {
+    sid       = "ProbeBronzeOutputAncestors"
+    actions   = ["s3:ListBucket"]
+    resources = [var.bucket_arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "s3:delimiter"
+      values   = ["/"]
+    }
+
+    condition {
+      test     = "NumericEquals"
+      variable = "s3:max-keys"
+      values   = ["1"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "s3:prefix"
+      values = [
+        "bronze/",
+        "bronze/incremental/",
+        "bronze/incremental/lote=01/",
+        "bronze/incremental/lote=02/",
+        "bronze/incremental/lote=01/runs/",
+        "bronze/incremental/lote=02/runs/",
+      ]
+    }
+  }
+
+  statement {
+    sid       = "ProbeBronzeOutputRunAncestors"
+    actions   = ["s3:ListBucket"]
+    resources = [var.bucket_arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "s3:delimiter"
+      values   = ["/"]
+    }
+
+    condition {
+      test     = "NumericEquals"
+      variable = "s3:max-keys"
+      values   = ["1"]
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = [for run in local.incremental_run_patterns : "${run}/"]
     }
   }
 

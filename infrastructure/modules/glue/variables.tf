@@ -38,3 +38,9 @@ variable "bronze_incremental_arguments" {
   type        = map(string)
   default     = {}
 }
+
+variable "silver_gold_arguments" {
+  description = "Environment and artifact arguments fixed for each enabled Silver or Gold job."
+  type        = map(map(string))
+  default     = {}
+}

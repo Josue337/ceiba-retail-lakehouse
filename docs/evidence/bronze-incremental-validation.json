@@ -1,0 +1,90 @@
+{
+  "schema_version": "1.0.0",
+  "stage": "bronze",
+  "status": "PASS",
+  "artifact_revision": "7938a831ad720a703af75a5f2a000fc5896511a5",
+  "historical_rows": 3872647,
+  "incremental_rows": 471591,
+  "combined_rows": 4344238,
+  "incremental_files": 32,
+  "successful_dpu_seconds": 544.0,
+  "estimated_successful_compute_usd": 0.066489,
+  "batches": [
+    {
+      "batch_id": "lote_01",
+      "status": "PASS",
+      "glue_state": "SUCCEEDED",
+      "job_run_id": "jr_bb33c869d2f4a2b876a4369470f8f79b004d683fd724d06e649405ccfdfacaaf",
+      "execution_id": "1fb202cde84a4da5ad02364b6fb892cf",
+      "execution_seconds": 113,
+      "dpu_seconds": 227.0,
+      "publication_status": "PUBLISHED",
+      "attempt": 3,
+      "published_at": "2026-12-02T04:10:18.378535+00:00",
+      "manifest_key": "bronze/incremental/lote=01/runs/1fb202cde84a4da5ad02364b6fb892cf/_published.json",
+      "manifest_version_id": "kygrTyIq.ncJAndwPvnxJievwJDm1QZA",
+      "manifest_sha256": "d32ebd567dd205fdcfa5679e54f4a66d736bec1c32edc0dbef5dd1140a946926",
+      "tables": {
+        "cliente": {
+          "rows": 2628,
+          "files": 4,
+          "bytes": 366819
+        },
+        "factura": {
+          "rows": 40419,
+          "files": 4,
+          "bytes": 8484109
+        },
+        "detalle_factura": {
+          "rows": 151280,
+          "files": 4,
+          "bytes": 11683949
+        },
+        "pago_factura": {
+          "rows": 41952,
+          "files": 4,
+          "bytes": 3341031
+        }
+      },
+      "total_rows": 236279
+    },
+    {
+      "batch_id": "lote_02",
+      "status": "PASS",
+      "glue_state": "SUCCEEDED",
+      "job_run_id": "jr_b3b4124cf359c331103aa62edbed58539369ff99bf3c0a7230e7f8f12b2d35c8",
+      "execution_id": "2312624dea264d3ea310f6e8cf762068",
+      "execution_seconds": 158,
+      "dpu_seconds": 317.0,
+      "publication_status": "PUBLISHED",
+      "attempt": 1,
+      "published_at": "2026-12-02T04:18:06.186129+00:00",
+      "manifest_key": "bronze/incremental/lote=02/runs/2312624dea264d3ea310f6e8cf762068/_published.json",
+      "manifest_version_id": "pydg7zR0aAMV4SgwckoEkRMIQo7iD15E",
+      "manifest_sha256": "9be57f77eabd33df1a8c04813e9899b6dd4802cfd9d59313af4993a4b7a35f56",
+      "tables": {
+        "cliente": {
+          "rows": 2622,
+          "files": 4,
+          "bytes": 369275
+        },
+        "factura": {
+          "rows": 40210,
+          "files": 4,
+          "bytes": 8474025
+        },
+        "detalle_factura": {
+          "rows": 150755,
+          "files": 4,
+          "bytes": 11872649
+        },
+        "pago_factura": {
+          "rows": 41725,
+          "files": 4,
+          "bytes": 3383397
+        }
+      },
+      "total_rows": 235312
+    }
+  ]
+}

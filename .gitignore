@@ -278,3 +278,9 @@ yarn-error.log*
 # Operating systems
 .DS_Store
 Thumbs.db
+
+# Versioned Bronze incremental activation configuration
+!/infrastructure/bronze-incremental.auto.tfvars
+
+# Versioned Silver and Gold control activation
+!/infrastructure/silver-gold-controls.auto.tfvars

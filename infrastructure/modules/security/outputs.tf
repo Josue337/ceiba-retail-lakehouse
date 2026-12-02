@@ -36,6 +36,11 @@ output "neon_dw_api_secret_arn" {
   value       = aws_secretsmanager_secret.neon_dw_api.arn
 }
 
+output "customer_hmac_secret_arn" {
+  description = "Customer HMAC secret ARN. Gold access is not granted by this module."
+  value       = aws_secretsmanager_secret.customer_hmac.arn
+}
+
 output "bronze_incremental_role_arn" {
   description = "Execution role ARN when incremental Bronze is enabled."
   value       = one(aws_iam_role.bronze_incremental[*].arn)
