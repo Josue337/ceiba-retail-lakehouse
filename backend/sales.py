@@ -99,3 +99,63 @@ def get_sales_summary(filters):
         "averageTicket": float(row[2]),
         "customerCount": int(row[3]),
     }
+
+
+def get_sales_temporal(filters):
+    """Return aggregated temporal sales indicators."""
+    result = {
+        "daily": [],
+        "monthly": [],
+        "hourly": [],
+        "heatmap": [],
+    }
+
+    with connect_database() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    granularity,
+                    period,
+                    weekday,
+                    hour,
+                    sales,
+                    invoice_count
+                FROM dw.sales_temporal(
+                    %s::date,
+                    %s::date,
+                    %s::text,
+                    %s::text
+                )
+                ORDER BY granularity, period, weekday, hour
+                """,
+                filters,
+            )
+
+            rows = cursor.fetchall()
+
+    for granularity, period, weekday, hour, sales, count in rows:
+        item = {
+            "sales": float(sales),
+            "invoiceCount": int(count),
+        }
+
+        if granularity == "daily":
+            item["date"] = period
+
+        elif granularity == "monthly":
+            item["month"] = period
+
+        elif granularity == "hourly":
+            item["hour"] = hour
+
+        elif granularity == "heatmap":
+            item["weekday"] = weekday
+            item["hour"] = hour
+
+        else:
+            raise RuntimeError("Unexpected temporal grouping")
+
+        result[granularity].append(item)
+
+    return result

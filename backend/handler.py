@@ -3,7 +3,11 @@
 import logging
 
 from backend.responses import json_response
-from backend.sales import get_sales_summary, parse_filters
+from backend.sales import (
+    get_sales_summary,
+    get_sales_temporal,
+    parse_filters,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +26,12 @@ def lambda_handler(event, context):
             },
         )
 
-    if method == "GET" and path == "/sales/summary":
+    sales_routes = {
+        "/sales/summary": get_sales_summary,
+        "/sales/temporal": get_sales_temporal,
+    }
+
+    if method == "GET" and path in sales_routes:
         try:
             filters = parse_filters(event.get("queryStringParameters"))
         except ValueError:
@@ -34,11 +43,11 @@ def lambda_handler(event, context):
         try:
             return json_response(
                 200,
-                get_sales_summary(filters),
+                sales_routes[path](filters),
             )
         except Exception as exc:
             logger.error(
-                "Sales summary unavailable: %s",
+                "Sales analytics unavailable: %s",
                 type(exc).__name__,
             )
 

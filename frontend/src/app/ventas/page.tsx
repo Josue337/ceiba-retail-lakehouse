@@ -1,86 +1,135 @@
 "use client";
 
-import { useMemo } from "react";
-import { Clock, CalendarDays } from "lucide-react";
-
 import ChartPanel from "@/components/dashboard/chart-panel";
 import AnalyticsChart from "@/components/dashboard/analytics-chart";
-
 import { useDashboard } from "@/components/layout/dashboard-provider";
 import { useTheme } from "@/hooks/use-theme";
-import { mockSales } from "@/data/mock-sales";
-import { filterSales } from "@/lib/sales-analytics";
-
+import { useTemporalAnalytics } from "@/hooks/use-temporal-analytics";
 import type { EChartsOption } from "echarts";
+
+const currency = new Intl.NumberFormat("es-CO", {
+  style: "currency",
+  currency: "COP",
+  maximumFractionDigits: 0,
+});
+
+const compact = new Intl.NumberFormat("es-CO", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+const weekdays = [
+  "Lunes",
+  "Martes",
+  "Miércoles",
+  "Jueves",
+  "Viernes",
+  "Sábado",
+  "Domingo",
+];
+
+const hours = Array.from(
+  { length: 24 },
+  (_, hour) => `${String(hour).padStart(2, "0")}:00`
+);
 
 export default function SalesPage() {
   const { filters } = useDashboard();
   const { colors } = useTheme();
 
-  const { daily, monthly } = useMemo(() => {
-    const sales = filterSales(mockSales, filters);
+  const {
+    data,
+    isPending,
+    isError,
+    invalidRange,
+    refetch,
+  } = useTemporalAnalytics(filters);
 
-    const days = new Map<string, number>();
-    const months = new Map<string, number>();
+  if (invalidRange) {
+    return (
+      <ChartPanel title="Rango de fechas inválido">
+        Revisa las fechas seleccionadas.
+      </ChartPanel>
+    );
+  }
 
-    for (const sale of sales) {
-      const day = sale.date.slice(0, 10);
-      const month = sale.date.slice(0, 7);
+  if (isPending) {
+    return (
+      <ChartPanel title="Consultando Data Warehouse">
+        <div
+          className="animate-pulse py-20 text-center"
+          role="status"
+        >
+          Cargando análisis comercial...
+        </div>
+      </ChartPanel>
+    );
+  }
 
-      days.set(day, (days.get(day) ?? 0) + sale.amount);
+  if (isError || !data) {
+    return (
+      <ChartPanel title="Análisis no disponible">
+        <p role="alert" style={{ color: colors.red }}>
+          No fue posible consultar las ventas.
+        </p>
 
-      months.set(
-        month,
-        (months.get(month) ?? 0) + sale.amount
-      );
-    }
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="mt-4 rounded-lg border px-4 py-2"
+          style={{ borderColor: colors.border }}
+        >
+          Reintentar
+        </button>
+      </ChartPanel>
+    );
+  }
 
-    return {
-      daily: [...days.entries()].sort(
-        (a, b) => a[0].localeCompare(b[0])
-      ),
-      monthly: [...months.entries()].sort(
-        (a, b) => a[0].localeCompare(b[0])
-      ),
-    };
-  }, [filters]);
+  if (data.daily.length === 0) {
+    return (
+      <ChartPanel title="Sin resultados">
+        No existen facturas para los filtros seleccionados.
+      </ChartPanel>
+    );
+  }
 
   function chartOption(
-    data: [string, number][],
+    labels: string[],
+    values: number[],
     type: "line" | "bar",
     color: string
   ): EChartsOption {
     return {
       color: [color],
+
       tooltip: {
         trigger: "axis",
         valueFormatter: (value) =>
-          new Intl.NumberFormat("es-CO", {
-            style: "currency",
-            currency: "COP",
-            maximumFractionDigits: 0,
-          }).format(Number(value)),
+          currency.format(Number(value)),
       },
+
       grid: {
-        left: 15,
+        left: 20,
         right: 20,
         top: 25,
         bottom: 50,
         containLabel: true,
       },
+
       xAxis: {
         type: "category",
-        data: data.map(([label]) => label),
+        data: labels,
         axisLabel: {
           color: colors.text,
         },
       },
+
       yAxis: {
         type: "value",
         axisLabel: {
           color: colors.text,
           formatter: (value: number) =>
-            `$${(value / 1000000).toFixed(1)}M`,
+            `$${compact.format(value)}`,
         },
         splitLine: {
           lineStyle: {
@@ -89,35 +138,35 @@ export default function SalesPage() {
           },
         },
       },
-      dataZoom: [
-        {
-          type: "inside",
-        },
-        {
-          type: "slider",
-          height: 15,
-          bottom: 5,
-        },
-      ],
+
+      dataZoom: labels.length > 12
+        ? [
+            { type: "inside" },
+            {
+              type: "slider",
+              height: 15,
+              bottom: 5,
+            },
+          ]
+        : [],
+
       series:
         type === "line"
           ? [
               {
                 name: "Ventas",
                 type: "line",
-                smooth: true,
-                showSymbol: false,
-                data: data.map(([, value]) => value),
-                areaStyle: {
-                  opacity: 0.15,
-                },
+                showSymbol: values.length < 40,
+                symbolSize: 8,
+                data: values,
+                areaStyle: { opacity: 0.15 },
               },
             ]
           : [
               {
                 name: "Ventas",
                 type: "bar",
-                data: data.map(([, value]) => value),
+                data: values,
                 itemStyle: {
                   borderRadius: [5, 5, 0, 0],
                 },
@@ -126,72 +175,193 @@ export default function SalesPage() {
     };
   }
 
+  const hourlyMap = new Map(
+    data.hourly.map((item) => [
+      item.hour,
+      item.sales,
+    ])
+  );
+
+  const hourlyValues = hours.map(
+    (_, hour) => hourlyMap.get(hour) ?? 0
+  );
+
+  const heatmapMap = new Map(
+    data.heatmap.map((item) => [
+      `${item.weekday}-${item.hour}`,
+      item.sales,
+    ])
+  );
+
+  const heatmapValues = weekdays.flatMap(
+    (_, day) =>
+      hours.map((_, hour) => [
+        hour,
+        day,
+        heatmapMap.get(`${day + 1}-${hour}`) ?? 0,
+      ])
+  );
+
+  const minimum = Math.min(
+    0,
+    ...heatmapValues.map((item) => item[2])
+  );
+
+  const maximum = Math.max(
+    1,
+    ...heatmapValues.map((item) => item[2])
+  );
+
+  const heatmapOption: EChartsOption = {
+    tooltip: {
+      position: "top",
+      formatter: (params) => {
+        if (Array.isArray(params)) return "";
+
+        const value = params.value;
+
+        if (!Array.isArray(value)) return "";
+
+        const hour = Number(value[0]);
+        const day = Number(value[1]);
+        const sales = Number(value[2]);
+
+        return `${weekdays[day]} · ${hours[hour]}<br/>${currency.format(sales)}`;
+      },
+    },
+
+    grid: {
+      left: 20,
+      right: 20,
+      top: 15,
+      bottom: 70,
+      containLabel: true,
+    },
+
+    xAxis: {
+      type: "category",
+      data: hours,
+      axisLabel: {
+        color: colors.text,
+        interval: 2,
+      },
+      splitArea: { show: true },
+    },
+
+    yAxis: {
+      type: "category",
+      data: weekdays,
+      inverse: true,
+      axisLabel: {
+        color: colors.text,
+      },
+      splitArea: { show: true },
+    },
+
+    visualMap: {
+      min: minimum,
+      max: maximum,
+      calculable: true,
+      orient: "horizontal",
+      left: "center",
+      bottom: 5,
+      textStyle: { color: colors.text },
+      inRange: {
+        color: [
+          colors.panel,
+          "#b45309",
+          "#f59e0b",
+          "#fde047",
+        ],
+      },
+    },
+
+    series: [
+      {
+        name: "Ventas COP",
+        type: "heatmap",
+        data: heatmapValues,
+        itemStyle: {
+          borderColor: colors.border,
+          borderWidth: 1,
+        },
+        emphasis: {
+          itemStyle: {
+            shadowBlur: 8,
+          },
+        },
+      },
+    ],
+  };
+
   return (
     <div className="space-y-6">
-      <p className="text-sm opacity-70">
-        Análisis temporal · Datos simulados de demostración
-      </p>
+      <div>
+        <h2
+          className="text-2xl font-bold"
+          style={{ color: colors.heading }}
+        >
+          Comportamiento comercial
+        </h2>
+
+        <p className="mt-2 text-sm opacity-70">
+          Fuente: API del Data Warehouse · COP
+        </p>
+      </div>
 
       <ChartPanel
         title="Ventas por día"
-        description="Evolución diaria de ingresos en COP."
+        description="Evolución diaria de ventas registradas."
       >
         <AnalyticsChart
-          option={chartOption(daily, "line", colors.accent)}
-          height={360}
+          option={chartOption(
+            data.daily.map((item) => item.date),
+            data.daily.map((item) => item.sales),
+            "line",
+            colors.accent
+          )}
+          height={380}
         />
       </ChartPanel>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <ChartPanel
           title="Ventas mensuales"
-          description="Comparación de ingresos por mes."
+          description="Comparación por mes."
         >
           <AnalyticsChart
-            option={chartOption(monthly, "bar", colors.blue)}
+            option={chartOption(
+              data.monthly.map((item) => item.month),
+              data.monthly.map((item) => item.sales),
+              "bar",
+              colors.blue
+            )}
           />
         </ChartPanel>
 
         <ChartPanel
           title="Ventas por hora"
-          description="Distribución comercial durante las 24 horas."
+          description="Distribución de ventas en las 24 horas."
         >
-          <div className="flex h-80 flex-col items-center justify-center gap-3 text-center">
-            <Clock
-              size={40}
-              style={{ color: colors.accent }}
-            />
-
-            <p className="font-medium">
-              Pendiente de conexión con Gold
-            </p>
-
-            <p className="max-w-xs text-sm opacity-60">
-              Esta visualización utilizará la hora real
-              de facturación del Data Warehouse.
-            </p>
-          </div>
+          <AnalyticsChart
+            option={chartOption(
+              hours,
+              hourlyValues,
+              "bar",
+              colors.green
+            )}
+          />
         </ChartPanel>
       </div>
 
       <ChartPanel
         title="Mapa de calor temporal"
-        description="Actividad comercial por día de la semana y hora."
+        description="Ventas acumuladas por día de la semana y hora."
       >
-        <div className="flex h-56 flex-col items-center justify-center gap-3 text-center">
-          <CalendarDays
-            size={40}
-            style={{ color: colors.accent }}
-          />
-
-          <p className="font-medium">
-            Matriz de actividad 7 × 24
-          </p>
-
-          <p className="text-sm opacity-60">
-            Pendiente del endpoint de actividad temporal.
-          </p>
-        </div>
+        <AnalyticsChart
+          option={heatmapOption}
+          height={380}
+        />
       </ChartPanel>
     </div>
   );
