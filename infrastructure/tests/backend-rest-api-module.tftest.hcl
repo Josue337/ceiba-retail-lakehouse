@@ -171,3 +171,26 @@ run "optional_access_logs" {
     error_message = "Access logging must be independent of the analytics opt-in."
   }
 }
+
+run "d22_summary_is_the_only_analytical_route" {
+  command = plan
+
+  module {
+    source = "./modules/api-gateway"
+  }
+
+  variables {
+    analytical_routes_enabled = true
+    summary_only              = true
+  }
+
+  assert {
+    condition = (
+      toset(keys(aws_lambda_permission.route)) == toset(["/health", "/sales/summary"]) &&
+      toset(keys(jsondecode(aws_api_gateway_rest_api.this.body).paths)) == toset(["/health", "/sales/summary"]) &&
+      jsonencode(jsondecode(aws_api_gateway_rest_api.this.body).paths["/sales/summary"].get.security) == "[{\"sigv4\":[]}]" &&
+      endswith(aws_lambda_permission.route["/sales/summary"].source_arn, "/dev/GET/sales/summary")
+    )
+    error_message = "D22 must expose only the IAM-protected GET sales summary alongside health."
+  }
+}

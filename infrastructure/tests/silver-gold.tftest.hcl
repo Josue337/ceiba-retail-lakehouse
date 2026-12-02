@@ -17,6 +17,8 @@ variables {
   silver_operations_enabled   = false
   silver_release_versions     = null
   silver_candidate_revision   = null
+  gold_operations_enabled     = false
+  gold_release                = null
 }
 
 run "disabled_by_default" {
@@ -208,24 +210,58 @@ run "managed_roles_and_scoped_policies" {
         script_key = "artifacts/bronze-incremental/approved/job.py"
         zip_key    = "artifacts/bronze-incremental/approved/library.zip"
       }
-      gold = {
-        enabled                     = true
-        script_key                  = "artifacts/gold/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/job.py"
-        zip_key                     = "artifacts/gold/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/library.zip"
-        hmac_secret_version_id      = "01234567890123456789012345678901"
-        warehouse_secret_version_id = "01234567890123456789012345678902"
-        timestamp_basis             = "utc"
-        wheels_approval = {
-          version_id = "approved-wheels-version"
-          sha256     = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
-        }
-        artifact_approval = {
-          script_version_id = "test-script-version"
-          script_sha256     = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-          zip_version_id    = "test-zip-version"
-          zip_sha256        = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
-        }
+    }
+    gold_operations_enabled = true
+    gold_release = {
+      artifact_versions = {
+        "ceiba_gold_job.py"         = "script-version"
+        "ceiba_gold_lib.zip"        = "zip-version"
+        "ceiba_gold.gluewheels.zip" = "wheels-version"
+        "release.json"              = "release-version"
       }
+      hmac_secret_version_id      = "01234567890123456789012345678901"
+      warehouse_secret_version_id = "01234567890123456789012345678902"
+      timestamp_basis             = "utc"
+    }
+  }
+
+  override_data {
+    target          = data.aws_s3_object.gold_release["ceiba_gold_job.py"]
+    override_during = plan
+    values = {
+      version_id      = "script-version"
+      checksum_sha256 = "1fV/O7QMrsKqVV8U5+V2bTaqCpwak9cdHAZjtfQphhw="
+      content_length  = 139
+    }
+  }
+
+  override_data {
+    target          = data.aws_s3_object.gold_release["ceiba_gold_lib.zip"]
+    override_during = plan
+    values = {
+      version_id      = "zip-version"
+      checksum_sha256 = "LKJsdSU7PnaVzvt4ee5E31EulfTowH/ywZEqXdbOxXM="
+      content_length  = 100726
+    }
+  }
+
+  override_data {
+    target          = data.aws_s3_object.gold_release["ceiba_gold.gluewheels.zip"]
+    override_during = plan
+    values = {
+      version_id      = "wheels-version"
+      checksum_sha256 = "dSnBUvxKcDH2SCZ0u3GR8Ck8py8ljhZAmRagz8h2hkY="
+      content_length  = 4209588
+    }
+  }
+
+  override_data {
+    target          = data.aws_s3_object.gold_release["release.json"]
+    override_during = plan
+    values = {
+      version_id      = "release-version"
+      checksum_sha256 = "+i2yHUDicCgNkQBknTDqLNkRg12DD/OgqIZGdzCLA3g="
+      content_length  = 1085
     }
   }
 
@@ -405,9 +441,10 @@ run "managed_roles_and_scoped_policies" {
   assert {
     condition = (
       toset(one([for s in jsondecode(aws_iam_role_policy.silver_gold["gold"].policy).Statement : s.Resource if s.Sid == "ReadSilverPublicationVersions"])) == toset([
-        "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012/silver/runs/execution_id=????????????????????????????????/_published.json",
-        "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012/silver/runs/execution_id=????????????????????????????????/*.parquet",
+        "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012/silver/runs/execution_id=98d00fd8105c461c92fe94d9b12c1c1b/*.parquet",
       ]) &&
+      one([for s in jsondecode(aws_iam_role_policy.silver_gold["gold"].policy).Statement : s if s.Sid == "ReadCommittedSilverManifest"]).Condition.StringEquals["s3:VersionId"] == "MvNdKL.BUsxwEm5OYwAuoVFhbkCIObKT" &&
+      local.gold_release_jobs.gold.workers == 4 && local.gold_release_jobs.gold.timeout_minutes == 30 &&
       !strcontains(aws_iam_role_policy.silver_gold["gold"].policy, "/bronze/") &&
       contains(one([for s in jsondecode(aws_iam_role_policy.silver_gold["silver"].policy).Statement : s.Resource if s.Sid == "ReadIncrementalBronzeVersions"]), "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012/bronze/incremental/lote=01/runs/1fb202cde84a4da5ad02364b6fb892cf/_published.json") &&
       contains(one([for s in jsondecode(aws_iam_role_policy.silver_gold["silver"].policy).Statement : s.Resource if s.Sid == "ReadIncrementalBronzeVersions"]), "arn:aws:s3:::ceiba-retail-lakehouse-dev-123456789012/bronze/incremental/lote=02/runs/2312624dea264d3ea310f6e8cf762068/fuente=cliente/*.parquet") &&

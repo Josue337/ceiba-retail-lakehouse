@@ -18,3 +18,15 @@ variable "silver_protection" {
   })
   default = null
 }
+
+variable "gold_protection" {
+  description = "Protect the D22 release, approvals, job staging and receipts."
+  type = object({
+    artifact_keys      = list(string)
+    approval_key       = string
+    publisher_role_arn = string
+    approver_role_arn  = string
+    execution_role_arn = string
+  })
+  default = null
+}

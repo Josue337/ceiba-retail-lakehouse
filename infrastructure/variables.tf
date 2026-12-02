@@ -200,7 +200,7 @@ variable "phase2_glue_jobs" {
   validation {
     condition = var.phase2_glue_jobs == null ? true : alltrue([
       for name, job in var.phase2_glue_jobs : (
-        (name != "silver" || !job.enabled) &&
+        (name == "bronze-incremental" || !job.enabled) &&
         job.historical_inventory_key == null &&
         (name == "gold" ? (
           !job.enabled || can(regex("^[A-Za-z0-9_-]{32,64}$", job.hmac_secret_version_id))
@@ -219,7 +219,7 @@ variable "phase2_glue_jobs" {
         (name != "bronze-incremental" || job.artifact_approval == null)
       ) if job != null
     ])
-    error_message = "Activate Silver through silver_release_versions. Enabled Gold requires approved HMAC and warehouse VersionIds, a timestamp basis and approved wheels. Keep stage-specific inputs on their own job."
+    error_message = "Activate Silver through silver_release_versions and D22 Gold through gold_release. Keep stage-specific arguments on their own job."
   }
 
   validation {

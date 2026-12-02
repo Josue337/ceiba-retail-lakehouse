@@ -4,6 +4,7 @@ variable "backend_rest_api" {
     enabled                   = optional(bool, false)
     analytical_routes_enabled = optional(bool, false)
     access_logs_enabled       = optional(bool, false)
+    summary_only              = optional(bool, false)
   })
   default  = {}
   nullable = false
@@ -17,6 +18,11 @@ variable "backend_rest_api" {
     condition     = var.backend_rest_api.enabled || !(var.backend_rest_api.analytical_routes_enabled || var.backend_rest_api.access_logs_enabled)
     error_message = "Enable backend_rest_api before opting into analytical routes or access logs."
   }
+
+  validation {
+    condition     = !var.backend_rest_api.summary_only || (var.backend_rest_api.analytical_routes_enabled && var.backend_lambda.d22_release)
+    error_message = "Summary-only activation requires the analytical routes switch and D22 Lambda release."
+  }
 }
 
 module "backend_rest_api" {
@@ -28,6 +34,7 @@ module "backend_rest_api" {
   lambda_invoke_arn         = module.backend_lambda[count.index].deployment.invoke_arn
   analytical_routes_enabled = var.backend_rest_api.analytical_routes_enabled
   access_logs_enabled       = var.backend_rest_api.access_logs_enabled
+  summary_only              = var.backend_rest_api.summary_only
 }
 
 output "backend_rest_api" {

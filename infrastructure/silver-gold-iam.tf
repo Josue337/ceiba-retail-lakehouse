@@ -126,6 +126,16 @@ locals {
     },
   ]
 
+  gold_staging_path = "${local.silver_gold_temp.gold}/execution_id=${local.publication_run_id}"
+  gold_staging_directories = concat([
+    "artifacts", "artifacts/temp", local.silver_gold_temp.gold, local.gold_staging_path,
+    local.publication_runs.gold,
+    ], flatten([
+      for group in ["operational", "catalogs"] : [
+        "${local.gold_staging_path}/${group}", "${local.gold_staging_path}/${group}/*"
+      ]
+  ]))
+
   gold_iam = [
     {
       Sid       = "ReadSilverControl"
@@ -135,13 +145,36 @@ locals {
       Condition = local.own_control_keys.silver
     },
     {
-      Sid    = "ReadSilverPublicationVersions"
+      Sid       = "ReadCommittedSilverManifest"
+      Effect    = "Allow"
+      Action    = "s3:GetObjectVersion"
+      Resource  = "${local.lakehouse_arn}/${local.d22_release.silver.manifest_key}"
+      Condition = { StringEquals = { "s3:VersionId" = local.d22_release.silver.manifest_version_id } }
+    },
+    {
+      Sid      = "ReadSilverPublicationVersions"
+      Effect   = "Allow"
+      Action   = "s3:GetObjectVersion"
+      Resource = ["${local.lakehouse_arn}/${dirname(local.d22_release.silver.manifest_key)}/*.parquet"]
+    },
+    {
+      Sid    = "ReadGoldStagingDirectoryMarkers"
       Effect = "Allow"
-      Action = "s3:GetObjectVersion"
+      Action = "s3:GetObject"
       Resource = [
-        "${local.lakehouse_arn}/${local.publication_runs.silver}/_published.json",
-        "${local.lakehouse_arn}/${local.publication_runs.silver}/*.parquet",
+        for path in local.gold_staging_directories : "${local.lakehouse_arn}/${path}"
       ]
+    },
+    {
+      Sid      = "ProbeGoldDirectoriesWithoutSlash"
+      Effect   = "Allow"
+      Action   = "s3:ListBucket"
+      Resource = local.lakehouse_arn
+      Condition = {
+        StringLike    = { "s3:prefix" = local.gold_staging_directories }
+        StringEquals  = { "s3:delimiter" = "/" }
+        NumericEquals = { "s3:max-keys" = "1" }
+      }
     },
   ]
 }
@@ -290,7 +323,7 @@ resource "aws_iam_role_policy" "silver_gold" {
           Sid      = "ReadGoldReleaseApprovals"
           Effect   = "Allow"
           Action   = "s3:GetObjectVersion"
-          Resource = "${local.lakehouse_arn}/manifests/gold-approvals/${basename(dirname(each.value.script_key))}/*.json"
+          Resource = "${local.lakehouse_arn}/${local.gold_approval_key}"
         },
       ] : statement if each.key == "gold"],
     )

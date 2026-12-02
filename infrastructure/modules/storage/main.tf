@@ -137,6 +137,69 @@ data "aws_iam_policy_document" "lakehouse" {
       }
     }
   }
+
+  dynamic "statement" {
+    for_each = var.gold_protection == null ? {} : {
+      RequireGoldCreateOnly = {
+        actions  = ["s3:PutObject"]
+        paths    = concat(var.gold_protection.artifact_keys, [var.gold_protection.approval_key, "gold/runs/*/_published.json"])
+        operator = "StringNotEquals"
+        key      = "s3:if-none-match"
+        value    = "*"
+      }
+      RestrictGoldArtifactWriter = {
+        actions  = ["s3:PutObject"]
+        paths    = var.gold_protection.artifact_keys
+        operator = "ArnNotEquals"
+        key      = "aws:PrincipalArn"
+        value    = var.gold_protection.publisher_role_arn
+      }
+      RestrictGoldApprovalWriter = {
+        actions  = ["s3:PutObject"]
+        paths    = [var.gold_protection.approval_key]
+        operator = "ArnNotEquals"
+        key      = "aws:PrincipalArn"
+        value    = var.gold_protection.approver_role_arn
+      }
+      RestrictGoldWorkWriter = {
+        actions  = ["s3:PutObject", "s3:AbortMultipartUpload"]
+        paths    = ["gold/runs/*", "artifacts/temp/gold/*"]
+        operator = "ArnNotEquals"
+        key      = "aws:PrincipalArn"
+        value    = var.gold_protection.execution_role_arn
+      }
+    }
+    content {
+      sid       = statement.key
+      effect    = "Deny"
+      actions   = statement.value.actions
+      resources = [for key in statement.value.paths : "${aws_s3_bucket.lakehouse.arn}/${key}"]
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+      condition {
+        test     = statement.value.operator
+        variable = statement.value.key
+        values   = [statement.value.value]
+      }
+    }
+  }
+
+  dynamic "statement" {
+    for_each = var.gold_protection == null ? [] : [var.gold_protection]
+    content {
+      sid       = "ProtectGoldReferencesFromDeletion"
+      effect    = "Deny"
+      actions   = ["s3:DeleteObject", "s3:DeleteObjectVersion"]
+      resources = [for key in concat(statement.value.artifact_keys, [statement.value.approval_key, "gold/runs/*", "artifacts/temp/gold/execution_id=*"]) : "${aws_s3_bucket.lakehouse.arn}/${key}"]
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+    }
+  }
+
 }
 
 resource "aws_s3_bucket_policy" "lakehouse" {

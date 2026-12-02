@@ -1,6 +1,6 @@
 # Project Status
 
-Last update: 2026-12-01
+Last update: 2026-12-02
 
 ## Current phase
 
@@ -62,8 +62,8 @@ been verified and remains pending.
 
 ### 2026-12-02 - Advance 2
 
-- [ ] Silver deduplication.
-- [ ] Incremental batches 01 and 02.
+- [x] Silver deduplication and committed publication in AWS.
+- [x] Incremental batches 01 and 02 through Silver.
 - [ ] Gold dimensional model.
 - [ ] At least one API endpoint.
 
@@ -73,6 +73,16 @@ been verified and remains pending.
 - [ ] Public dashboard.
 - [ ] Live batch 03 processing.
 - [ ] Terraform destroy evidence.
+
+## D22 — Silver completed in AWS
+
+- Integrated revision: `5243896d00426590eb0222569b1e13cd6102d944`.
+- Silver status: `SUCCEEDED` in 1,223 seconds, consuming 4,892 DPU-seconds.
+- Published and verified: 4,338,243 records, 17 tables, 72 files, generation 1 and fencing token 2.
+- Execution: `98d00fd8105c461c92fe94d9b12c1c1b`.
+- [Committed Silver manifest and Gold release hashes](docs/evidence/d22-release.json).
+- Gold artifacts and Lambda ZIP built locally. The Neon DW was empty, Gold had no current or earlier publication, and API Gateway served only health when checked.
+- [Gold and sales summary activation procedure](docs/architecture/d22-gold-activation.md).
 
 ## Pending decisions
 
@@ -106,9 +116,15 @@ been verified and remains pending.
 
 ## Next step
 
-Cloud Engineering is preparing the Neon Data Warehouse security changes for
-Terraform Plan review. Juan David Guzman Perez owns dimensional modeling,
-DW SQL and data publication.
+D22 verified the Bronze invoice timestamp basis as `utc` for historical data
+and batches 01 and 02. The Neon Free per-project storage limit of 1 GB covers
+the estimated 732 MB including the current usage and optimized load peak.
+AWS Budgets reported USD 0.013 against the USD 20 limit. The saved Gold
+protection plan was reviewed and proposes 6 IAM additions, 1 bucket-policy
+update and 0 deletions. The local `ceiba_dw_admin` service definition is ready
+for owner authentication. Commit, protection Apply and the Neon migration
+await operator authorization. The sales summary follows Gold reconciliation
+and approval of the sales-status policy. [D22 procedure](docs/architecture/d22-gold-activation.md).
 
 ## Infrastructure deployment milestone
 
