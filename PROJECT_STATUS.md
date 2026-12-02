@@ -503,3 +503,48 @@ Evidence:
 
 Development remains local. Dashboard feature development
 is frozen. Batch 03 remains reserved for the final demonstration.
+
+## Full warehouse storage benchmark — checkpoint 302
+
+Local PostgreSQL 17.12 experiments evaluated two complete
+dimensional models containing eight dimensions and four
+fact tables, with 4,290,642 synthetic rows per model.
+
+Physical optimization reduced initial relation storage
+from 690.97 MiB to 567.12 MiB, saving 123.85 MiB (17.92%).
+
+All twelve tables passed bidirectional EXCEPT ALL comparison
+with zero row differences. Financial aggregates and invoice
+family reconciliation passed.
+
+Both models retained 12 primary keys, 11 foreign keys and
+12 unique constraints. The optimized model added a CHECK
+constraint enforcing a 32-byte binary customer hash.
+
+A committed incremental experiment inserted 234,600 rows
+and updated 100 existing invoices in approximately
+12 seconds. The sampled optimized storage peak was
+595.70 MiB, with 4,525,242 final rows.
+
+A replay in an independent connection affected zero business
+rows. Snapshots of affected records remained identical.
+All 100 stale invoice versions were prevented from
+overwriting current states.
+
+These results demonstrate experimental logical idempotence,
+not distributed publication idempotence or guaranteed
+Neon storage capacity.
+
+Production COPY, full-model failure recovery, API equivalence,
+DynamoDB publication contracts and Glue integration remain
+pending.
+
+Reproduction instructions:
+[scripts/benchmarks/README.md](scripts/benchmarks/README.md).
+
+Structured evidence:
+[Full warehouse benchmark](docs/evidence/full-warehouse-storage-benchmark.json).
+
+No production algorithm or migration was changed.
+No AWS job or remote migration was executed.
+Batch 03 remains reserved for the final demonstration.
