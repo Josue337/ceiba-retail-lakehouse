@@ -1,17 +1,14 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
 import {
-  LayoutDashboard,
-  ChartNoAxesCombined,
-  Store,
-  Users,
-  Package,
-  CreditCard,
-  Database,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
 
+import { navigation } from "@/lib/navigation";
 import type { ThemeColors } from "@/lib/themes";
 
 interface SidebarProps {
@@ -20,44 +17,13 @@ interface SidebarProps {
   onToggle: () => void;
 }
 
-const navigation = [
-  {
-    label: "Vista general",
-    icon: LayoutDashboard,
-    available: true,
-  },
-  {
-    label: "Ventas",
-    icon: ChartNoAxesCombined,
-    available: false,
-  },
-  {
-    label: "Tiendas",
-    icon: Store,
-    available: false,
-  },
-  {
-    label: "Clientes",
-    icon: Users,
-    available: false,
-  },
-  {
-    label: "Productos",
-    icon: Package,
-    available: false,
-  },
-  {
-    label: "Pagos",
-    icon: CreditCard,
-    available: false,
-  },
-];
-
 export default function Sidebar({
   colors,
   collapsed,
   onToggle,
 }: SidebarProps) {
+  const pathname = usePathname();
+
   return (
     <aside
       className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r transition-all duration-300 md:flex ${
@@ -122,78 +88,32 @@ export default function Sidebar({
         <div className="space-y-2">
           {navigation.map((item) => {
             const Icon = item.icon;
+            const active = pathname === item.href;
 
             return (
-              <button
-                key={item.label}
-                type="button"
-                disabled={!item.available}
-                aria-current={
-                  item.available ? "page" : undefined
-                }
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
                 aria-label={item.label}
-                title={
-                  item.available
-                    ? item.label
-                    : `${item.label} - Próximamente`
-                }
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm ${
+                title={item.label}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors hover:opacity-80 ${
                   collapsed ? "justify-center" : ""
-                } ${
-                  item.available
-                    ? "cursor-default font-medium"
-                    : "cursor-not-allowed opacity-50"
-                }`}
+                } ${active ? "font-semibold" : ""}`}
                 style={{
-                  backgroundColor: item.available
+                  backgroundColor: active
                     ? colors.border
                     : "transparent",
-                  color: item.available
+                  color: active
                     ? colors.accent
                     : colors.text,
                 }}
               >
                 <Icon size={20} className="shrink-0" />
-
-                {!collapsed && (
-                  <span>{item.label}</span>
-                )}
-              </button>
+                {!collapsed && <span>{item.label}</span>}
+              </Link>
             );
           })}
-        </div>
-
-        <div
-          className="my-6 border-t"
-          style={{ borderColor: colors.border }}
-        />
-
-        {!collapsed && (
-          <p className="mb-4 px-3 text-xs font-semibold tracking-widest opacity-60">
-            PROYECTO
-          </p>
-        )}
-
-        <div
-          className={`flex items-center gap-3 rounded-lg px-3 py-3 ${
-            collapsed ? "justify-center" : ""
-          }`}
-          title="Lakehouse - Integración pendiente"
-        >
-          <Database
-            size={20}
-            style={{ color: colors.blue }}
-            className="shrink-0"
-          />
-
-          {!collapsed && (
-            <div>
-              <p className="text-sm">Lakehouse</p>
-              <p className="mt-1 text-xs opacity-60">
-                Integración pendiente
-              </p>
-            </div>
-          )}
         </div>
       </nav>
 
@@ -207,7 +127,7 @@ export default function Sidebar({
               className="h-2 w-2 rounded-full"
               style={{ backgroundColor: colors.green }}
             />
-            <p className="text-xs">Modo prototipo</p>
+            <p className="text-xs">Entorno de desarrollo</p>
           </div>
 
           <p className="mt-2 text-xs opacity-60">

@@ -1,24 +1,30 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Sidebar from "@/components/layout/sidebar";
-import MobileNavigation from "@/components/layout/mobile-navigation";
+import { useMemo } from "react";
+import Link from "next/link";
 
-import DashboardFilters from "@/components/dashboard/dashboard-filters";
+import {
+  ArrowUpRight,
+  ChartNoAxesCombined,
+  MapPin,
+  Target,
+} from "lucide-react";
+
 import KpiCard from "@/components/dashboard/kpi-card";
 import SalesCharts from "@/components/dashboard/sales-charts";
+import ChartPanel from "@/components/dashboard/chart-panel";
 
+import { useDashboard } from "@/components/layout/dashboard-provider";
 import { useTheme } from "@/hooks/use-theme";
 import { useSalesSummary } from "@/hooks/use-sales-summary";
-import { mockSales, defaultFilters } from "@/data/mock-sales";
+
+import { mockSales } from "@/data/mock-sales";
 
 import {
   filterSales,
   calculateSalesTrend,
   calculateCitySales,
 } from "@/lib/sales-analytics";
-
-import type { SalesFilters } from "@/types/sales";
 
 const currency = new Intl.NumberFormat("es-CO", {
   style: "currency",
@@ -28,22 +34,38 @@ const currency = new Intl.NumberFormat("es-CO", {
 
 const number = new Intl.NumberFormat("es-CO");
 
+const shortcuts = [
+  {
+    title: "Análisis de ventas",
+    description: "Comportamiento diario, mensual y por hora",
+    href: "/ventas",
+    icon: ChartNoAxesCombined,
+  },
+  {
+    title: "Distribución geográfica",
+    description: "Ubicación y rendimiento de las tiendas",
+    href: "/tiendas",
+    icon: MapPin,
+  },
+  {
+    title: "Metas comerciales",
+    description: "Seguimiento de objetivos de venta",
+    href: "/metas",
+    icon: Target,
+  },
+];
+
 export default function Home() {
-  const { theme, colors, toggleTheme } = useTheme();
+  const { colors } = useTheme();
+  const { filters } = useDashboard();
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-
-  const [filters, setFilters] = useState<SalesFilters>({
-    ...defaultFilters,
-  });
+  const { indicators, loading, error } =
+    useSalesSummary(filters);
 
   const filteredSales = useMemo(
     () => filterSales(mockSales, filters),
     [filters]
   );
-
-  const { indicators, loading, error } =
-    useSalesSummary(filters);
 
   const salesTrend = useMemo(
     () => calculateSalesTrend(filteredSales, filters),
@@ -58,144 +80,129 @@ export default function Home() {
   const cards = [
     {
       title: "Ventas totales",
-      value: indicators ? currency.format(indicators.totalSales) : "—",
+      value: indicators
+        ? currency.format(indicators.totalSales)
+        : "—",
       color: colors.green,
     },
     {
       title: "Facturas",
-      value: indicators ? number.format(indicators.invoiceCount) : "—",
+      value: indicators
+        ? number.format(indicators.invoiceCount)
+        : "—",
       color: colors.blue,
     },
     {
       title: "Ticket promedio",
-      value: indicators ? currency.format(indicators.averageTicket) : "—",
+      value: indicators
+        ? currency.format(indicators.averageTicket)
+        : "—",
       color: colors.accent,
     },
     {
       title: "Clientes únicos",
-      value: indicators ? number.format(indicators.customerCount) : "—",
+      value: indicators
+        ? number.format(indicators.customerCount)
+        : "—",
       color: colors.purple,
     },
   ];
 
   return (
-    <main
-      className="flex min-h-screen transition-colors duration-300"
-      style={{
-        backgroundColor: colors.background,
-        color: colors.text,
-        colorScheme: theme,
-      }}
-    >
-      <Sidebar
-        colors={colors}
-        collapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed((previous) => !previous)}
-      />
-
-      <div className="min-w-0 flex-1">
-      <header
-        className="relative z-20 border-b px-4 py-5 sm:px-6"
-        style={{
-          backgroundColor: colors.panel,
-          borderColor: colors.border,
-        }}
-      >
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
-          <MobileNavigation colors={colors} />
-          <div>
-            <h1
-              className="text-xl font-bold tracking-wider sm:text-2xl"
-              style={{ color: colors.accent }}
-            >
-              Panel de análisis
-            </h1>
-            <p className="mt-1 text-sm">
-              Inteligencia comercial
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="cursor-pointer rounded-lg border px-4 py-2 text-sm"
-            style={{
-              borderColor: colors.border,
-              color: colors.accent,
-            }}
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2
+            className="text-2xl font-bold"
+            style={{ color: colors.heading }}
           >
-            {theme === "dark"
-              ? "☀ Modo claro"
-              : "☾ Modo oscuro"}
-          </button>
+            Resumen comercial
+          </h2>
+
+          <p className="mt-1 text-sm opacity-70">
+            Indicadores del Data Warehouse · COP
+          </p>
         </div>
-      </header>
 
-      <section className="mx-auto max-w-7xl p-4 sm:p-6">
-        <p
-          className="mb-3 text-sm"
-          style={{ color: colors.accent }}
+        <span
+          className="rounded-full border px-3 py-1.5 text-xs"
+          style={{
+            borderColor: colors.border,
+            color: error ? colors.red : colors.accent,
+          }}
+          aria-live="polite"
         >
-          Dashboard / Vista general
-        </p>
-
-        <h2
-          className="text-3xl font-bold"
-          style={{ color: colors.heading }}
-        >
-          Resumen comercial
-        </h2>
-
-        <p className="mt-2 text-sm">
-          Prototipo académico | Indicadores desde API | COP
-        </p>
-
-        <DashboardFilters
-          filters={filters}
-          onChange={setFilters}
-          colors={colors}
-        />
-
-        <p className="mt-6 text-sm" aria-live="polite">
           {loading
-            ? "Consultando indicadores..."
+            ? "Consultando API..."
             : error
-              ? error
-              : `${number.format(indicators?.invoiceCount ?? 0)} ${indicators?.invoiceCount === 1 ? "factura encontrada" : "facturas encontradas"}`}
+              ? "API no disponible"
+              : "Datos recibidos desde API"}
+        </span>
+      </div>
+
+      {error && (
+        <p role="alert" style={{ color: colors.red }}>
+          {error}
         </p>
+      )}
 
-        <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {cards.map((card) => (
-            <KpiCard
-              key={card.title}
-              title={card.title}
-              value={card.value}
-              color={card.color}
-              background={colors.panel}
-              border={colors.border}
-            />
-          ))}
-        </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map((card) => (
+          <KpiCard
+            key={card.title}
+            title={card.title}
+            value={card.value}
+            color={card.color}
+            background={colors.panel}
+            border={colors.border}
+          />
+        ))}
+      </div>
 
-        <p className="mt-8 text-sm font-semibold">
-          Gráficas de demostración — datos simulados,
-          independientes de los indicadores de la API.
-        </p>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {shortcuts.map((item) => {
+          const Icon = item.icon;
 
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="rounded-xl border p-5 transition-transform hover:-translate-y-1"
+              style={{
+                backgroundColor: colors.panel,
+                borderColor: colors.border,
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <Icon
+                  size={24}
+                  style={{ color: colors.accent }}
+                />
+                <ArrowUpRight size={18} />
+              </div>
+
+              <h3 className="mt-4 font-semibold">
+                {item.title}
+              </h3>
+
+              <p className="mt-2 text-xs opacity-70">
+                {item.description}
+              </p>
+            </Link>
+          );
+        })}
+      </div>
+
+      <ChartPanel
+        title="Exploración comercial"
+        description="Visualizaciones de demostración con datos simulados."
+      >
         <SalesCharts
           trend={salesTrend}
           citySales={citySales}
           colors={colors}
         />
-
-        <footer
-          className="mt-10 border-t py-6 text-center text-sm"
-          style={{ borderColor: colors.border }}
-        >
-          Ceiba Retail Lakehouse | Proyecto académico 2026
-        </footer>
-      </section>
-      </div>
-    </main>
+      </ChartPanel>
+    </div>
   );
 }

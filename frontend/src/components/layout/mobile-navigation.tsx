@@ -1,28 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Menu,
-  X,
-  LayoutDashboard,
-  ChartNoAxesCombined,
-  Store,
-  Users,
-  Package,
-  CreditCard,
-  Database,
-} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Menu, X } from "lucide-react";
 
+import { navigation } from "@/lib/navigation";
 import type { ThemeColors } from "@/lib/themes";
-
-const navigation = [
-  { label: "Vista general", icon: LayoutDashboard },
-  { label: "Ventas", icon: ChartNoAxesCombined },
-  { label: "Tiendas", icon: Store },
-  { label: "Clientes", icon: Users },
-  { label: "Productos", icon: Package },
-  { label: "Pagos", icon: CreditCard },
-];
 
 export default function MobileNavigation({
   colors,
@@ -30,6 +14,7 @@ export default function MobileNavigation({
   colors: ThemeColors;
 }) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
 
   return (
     <div className="md:hidden">
@@ -59,31 +44,24 @@ export default function MobileNavigation({
         }}
       >
         <h2
-          className="mb-1 text-lg font-bold"
+          className="mb-5 text-lg font-bold"
           style={{ color: colors.accent }}
         >
           CEIBA RETAIL
         </h2>
 
-        <p className="mb-5 text-xs">
-          Lakehouse Analytics
-        </p>
-
         <div className="space-y-2">
-          {navigation.map((item, index) => {
+          {navigation.map((item) => {
             const Icon = item.icon;
-            const active = index === 0;
+            const active = pathname === item.href;
 
             return (
-              <button
-                key={item.label}
-                type="button"
-                disabled={!active}
+              <Link
+                key={item.href}
+                href={item.href}
                 onClick={() => setOpen(false)}
                 aria-current={active ? "page" : undefined}
-                className={`flex w-full items-center gap-3 rounded-lg p-3 text-sm ${
-                  active ? "" : "opacity-50"
-                }`}
+                className="flex items-center gap-3 rounded-lg p-3 text-sm"
                 style={{
                   backgroundColor: active
                     ? colors.border
@@ -95,26 +73,9 @@ export default function MobileNavigation({
               >
                 <Icon size={20} />
                 {item.label}
-              </button>
+              </Link>
             );
           })}
-        </div>
-
-        <div
-          className="mt-4 flex items-center gap-3 border-t pt-4"
-          style={{ borderColor: colors.border }}
-        >
-          <Database
-            size={20}
-            style={{ color: colors.blue }}
-          />
-
-          <div>
-            <p className="text-sm">Lakehouse</p>
-            <p className="text-xs opacity-60">
-              Integración pendiente
-            </p>
-          </div>
         </div>
       </nav>
     </div>
