@@ -5,16 +5,8 @@ from operator import or_
 
 from pyspark.sql import functions as F
 
-from pipelines.silver.contracts import INVOICE_KEY, business_key
+from pipelines.silver.contracts import FAMILY_TABLES, INVOICE_KEY, business_key
 from pipelines.silver.reconciliation import reconcile_invoice_batches
-
-FAMILY_TABLES = frozenset(
-    {
-        "factura",
-        "detalle_factura",
-        "pago_factura",
-    }
-)
 
 ALLOWED_SOURCE_BATCHES = ("historical", "01", "02")
 

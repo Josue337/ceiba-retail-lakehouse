@@ -1,10 +1,10 @@
 """Local Silver Parquet writing and verification."""
 
+import hashlib
 import re
 from pathlib import Path
 
-from pipelines.silver.contracts import CONTRACTS
-from pipelines.silver.output_validation import CATALOG_TABLES
+from pipelines.silver.contracts import CATALOG_TABLES, CONTRACTS
 
 
 def write_local_outputs(spark, outputs, destination):
@@ -65,6 +65,14 @@ def write_local_outputs(spark, outputs, destination):
                     "rows": expected_count,
                     "schema": frame.schema.jsonValue(),
                     "path": str(target.relative_to(root)),
+                    "objects": [
+                        {
+                            "path": str(part.relative_to(root)),
+                            "size_bytes": part.stat().st_size,
+                            "sha256": file_digest(part),
+                        }
+                        for part in sorted(target.glob("*.parquet"))
+                    ],
                 }
             )
 
@@ -74,3 +82,8 @@ def write_local_outputs(spark, outputs, destination):
         "local_write_verified": True,
         "publication_ready": False,
     }
+
+
+def file_digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()

@@ -20,7 +20,14 @@ def manifest():
         "stage": "silver-input",
         "sources": {
             batch: {
-                "manifest_key": (f"bronze/{batch}/manifest.json"),
+                "manifest_key": (
+                    "bronze/historical-inventories/test.json"
+                    if batch == "historical"
+                    else (
+                        f"bronze/incremental/lote={batch}/runs/"
+                        f"{'b' * 32}/_published.json"
+                    )
+                ),
                 "manifest_version_id": "version-test",
                 "manifest_sha256": "a" * 64,
             }
@@ -132,3 +139,10 @@ def test_glue_argument_adapter():
     assert config.stage == "silver"
     assert config.bucket_owner == "123456789012"
     assert config.execution_id == "a" * 32
+
+
+def test_reject_other_batch_path_before_io(manifest):
+    reference = manifest["sources"]["01"]
+    reference["manifest_key"] = reference["manifest_key"].replace("lote=01", "lote=03")
+    with pytest.raises(ValueError, match="incremental Bronze manifest key"):
+        validate_silver_input(manifest)

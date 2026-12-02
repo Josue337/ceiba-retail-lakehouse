@@ -82,6 +82,18 @@ def validate_silver_input(manifest):
     if len(references) != len(REQUIRED_BATCHES):
         raise ValueError("Repeated Bronze reference")
 
+    historical = sources["historical"]["manifest_key"]
+    if not historical.startswith("bronze/historical-inventories/"):
+        raise ValueError("Invalid historical Bronze inventory key")
+
+    for batch in ("01", "02"):
+        key = sources[batch]["manifest_key"]
+        if not re.fullmatch(
+            rf"bronze/incremental/lote={batch}/runs/[0-9a-f]{{32}}/_published\.json",
+            key,
+        ):
+            raise ValueError("Invalid incremental Bronze manifest key")
+
     validate_reference(
         manifest["quarantine_authorization"],
         ("key", "version_id", "sha256"),

@@ -15,7 +15,10 @@ PIPELINE_ID = "ceiba-retail"
 class ControlStore:
     """Read and conditionally replace publication control records."""
 
-    def __init__(self, client, table_name):
+    def __init__(self, client, table_name, *, stage="silver"):
+        if stage not in {"silver", "gold"}:
+            raise ValueError("Unsupported publication stage")
+        self.pipeline_id = PIPELINE_ID if stage == "silver" else f"{PIPELINE_ID}-gold"
         self.client = client
         self.table_name = table_name
         self.serializer = TypeSerializer()
@@ -32,7 +35,7 @@ class ControlStore:
     def key(self, record_id):
         return self.encode(
             {
-                "pipeline_id": PIPELINE_ID,
+                "pipeline_id": self.pipeline_id,
                 "record_id": record_id,
             }
         )
@@ -87,7 +90,7 @@ class ControlStore:
     def replace(self, record_id, previous, values):
         item = {
             **values,
-            "pipeline_id": PIPELINE_ID,
+            "pipeline_id": self.pipeline_id,
             "record_id": record_id,
             "revision": uuid4().hex,
         }

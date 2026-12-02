@@ -56,6 +56,10 @@ CHILD_TABLES = frozenset(
     }
 )
 
+FAMILY_TABLES = CHILD_TABLES | {"factura"}
+CATALOG_TABLES = frozenset({"divipola_geografia", "festivos_colombia", "metas_venta"})
+
+
 METADATA_COLUMNS = (
     "_hash_registro",
     "_origen",

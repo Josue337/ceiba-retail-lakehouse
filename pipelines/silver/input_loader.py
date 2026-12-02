@@ -28,18 +28,16 @@ def load_silver_inputs(s3, config):
 
     manifest = validate_silver_input(read_input_manifest(s3, config))
 
-    bronze = {}
-
-    for batch in ("historical", "01", "02"):
-        reference = manifest["sources"][batch]
-
-        bronze[batch] = read_reference(
-            s3,
-            config,
-            reference["manifest_key"],
-            reference["manifest_version_id"],
-            reference["manifest_sha256"],
-        )
+    # Incremental manifests are read only after the Bronze PUBLISHED control
+    # record has matched the approved tuple. Historical uses a separate inventory.
+    historical = manifest["sources"]["historical"]
+    inventory = read_reference(
+        s3,
+        config,
+        historical["manifest_key"],
+        historical["manifest_version_id"],
+        historical["manifest_sha256"],
+    )
 
     reference = manifest["quarantine_authorization"]
 
@@ -53,6 +51,6 @@ def load_silver_inputs(s3, config):
 
     return {
         "input_manifest": manifest,
-        "bronze_manifests": bronze,
+        "bronze_manifests": {"historical": inventory},
         "quarantine_authorization": authorization,
     }

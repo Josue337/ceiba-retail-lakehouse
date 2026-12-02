@@ -2,13 +2,14 @@
 
 from pyspark.sql import functions as F
 
-from pipelines.silver.contracts import CONTRACTS, business_key
+from pipelines.silver.contracts import (
+    CATALOG_TABLES,
+    CONTRACTS,
+    FAMILY_TABLES,
+    business_key,
+)
 from pipelines.silver.publication import validate_family_candidates
 from pipelines.silver.validation import normalize_ingestion
-
-FAMILY_TABLES = frozenset({"factura", "detalle_factura", "pago_factura"})
-
-CATALOG_TABLES = frozenset({"divipola_geografia", "festivos_colombia", "metas_venta"})
 
 
 def require_empty(frame, message):

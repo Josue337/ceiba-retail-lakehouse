@@ -24,17 +24,24 @@ class PublicationControl:
         *,
         bootstrap_authorized=False,
         clock=None,
+        owner=None,
     ):
         self.store = store
         self.identity = json.loads(json.dumps(identity))
         self.fingerprint = publication_fingerprint(self.identity)
         self.run_id = f"RUN#{self.fingerprint}"
-        self.owner = uuid4().hex
+        self.owner = uuid4().hex if owner is None else require_hex(owner, 32, "owner")
         self.clock = clock or time.time
         self.bootstrap_authorized = bootstrap_authorized is True
 
-        if self.identity.get("stage") != "silver":
-            raise ValueError("Gold recovery is not implemented")
+        self.stage = self.identity.get("stage")
+        if self.stage not in {"silver", "gold"}:
+            raise ValueError("Unsupported publication stage")
+        if (
+            self.stage == "gold"
+            and getattr(store, "pipeline_id", None) != "ceiba-retail-gold"
+        ):
+            raise ValueError("Gold recovery requires its own control namespace")
 
         generation = self.identity["expected_generation"]
         predecessor = self.identity["expected_predecessor"]
@@ -106,6 +113,9 @@ class PublicationControl:
             "FAILED_RETRYABLE",
         }:
             raise ValueError("Invalid publication state")
+
+        if run is not None and run["owner_token"] == self.owner:
+            raise ValueError("Retry requires a new execution identity")
 
         fencing = 1 if lock is None else int(lock["fencing_token"]) + 1
         attempt = 1 if run is None else int(run["attempt"]) + 1
@@ -192,7 +202,7 @@ class PublicationControl:
             "fencing_token": lock["fencing_token"],
         }
 
-    def validate_manifest(self, manifest):
+    def validate_manifest(self, manifest, receipt_owner):
         if not isinstance(manifest, dict) or set(manifest) != {
             "manifest_key",
             "manifest_version_id",
@@ -200,7 +210,7 @@ class PublicationControl:
         }:
             raise ValueError("Invalid output manifest")
 
-        expected = f"silver/runs/execution_id={self.owner}/_published.json"
+        expected = f"{self.stage}/runs/execution_id={receipt_owner}/_published.json"
 
         if manifest["manifest_key"] != expected:
             raise ValueError("Unexpected output manifest key")
@@ -219,8 +229,13 @@ class PublicationControl:
             "manifest digest",
         )
 
-    def complete(self, fencing_token, manifest):
-        self.validate_manifest(manifest)
+    def complete(self, fencing_token, manifest, *, recovery_owner=None):
+        receipt_owner = self.owner
+        if recovery_owner is not None:
+            if self.stage != "gold":
+                raise ValueError("Recovery owner is only valid for Gold")
+            receipt_owner = require_hex(recovery_owner, 32, "receipt owner")
+        self.validate_manifest(manifest, receipt_owner)
 
         records = self.read()
         lock, run = self.require_ownership(records, fencing_token)
