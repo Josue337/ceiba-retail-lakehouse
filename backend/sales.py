@@ -452,3 +452,55 @@ def get_lakehouse_status():
         raise RuntimeError("Invalid publication status")
 
     return result
+
+
+def get_dashboard_filters():
+    """Retrieve the warehouse store and city catalog."""
+    with connect_database() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT dw.dashboard_filters()")
+            row = cursor.fetchone()
+
+    if row is None or not isinstance(row[0], dict):
+        raise RuntimeError("Dashboard catalog unavailable")
+
+    result = row[0]
+
+    cities = result.get("cities")
+    stores = result.get("stores")
+
+    if not isinstance(cities, list) or not all(
+        isinstance(city, str) and city.strip() for city in cities
+    ):
+        raise RuntimeError("Invalid city catalog")
+
+    if not isinstance(stores, list):
+        raise RuntimeError("Invalid store catalog")
+
+    for store in stores:
+        if not isinstance(store, dict):
+            raise RuntimeError("Invalid store")
+
+        if not all(
+            isinstance(store.get(key), str) and store[key].strip()
+            for key in ("id", "name")
+        ):
+            raise RuntimeError("Invalid store identity")
+
+        if "city" not in store:
+            raise RuntimeError("Missing store city")
+
+        if store["city"] is not None and not isinstance(store["city"], str):
+            raise RuntimeError("Invalid store city")
+
+    return {
+        "cities": cities,
+        "stores": [
+            {
+                "id": store["id"],
+                "name": store["name"],
+                "city": store["city"],
+            }
+            for store in stores
+        ],
+    }

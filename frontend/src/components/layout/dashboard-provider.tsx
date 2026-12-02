@@ -12,7 +12,7 @@ import {
   QueryClientProvider,
 } from "@tanstack/react-query";
 
-import { defaultFilters } from "@/data/mock-sales";
+import { defaultFilters } from "@/lib/dashboard-config";
 import type { SalesFilters } from "@/types/sales";
 
 interface DashboardContextValue {

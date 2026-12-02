@@ -5,6 +5,7 @@ import logging
 from backend.responses import json_response
 from backend.sales import (
     get_customer_analytics,
+    get_dashboard_filters,
     get_lakehouse_status,
     get_payment_analytics,
     get_product_analytics,
@@ -53,6 +54,29 @@ def lambda_handler(event, context):
             return json_response(
                 503,
                 {"error": "Lakehouse status unavailable"},
+            )
+
+    if method == "GET" and path == "/sales/filters":
+        if event.get("queryStringParameters"):
+            return json_response(
+                400,
+                {"error": "Catalog does not accept filters"},
+            )
+
+        try:
+            return json_response(
+                200,
+                get_dashboard_filters(),
+            )
+        except Exception as exc:
+            logger.error(
+                "Dashboard catalog unavailable: %s",
+                type(exc).__name__,
+            )
+
+            return json_response(
+                503,
+                {"error": "Dashboard catalog unavailable"},
             )
 
     sales_routes = {
