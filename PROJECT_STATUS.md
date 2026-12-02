@@ -64,8 +64,8 @@ been verified and remains pending.
 
 - [x] Silver deduplication and committed publication in AWS.
 - [x] Incremental batches 01 and 02 through Silver.
-- [ ] Gold dimensional model.
-- [ ] At least one API endpoint.
+- [x] Gold dimensional model published and reconciled in Neon DW.
+- [x] `GET /dev/sales/summary` served with AWS_IAM and reconciled with SQL.
 
 ### 2026-12-09 - Final demonstration
 
@@ -114,17 +114,42 @@ been verified and remains pending.
 - AWS deployment region: us-east-2.
 - AWS resources deployed: 0.
 
-## Next step
+## D22 — Second academic advance completed
 
 D22 verified the Bronze invoice timestamp basis as `utc` for historical data
 and batches 01 and 02. The Neon Free per-project storage limit of 1 GB covers
 the estimated 732 MB including the current usage and optimized load peak.
-AWS Budgets reported USD 0.013 against the USD 20 limit. The saved Gold
-protection plan was reviewed and proposes 6 IAM additions, 1 bucket-policy
-update and 0 deletions. The local `ceiba_dw_admin` service definition is ready
-for owner authentication. Commit, protection Apply and the Neon migration
-await operator authorization. The sales summary follows Gold reconciliation
-and approval of the sales-status policy. [D22 procedure](docs/architecture/d22-gold-activation.md).
+AWS Budgets reported USD 0.013 against the USD 20 limit.
+
+The D22 implementation was committed locally as `a103964`. The Gold
+protection Apply completed with 6 IAM additions, 1 bucket-policy update
+and 0 deletions. The publisher, approver and invoker profiles each assumed
+the corresponding role in STS. The DW schema migration committed in one
+transaction on Neon PostgreSQL 18.7. The subsequent financial-policy
+transaction verified that E is the only status included in sales indicators.
+A remains available for traceability in the warehouse model.
+
+The definitive Gold Apply completed with 5 additions, 0 changes and
+0 deletions. The single authorized Glue run succeeded in 340 seconds and
+used 1,362 DPU-seconds (estimated USD 0.1665 in Glue compute). The
+versioned S3 receipt, PostgreSQL receipt and DynamoDB CURRENT/RUN matched
+at generation 1. Neon row counts matched the receipt across 12 tables
+with 4,274,472 rows. Independent SQL confirmed all four sales-summary
+metrics for July–August, including only E; A remains present in the fact
+table. PostgreSQL measured 668,590,080 bytes for the database after load.
+
+The API Apply completed with 2 additions, 3 changes and 1 deletion for
+the previous API Gateway deployment. It updated Lambda and kept API ID
+`y7s7070fsb` and stage `dev`. `GET /dev/health` returned HTTP 200 with
+`status: ok`. `GET /dev/sales/summary` returned HTTP 403 unsigned and HTTP 200
+with SigV4. The four indicators matched independent SQL for July–August 2026.
+The immediate analytical check returned HTTP 404. Read-only verification
+confirmed the active deployment and the IAM method, and the repeated check
+passed after that verification.
+
+Batch 03 and Step Functions remain scheduled for the final demonstration.
+[D22 procedure](docs/architecture/d22-gold-activation.md) ·
+[Consolidated evidence](docs/evidence/d22-gold-activation.json)
 
 ## Infrastructure deployment milestone
 
