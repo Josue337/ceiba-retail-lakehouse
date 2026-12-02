@@ -53,7 +53,19 @@
       "implementation": "binary",
       "libpq_version": 180006
     },
-    "glue_container_import": "Pending interactive sudo authentication",
+    "glue_container_import": {
+      "status": "passed",
+      "source": "operator-confirmed output",
+      "image": "public.ecr.aws/glue/aws-glue-libs:5",
+      "network": "none",
+      "memory_gib": 5,
+      "cpu_limit": 4,
+      "artifact": "ceiba_gold.gluewheels.zip",
+      "stdout": [
+        "Successfully installed psycopg-3.3.9 psycopg-binary-3.3.9 typing-extensions-4.16.0",
+        "3.3.9 binary 180006"
+      ]
+    },
     "physical_rollback": {
       "test": "test_physical_rollback_recovery_and_api_role",
       "result": "1 passed in 1.07s",

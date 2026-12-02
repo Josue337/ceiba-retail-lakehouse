@@ -773,8 +773,9 @@ have been validated.
 - 768 pruebas aprobaron y 13 se omitieron en la suite del host. La
   prueba física adicional aprobó en 1,07 s. Siete planes Terraform
   simulados y Ruff aprobaron.
-- Pendientes de activación: importación dentro de Glue por autenticación
-  interactiva de Docker, VersionId y aprobación oficiales, conectividad
+- El operador confirmó la instalación y la importación del paquete en
+  Glue 5.0 sin red, con 5 GB y 4 CPU. Resultado: `3.3.9 binary 180006`.
+- Pendientes de activación: VersionId y aprobación oficiales, conectividad
   TLS, IAM efectivo, política financiera, capacidad y prueba del piloto.
   No hubo push ni cambios remotos.
 

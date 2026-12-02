@@ -127,8 +127,18 @@ PYTHONPATH="$output/native" PSYCOPG_IMPL=binary uv run --offline --no-sync \
 Aprobaron 768 pruebas del host, con 13 omisiones. El rollback físico
 adicional aprobó en 1,07 s con PostgreSQL 17.5 y los wheels exactos. Ruff,
 validación Terraform y siete planes con proveedor simulado aprobaron.
-Se conserva el aviso previo del diagnóstico EMRFS. La comprobación en
-contenedor Glue quedó bloqueada por autenticación interactiva de sudo.
-El piloto debe comprobar ese runtime, la configuración financiera,
-permisos y TLS efectivos y consumo en el plan gratuito de Neon. No se
-realizaron cambios remotos.
+Se conserva el aviso previo del diagnóstico EMRFS.
+
+El operador confirmó la instalación y la importación desde los wheels
+del release en la imagen local Glue 5.0, con red deshabilitada, 5 GB
+de memoria y 4 CPU. Salida confirmada:
+
+```text
+Successfully installed psycopg-3.3.9 psycopg-binary-3.3.9 typing-extensions-4.16.0
+3.3.9 binary 180006
+```
+
+La comprobación cubre las dependencias nativas en el contenedor. El
+piloto sigue sujeto a la aprobación versionada, las referencias oficiales,
+la configuración financiera, los permisos y TLS efectivos, y la medición
+del consumo en Neon. Sin cambios remotos.
