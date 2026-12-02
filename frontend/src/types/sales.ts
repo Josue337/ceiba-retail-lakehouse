@@ -117,3 +117,61 @@ export interface CustomerAnalytics {
   monthly: MonthlyCustomers[];
   cities: CityCustomers[];
 }
+
+export interface ProductSummary {
+  sales: number;
+  invoiceCount: number;
+  productCount: number;
+  units: number;
+  unitsPerTicket: number;
+  privateLabelSales: number;
+  privateLabelShare: number | null;
+}
+
+export interface ProductGroupMetric {
+  sales: number;
+  productCount: number;
+  invoiceCount: number;
+}
+
+export interface ProductCategory extends ProductGroupMetric {
+  categoryCode: string | null;
+  category: string;
+}
+
+export interface ProductBrand extends ProductGroupMetric {
+  brandCode: string | null;
+  brand: string;
+}
+
+export interface ProductPerformance {
+  sku: string;
+  productName: string;
+  category: string | null;
+  brand: string | null;
+  isPrivateLabel: boolean | null;
+  unitOfMeasure: string | null;
+  quantity: number;
+  sales: number;
+  invoiceCount: number;
+}
+
+export interface ProductQuantity {
+  unitOfMeasure: string | null;
+  quantity: number;
+}
+
+export interface PrivateLabelMetric {
+  segment: "private" | "other" | "unknown";
+  sales: number;
+  productCount: number;
+}
+
+export interface ProductAnalytics {
+  summary: ProductSummary;
+  categories: ProductCategory[];
+  brands: ProductBrand[];
+  products: ProductPerformance[];
+  quantities: ProductQuantity[];
+  privateLabels: PrivateLabelMetric[];
+}

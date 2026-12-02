@@ -308,3 +308,43 @@ def get_customer_analytics(filters):
     result["cities"].sort(key=lambda item: (-item["customerCount"], item["city"]))
 
     return result
+
+
+def get_product_analytics(filters):
+    """Retrieve aggregated product analytics from the warehouse."""
+    with connect_database() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT dw.product_analytics(
+                    %s::date,
+                    %s::date,
+                    %s::text,
+                    %s::text
+                )
+                """,
+                filters,
+            )
+            row = cursor.fetchone()
+
+    if row is None or not isinstance(row[0], dict):
+        raise RuntimeError("Product analytics unavailable")
+
+    result = row[0]
+
+    if not isinstance(result.get("summary"), dict):
+        raise RuntimeError("Product summary unavailable")
+
+    required_arrays = (
+        "categories",
+        "brands",
+        "products",
+        "quantities",
+        "privateLabels",
+    )
+
+    for key in required_arrays:
+        if not isinstance(result.get(key), list):
+            raise RuntimeError("Invalid product analytics response")
+
+    return result
