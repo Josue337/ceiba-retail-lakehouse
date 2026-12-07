@@ -25,8 +25,7 @@ sin evidencia del estado aplicado.
 | GET /sales/filters | Pendiente de incorporar y verificar | Ausente | AWS_IAM + SigV4 propuesto | `dw.dashboard_filters()`, 012 | Catálogo global de filtros |
 
 El dashboard usa las rutas equivalentes con prefijo `/api` de Next.js para los
-nueve contratos de datos. El proxy actual requiere el trabajo de firma SigV4
-previsto para la siguiente fase.
+nueve contratos de datos. El proxy de Next.js implementa autenticación por invitación, firma SigV4 y credenciales temporales mediante OIDC de Vercel. La integración oficial está pendiente de configuración y validación coordinada. Consultar [la documentación del frontend](../frontend/README.md).
 
 ## Solicitudes y códigos HTTP
 
