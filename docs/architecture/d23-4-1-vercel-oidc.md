@@ -97,3 +97,32 @@ restaura Health y Summary con el ZIP D22. Si D23.4.1 ya se aplicó, este plan
 también retira el rol y la política, y el proveedor si fue creado por esta
 configuración. Revisar estas bajas explícitamente antes de solicitar una
 autorización de recuperación. Los recursos de datos se conservan.
+
+## Resultado de la activación · D23.4.2
+
+El apply autorizado terminó con 12 altas, 3 cambios y la retirada del
+deployment `w6zxn3`. El stage `dev` de `y7s7070fsb` quedó en `uad4wj`.
+Lambda usa el SHA-256 previsto y conserva 256 MiB, timeout de 25 s y Python
+3.11 x86_64. La API conserva `TLS_1_0`, 2 solicitudes/s y burst de 5.
+
+El validador oficial completó los 48 GET con el perfil `ceiba`. Health
+respondió 200 y las nueve rutas protegidas respondieron 403 sin firma y
+200 con SigV4. Pasaron los contratos JSON, filtros, conciliación con SQL
+independiente, reglas de metas e inventario de 12 tablas. La primera pasada
+detectó que el validador firmaba un espacio como `+`. La codificación
+`%20` corrigió el caso y el filtro vacío devolvió 400.
+
+El ARN obtenido de Terraform es
+`arn:aws:iam::646302429386:role/ceiba-retail-lakehouse-dev-vercel-frontend`.
+Se cotejaron la confianza OIDC y la única política inline activa. En el
+simulador IAM, incluir `aws:RequestedRegion=us-east-2` reproduce el contexto
+regional que faltaba en la simulación inicial. La prueba real de STS
+con un token de Production permanece pendiente.
+[Contexto del simulador IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html)
+
+Las lecturas posteriores confirmaron los sellos, 78 versiones Parquet
+vigentes, 29 definiciones del catálogo y generación 1 de Silver y Gold.
+El recibo PostgreSQL coincide con el original. Los futuros planes deben
+combinar los tfvars operativos existentes, los sellos finales de D23.3 y
+`dist/d2341/review/api.tfvars.json` para conservar la API y el rol activos.
+[Evidencia de la activación](../evidence/d23-4-2-api-activation.json).

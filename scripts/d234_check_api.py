@@ -10,7 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 from time import monotonic, sleep
 from urllib.error import HTTPError
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import boto3
@@ -202,7 +202,8 @@ class Api:
     def get(self, path, label, expected, params=(), signed=True):
         url = BASE + path
         if params:
-            url += "?" + urlencode(params)
+            # API Gateway canonicalizes query spaces as %20 for SigV4.
+            url += "?" + urlencode(params, quote_via=quote)
         sleep(max(0, self.next_request - monotonic()))
         headers = {}
         if signed:

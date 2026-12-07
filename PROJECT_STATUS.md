@@ -1,6 +1,6 @@
 # Project Status
 
-Last update: 2026-12-02
+Last update: 2026-12-07
 
 ## Current phase
 
@@ -92,6 +92,24 @@ been verified and remains pending.
   13 Silver/Gold Terraform cases with simulated AWS.
 - Remote activation is pending review, authorization and budget confirmation.
 - [Storage contract, recovery and activation procedure](docs/architecture/d23-gold-s3-athena.md).
+
+## D23.4.2 — API REST completa en AWS
+
+- Terraform aplicó el plan autorizado de 12 altas, 3 cambios y 1 baja.
+  El stage `dev` de la API `y7s7070fsb` apunta al deployment `uad4wj`.
+- Health responde 200 sin firma. Las nueve rutas analíticas responden 403
+  sin firma y 200 con SigV4. Los filtros, la conciliación SQL y el inventario
+  Gold de 12 tablas pasaron. Productos tardó 8,401 s y devolvió 831.490 bytes
+  en la validación oficial.
+- El proveedor y el rol IAM de Vercel Production están creados. La confianza
+  y los permisos se cotejaron en IAM. La prueba con el token real queda
+  pendiente de coordinación con Juan.
+- Silver y Gold permanecen en generación 1 con sus referencias originales.
+  Se confirmaron el recibo PostgreSQL, los 78 Parquet, las 29 tablas Athena
+  y los sellos S3. El lote 03 sigue reservado para la demostración.
+
+[Evidencia sanitizada](docs/evidence/d23-4-2-api-activation.json) ·
+[Activación y recuperación](docs/architecture/d23-4-1-vercel-oidc.md).
 
 ## Pending decisions
 

@@ -1,0 +1,586 @@
+{
+  "date": "2026-12-07",
+  "planned_commit": "546d5dc",
+  "region": "us-east-2",
+  "apply": {
+    "status": "complete",
+    "added": 12,
+    "changed": 3,
+    "destroyed": 1,
+    "reviewed_and_applied_resource_actions": {
+      "aws_iam_openid_connect_provider.vercel[0]": [
+        "create"
+      ],
+      "aws_iam_role.vercel_frontend[0]": [
+        "create"
+      ],
+      "aws_iam_role_policy.vercel_frontend[0]": [
+        "create"
+      ],
+      "module.backend_lambda[0].aws_lambda_function.api": [
+        "update"
+      ],
+      "module.backend_rest_api[0].aws_api_gateway_deployment.this": [
+        "create",
+        "delete"
+      ],
+      "module.backend_rest_api[0].aws_api_gateway_rest_api.this": [
+        "update"
+      ],
+      "module.backend_rest_api[0].aws_api_gateway_stage.dev": [
+        "update"
+      ],
+      "module.backend_rest_api[0].aws_lambda_permission.route[\"/lakehouse/status\"]": [
+        "create"
+      ],
+      "module.backend_rest_api[0].aws_lambda_permission.route[\"/sales/customers\"]": [
+        "create"
+      ],
+      "module.backend_rest_api[0].aws_lambda_permission.route[\"/sales/filters\"]": [
+        "create"
+      ],
+      "module.backend_rest_api[0].aws_lambda_permission.route[\"/sales/geography\"]": [
+        "create"
+      ],
+      "module.backend_rest_api[0].aws_lambda_permission.route[\"/sales/payments\"]": [
+        "create"
+      ],
+      "module.backend_rest_api[0].aws_lambda_permission.route[\"/sales/products\"]": [
+        "create"
+      ],
+      "module.backend_rest_api[0].aws_lambda_permission.route[\"/sales/targets\"]": [
+        "create"
+      ],
+      "module.backend_rest_api[0].aws_lambda_permission.route[\"/sales/temporal\"]": [
+        "create"
+      ]
+    }
+  },
+  "api": {
+    "id": "y7s7070fsb",
+    "stage": "dev",
+    "deployment": "uad4wj",
+    "previous_deployment": "w6zxn3",
+    "url": "https://y7s7070fsb.execute-api.us-east-2.amazonaws.com/dev",
+    "tls_policy": "TLS_1_0",
+    "throttle_rate": 2,
+    "throttle_burst": 5,
+    "authorization": {
+      "/lakehouse/status": "AWS_IAM",
+      "/sales/customers": "AWS_IAM",
+      "/sales/filters": "AWS_IAM",
+      "/sales/geography": "AWS_IAM",
+      "/sales/payments": "AWS_IAM",
+      "/sales/products": "AWS_IAM",
+      "/sales/summary": "AWS_IAM",
+      "/sales/targets": "AWS_IAM",
+      "/sales/temporal": "AWS_IAM",
+      "/health": "NONE"
+    },
+    "lambda_exact_permissions": 10,
+    "lambda_code_sha256": "0d2abb6ff02041afce6404e05903a420928d04df2bf7f3074803fd888f2aab04",
+    "lambda_runtime": "python3.11",
+    "lambda_memory_mib": 256,
+    "lambda_timeout_s": 25,
+    "validator_requests": [
+      {
+        "route": "/health",
+        "case": "public",
+        "http": 200,
+        "elapsed_ms": 435,
+        "bytes": 67
+      },
+      {
+        "route": "/sales/summary",
+        "case": "unsigned",
+        "http": 403,
+        "elapsed_ms": 333,
+        "bytes": 42
+      },
+      {
+        "route": "/sales/summary",
+        "case": "signed",
+        "http": 200,
+        "elapsed_ms": 744,
+        "bytes": 105
+      },
+      {
+        "route": "/sales/summary",
+        "case": "unknown",
+        "http": 400,
+        "elapsed_ms": 360,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/summary",
+        "case": "duplicate",
+        "http": 400,
+        "elapsed_ms": 345,
+        "bytes": 39
+      },
+      {
+        "route": "/sales/summary",
+        "case": "bad date",
+        "http": 400,
+        "elapsed_ms": 352,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/temporal",
+        "case": "unsigned",
+        "http": 403,
+        "elapsed_ms": 333,
+        "bytes": 42
+      },
+      {
+        "route": "/sales/temporal",
+        "case": "signed",
+        "http": 200,
+        "elapsed_ms": 864,
+        "bytes": 17214
+      },
+      {
+        "route": "/sales/temporal",
+        "case": "unknown",
+        "http": 400,
+        "elapsed_ms": 348,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/temporal",
+        "case": "duplicate",
+        "http": 400,
+        "elapsed_ms": 343,
+        "bytes": 39
+      },
+      {
+        "route": "/sales/temporal",
+        "case": "bad date",
+        "http": 400,
+        "elapsed_ms": 360,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/geography",
+        "case": "unsigned",
+        "http": 403,
+        "elapsed_ms": 318,
+        "bytes": 42
+      },
+      {
+        "route": "/sales/geography",
+        "case": "signed",
+        "http": 200,
+        "elapsed_ms": 941,
+        "bytes": 52384
+      },
+      {
+        "route": "/sales/geography",
+        "case": "unknown",
+        "http": 400,
+        "elapsed_ms": 354,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/geography",
+        "case": "duplicate",
+        "http": 400,
+        "elapsed_ms": 366,
+        "bytes": 39
+      },
+      {
+        "route": "/sales/geography",
+        "case": "bad date",
+        "http": 400,
+        "elapsed_ms": 357,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/customers",
+        "case": "unsigned",
+        "http": 403,
+        "elapsed_ms": 340,
+        "bytes": 42
+      },
+      {
+        "route": "/sales/customers",
+        "case": "signed",
+        "http": 200,
+        "elapsed_ms": 825,
+        "bytes": 7228
+      },
+      {
+        "route": "/sales/customers",
+        "case": "unknown",
+        "http": 400,
+        "elapsed_ms": 351,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/customers",
+        "case": "duplicate",
+        "http": 400,
+        "elapsed_ms": 351,
+        "bytes": 39
+      },
+      {
+        "route": "/sales/customers",
+        "case": "bad date",
+        "http": 400,
+        "elapsed_ms": 337,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/products",
+        "case": "unsigned",
+        "http": 403,
+        "elapsed_ms": 327,
+        "bytes": 42
+      },
+      {
+        "route": "/sales/products",
+        "case": "signed",
+        "http": 200,
+        "elapsed_ms": 8401,
+        "bytes": 831490
+      },
+      {
+        "route": "/sales/products",
+        "case": "unknown",
+        "http": 400,
+        "elapsed_ms": 371,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/products",
+        "case": "duplicate",
+        "http": 400,
+        "elapsed_ms": 413,
+        "bytes": 39
+      },
+      {
+        "route": "/sales/products",
+        "case": "bad date",
+        "http": 400,
+        "elapsed_ms": 373,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/payments",
+        "case": "unsigned",
+        "http": 403,
+        "elapsed_ms": 345,
+        "bytes": 42
+      },
+      {
+        "route": "/sales/payments",
+        "case": "signed",
+        "http": 200,
+        "elapsed_ms": 1274,
+        "bytes": 3308
+      },
+      {
+        "route": "/sales/payments",
+        "case": "unknown",
+        "http": 400,
+        "elapsed_ms": 371,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/payments",
+        "case": "duplicate",
+        "http": 400,
+        "elapsed_ms": 368,
+        "bytes": 39
+      },
+      {
+        "route": "/sales/payments",
+        "case": "bad date",
+        "http": 400,
+        "elapsed_ms": 376,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/targets",
+        "case": "unsigned",
+        "http": 403,
+        "elapsed_ms": 344,
+        "bytes": 42
+      },
+      {
+        "route": "/sales/targets",
+        "case": "signed",
+        "http": 200,
+        "elapsed_ms": 1466,
+        "bytes": 141661
+      },
+      {
+        "route": "/sales/targets",
+        "case": "unknown",
+        "http": 400,
+        "elapsed_ms": 379,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/targets",
+        "case": "duplicate",
+        "http": 400,
+        "elapsed_ms": 376,
+        "bytes": 39
+      },
+      {
+        "route": "/sales/targets",
+        "case": "bad date",
+        "http": 400,
+        "elapsed_ms": 432,
+        "bytes": 34
+      },
+      {
+        "route": "/lakehouse/status",
+        "case": "unsigned",
+        "http": 403,
+        "elapsed_ms": 512,
+        "bytes": 42
+      },
+      {
+        "route": "/lakehouse/status",
+        "case": "signed",
+        "http": 200,
+        "elapsed_ms": 849,
+        "bytes": 2534
+      },
+      {
+        "route": "/lakehouse/status",
+        "case": "unknown",
+        "http": 400,
+        "elapsed_ms": 374,
+        "bytes": 47
+      },
+      {
+        "route": "/lakehouse/status",
+        "case": "duplicate",
+        "http": 400,
+        "elapsed_ms": 363,
+        "bytes": 39
+      },
+      {
+        "route": "/sales/filters",
+        "case": "unsigned",
+        "http": 403,
+        "elapsed_ms": 352,
+        "bytes": 42
+      },
+      {
+        "route": "/sales/filters",
+        "case": "signed",
+        "http": 200,
+        "elapsed_ms": 599,
+        "bytes": 12792
+      },
+      {
+        "route": "/sales/filters",
+        "case": "unknown",
+        "http": 400,
+        "elapsed_ms": 357,
+        "bytes": 44
+      },
+      {
+        "route": "/sales/filters",
+        "case": "duplicate",
+        "http": 400,
+        "elapsed_ms": 364,
+        "bytes": 39
+      },
+      {
+        "route": "/sales/summary",
+        "case": "valid date, city and store",
+        "http": 200,
+        "elapsed_ms": 600,
+        "bytes": 94
+      },
+      {
+        "route": "/sales/targets",
+        "case": "partial month",
+        "http": 200,
+        "elapsed_ms": 612,
+        "bytes": 1304
+      },
+      {
+        "route": "/sales/summary",
+        "case": "inverted dates",
+        "http": 400,
+        "elapsed_ms": 382,
+        "bytes": 34
+      },
+      {
+        "route": "/sales/summary",
+        "case": "blank store",
+        "http": 400,
+        "elapsed_ms": 352,
+        "bytes": 34
+      }
+    ],
+    "validator_checks": {
+      "nextjs_json_contracts": true,
+      "valid_and_invalid_filters": true,
+      "unknown_and_duplicate_rejected": true,
+      "summary_global_and_filtered_match_independent_sql": true,
+      "payment_reconciliation_matches_independent_sql": true,
+      "temporal_and_geographic_consistency": true,
+      "target_rules": true,
+      "inventory_matches_receipt": true,
+      "proxy_budget_seconds": 15
+    },
+    "initial_validator_correction": "Percent-encode query spaces as %20 before SigV4 signing."
+  },
+  "oidc": {
+    "role_arn": "arn:aws:iam::646302429386:role/ceiba-retail-lakehouse-dev-vercel-frontend",
+    "provider_arn": "arn:aws:iam::646302429386:oidc-provider/oidc.vercel.com/ceiba-retail",
+    "issuer": "https://oidc.vercel.com/ceiba-retail",
+    "audience": "https://vercel.com/ceiba-retail",
+    "subject": "owner:ceiba-retail:project:ceiba-retail-analytics:environment:production",
+    "trust": {
+      "Statement": [
+        {
+          "Action": "sts:AssumeRoleWithWebIdentity",
+          "Condition": {
+            "StringEquals": {
+              "oidc.vercel.com/ceiba-retail:aud": "https://vercel.com/ceiba-retail",
+              "oidc.vercel.com/ceiba-retail:sub": "owner:ceiba-retail:project:ceiba-retail-analytics:environment:production"
+            }
+          },
+          "Effect": "Allow",
+          "Principal": {
+            "Federated": "arn:aws:iam::646302429386:oidc-provider/oidc.vercel.com/ceiba-retail"
+          }
+        }
+      ],
+      "Version": "2012-10-17"
+    },
+    "invoke_policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Action": "execute-api:Invoke",
+          "Effect": "Allow",
+          "Resource": [
+            "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/lakehouse/status",
+            "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/customers",
+            "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/filters",
+            "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/geography",
+            "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/payments",
+            "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/products",
+            "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/summary",
+            "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/targets",
+            "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/temporal"
+          ]
+        }
+      ]
+    },
+    "additional_policies": 0,
+    "principal_simulation": {
+      "route": "/lakehouse/status",
+      "region_context": "us-east-2",
+      "decision": "allowed",
+      "allowed_by_organizations": true
+    },
+    "policy_simulation_and_organizations": {
+      "inline_policy_protected": {
+        "exact_resource": true,
+        "decision": "allowed"
+      },
+      "inline_policy_public": {
+        "exact_resource": true,
+        "decision": "implicitDeny"
+      },
+      "scp_read_error": "AccessDeniedException"
+    },
+    "real_vercel_token_tested": false,
+    "simulation_exact_routes": {
+      "requested_region": "us-east-2",
+      "results": {
+        "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/lakehouse/status": {
+          "decision": "allowed",
+          "allowed_by_organizations": true
+        },
+        "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/customers": {
+          "decision": "allowed",
+          "allowed_by_organizations": true
+        },
+        "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/filters": {
+          "decision": "allowed",
+          "allowed_by_organizations": true
+        },
+        "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/geography": {
+          "decision": "allowed",
+          "allowed_by_organizations": true
+        },
+        "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/payments": {
+          "decision": "allowed",
+          "allowed_by_organizations": true
+        },
+        "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/products": {
+          "decision": "allowed",
+          "allowed_by_organizations": true
+        },
+        "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/summary": {
+          "decision": "allowed",
+          "allowed_by_organizations": true
+        },
+        "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/targets": {
+          "decision": "allowed",
+          "allowed_by_organizations": true
+        },
+        "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/sales/temporal": {
+          "decision": "allowed",
+          "allowed_by_organizations": true
+        },
+        "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/GET/health": {
+          "decision": "implicitDeny",
+          "allowed_by_organizations": true
+        },
+        "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/dev/POST/sales/summary": {
+          "decision": "implicitDeny",
+          "allowed_by_organizations": true
+        },
+        "arn:aws:execute-api:us-east-2:646302429386:y7s7070fsb/prod/GET/sales/summary": {
+          "decision": "implicitDeny",
+          "allowed_by_organizations": true
+        }
+      }
+    },
+    "initial_principal_simulation_without_region": "explicitDeny; AllowedByOrganizations=false"
+  },
+  "lakehouse": {
+    "silver": {
+      "generation": 1,
+      "fingerprint_and_manifest_match_d233": true
+    },
+    "gold": {
+      "generation": 1,
+      "fingerprint_and_manifest_match_d233": true
+    },
+    "gold_physical_parquet_objects": 78,
+    "gold_physical_table_count": 12,
+    "athena_catalog": "ceiba_analitica_2c8d9c5eb935a03ac5c5fe9a",
+    "athena_tables": 29,
+    "s3_policy_matches_d233": true,
+    "s3_sealed_paths": 2,
+    "postgresql_pointer_matches_d233": true,
+    "postgresql_receipt_matches_d233": true,
+    "approved_sales_states": [
+      "E"
+    ],
+    "operational_tfvars_unchanged": true,
+    "lot_03_untouched": true
+  },
+  "cost_estimate": {
+    "currency": "USD",
+    "incremental_fixed_iam_sts": 0,
+    "two_api_validator_runs_gateway_and_lambda_estimated": 0.000598,
+    "gateway_requests": 96,
+    "estimated_lambda_requests": 77,
+    "basis": "On-demand list prices before free tier. Lambda duration estimated from client latency and 256 MiB.",
+    "excluded": "Data transfer, Secrets Manager, other read-only checks and any credits. This is not an observed charge."
+  }
+}
