@@ -17,7 +17,7 @@ variable "lambda_invoke_arn" {
 }
 
 variable "analytical_routes_enabled" {
-  description = "Publish the four analytical GET methods using AWS IAM authorization."
+  description = "Publish nine analytical GET methods using AWS IAM, or only summary when summary_only is set."
   type        = bool
   default     = false
   nullable    = false

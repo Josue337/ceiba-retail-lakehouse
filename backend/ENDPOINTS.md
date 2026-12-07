@@ -18,11 +18,11 @@ sin evidencia del estado aplicado.
 | GET /sales/temporal | Por verificar | Analíticas habilitadas y `summary_only=false` | AWS_IAM + SigV4 | `dw.sales_temporal`, 005 | Análisis temporal |
 | GET /sales/geography | Por verificar | Analíticas habilitadas y `summary_only=false` | AWS_IAM + SigV4 | `dw.sales_geography`, 006 | Geografía y tiendas |
 | GET /sales/customers | Por verificar | Analíticas habilitadas y `summary_only=false` | AWS_IAM + SigV4 | `dw.customer_analytics`, 007 | Clientes |
-| GET /sales/products | Pendiente de incorporar y verificar | Ausente | AWS_IAM + SigV4 propuesto | `dw.product_analytics`, 008 | Productos |
-| GET /sales/payments | Pendiente de incorporar y verificar | Ausente | AWS_IAM + SigV4 propuesto | `dw.payment_analytics`, 009 | Pagos y conciliación |
-| GET /sales/targets | Pendiente de incorporar y verificar | Ausente | AWS_IAM + SigV4 propuesto | `dw.target_analytics`, 010 | Metas |
-| GET /lakehouse/status | Pendiente de incorporar y verificar | Ausente | AWS_IAM + SigV4 propuesto | `dw.lakehouse_status()`, 011 | Monitoreo del lakehouse |
-| GET /sales/filters | Pendiente de incorporar y verificar | Ausente | AWS_IAM + SigV4 propuesto | `dw.dashboard_filters()`, 012 | Catálogo global de filtros |
+| GET /sales/products | Por verificar | Analíticas habilitadas y `summary_only=false` | AWS_IAM + SigV4 | `dw.product_analytics`, 008 | Productos |
+| GET /sales/payments | Por verificar | Analíticas habilitadas y `summary_only=false` | AWS_IAM + SigV4 | `dw.payment_analytics`, 009 | Pagos y conciliación |
+| GET /sales/targets | Por verificar | Analíticas habilitadas y `summary_only=false` | AWS_IAM + SigV4 | `dw.target_analytics`, 010 | Metas |
+| GET /lakehouse/status | Por verificar | Analíticas habilitadas y `summary_only=false` | AWS_IAM + SigV4 | `dw.lakehouse_status()`, 011 | Monitoreo del lakehouse |
+| GET /sales/filters | Por verificar | Analíticas habilitadas y `summary_only=false` | AWS_IAM + SigV4 | `dw.dashboard_filters()`, 012 | Catálogo global de filtros |
 
 El dashboard usa las rutas equivalentes con prefijo `/api` de Next.js para los
 nueve contratos de datos. El proxy de Next.js implementa autenticación por invitación, firma SigV4 y credenciales temporales mediante OIDC de Vercel. La integración oficial está pendiente de configuración y validación coordinada. Consultar [la documentación del frontend](../frontend/README.md).
@@ -181,9 +181,9 @@ con `city` anulable. Origen: `dw.dim_tienda`.
 
 - API Gateway REST regional en `us-east-2`, stage `dev`, integración Lambda
   proxy v1 `aws_proxy` con invocación POST y permiso `lambda:InvokeFunction`
-  para `apigateway.amazonaws.com` limitado a cada ARN stage/GET/path. Agregar
-  los cinco paths ausentes al mapa. Coordinar la activación de las tres rutas
-  ya declaradas bajo `summary_only=false`.
+  para `apigateway.amazonaws.com` limitado a cada ARN stage/GET/path.
+  Habilitar el mapa completo con `analytical_routes_enabled=true` y
+  `summary_only=false`. El modo `summary_only=true` conserva salud y resumen.
 - En las nueve rutas de datos, asignar al futuro rol firmante del proxy
   únicamente `execute-api:Invoke` para los GET autorizados. La salud queda
   pública y funciona sin permisos de DW.
@@ -208,4 +208,5 @@ con `city` anulable. Origen: `dw.dim_tienda`.
   paginación, y monitoreo cuenta las 12 tablas. El backend usa 10 s para
   conexión y 10 s para sentencia, Lambda declara 25 s y el proxy de Next.js
   usa 15 s en los módulos analíticos. Registrar la verificación coordinada de
-  rutas, autenticación y conciliación antes de la integración definitiva.
+  rutas, autenticación y conciliación con `scripts.d234_check_api` después de
+  la activación autorizada.

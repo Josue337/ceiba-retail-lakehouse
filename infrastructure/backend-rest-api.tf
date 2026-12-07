@@ -20,8 +20,8 @@ variable "backend_rest_api" {
   }
 
   validation {
-    condition     = !var.backend_rest_api.summary_only || (var.backend_rest_api.analytical_routes_enabled && var.backend_lambda.d22_release)
-    error_message = "Summary-only activation requires the analytical routes switch and D22 Lambda release."
+    condition     = !var.backend_rest_api.summary_only || (var.backend_rest_api.analytical_routes_enabled && (var.backend_lambda.d22_release || var.backend_lambda.d234_release))
+    error_message = "Summary-only activation requires analytical routes and an explicit D22 or D23.4 Lambda release."
   }
 }
 

@@ -4,9 +4,14 @@ locals {
   route_requires_iam = merge({ "/health" = false }, var.analytical_routes_enabled ? {
     "/sales/summary" = true
     } : {}, var.analytical_routes_enabled && !var.summary_only ? {
-    "/sales/temporal"  = true
-    "/sales/geography" = true
-    "/sales/customers" = true
+    "/sales/temporal"   = true
+    "/sales/geography"  = true
+    "/sales/customers"  = true
+    "/sales/products"   = true
+    "/sales/payments"   = true
+    "/sales/targets"    = true
+    "/sales/filters"    = true
+    "/lakehouse/status" = true
   } : {})
 
   openapi = merge({

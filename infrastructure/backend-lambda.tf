@@ -4,13 +4,19 @@ variable "backend_lambda" {
     enabled             = optional(bool, false)
     reserve_concurrency = optional(bool, false)
     d22_release         = optional(bool, false)
+    d234_release        = optional(bool, false)
   })
   default  = {}
   nullable = false
 
   validation {
-    condition     = var.backend_lambda.enabled || !(var.backend_lambda.reserve_concurrency || var.backend_lambda.d22_release)
-    error_message = "Enable backend Lambda before reserving concurrency or selecting the D22 release."
+    condition     = var.backend_lambda.enabled || !(var.backend_lambda.reserve_concurrency || var.backend_lambda.d22_release || var.backend_lambda.d234_release)
+    error_message = "Enable backend Lambda before reserving concurrency or selecting a release."
+  }
+
+  validation {
+    condition     = !(var.backend_lambda.d22_release && var.backend_lambda.d234_release)
+    error_message = "Select at most one explicit backend Lambda release."
   }
 
   validation {
@@ -32,7 +38,13 @@ module "backend_lambda" {
   neon_api_secret_arn = module.security.neon_dw_api_secret_arn
   reserve_concurrency = var.backend_lambda.reserve_concurrency
 
-  artifact = var.backend_lambda.d22_release ? {
+  artifact = var.backend_lambda.d234_release ? {
+    zip_path                = abspath("${path.root}/../dist/d234/lambda/backend-lambda.zip")
+    git_revision            = "8a5017f3fcb00a408ebaf697ecd02d55743e02f1"
+    sha256                  = "0d2abb6ff02041afce6404e05903a420928d04df2bf7f3074803fd888f2aab04"
+    compressed_size_bytes   = 21994031
+    uncompressed_size_bytes = 35879026
+    } : var.backend_lambda.d22_release ? {
     zip_path                = abspath("${path.root}/../dist/d22/lambda/backend-lambda.zip")
     git_revision            = local.d22_release.artifact_revision
     sha256                  = local.d22_release.lambda.sha256

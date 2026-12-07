@@ -109,14 +109,19 @@ run "analytical_routes_require_iam_and_exact_permissions" {
   assert {
     condition = (
       output.deployment.analytical_routes_enabled &&
-      toset(keys(jsondecode(aws_api_gateway_rest_api.this.body).paths)) == toset(["/health", "/sales/summary", "/sales/temporal", "/sales/geography", "/sales/customers"]) &&
+      toset(keys(jsondecode(aws_api_gateway_rest_api.this.body).paths)) == toset([
+        "/health", "/sales/summary", "/sales/temporal", "/sales/geography", "/sales/customers",
+        "/sales/products", "/sales/payments", "/sales/targets", "/sales/filters", "/lakehouse/status"
+      ]) &&
       jsondecode(aws_api_gateway_rest_api.this.body).components.securitySchemes.sigv4["x-amazon-apigateway-authtype"] == "awsSigv4" &&
       alltrue([
         for path, methods in jsondecode(aws_api_gateway_rest_api.this.body).paths :
-        toset(keys(methods)) == toset(["get"]) && jsonencode(methods.get.security) == (path == "/health" ? "[]" : "[{\"sigv4\":[]}]")
+        toset(keys(methods)) == toset(["get"]) &&
+        jsonencode(methods.get.security) == (path == "/health" ? "[]" : "[{\"sigv4\":[]}]") &&
+        methods.get["x-amazon-apigateway-integration"] == { type = "aws_proxy", httpMethod = "POST", uri = var.lambda_invoke_arn }
       ])
     )
-    error_message = "The explicit opt-in must add exactly four GET methods with IAM authorization."
+    error_message = "The explicit opt-in must add exactly nine GET methods with IAM and Lambda proxy integration."
   }
 
   assert {
@@ -128,7 +133,7 @@ run "analytical_routes_require_iam_and_exact_permissions" {
         permission.principal == "apigateway.amazonaws.com" && permission.action == "lambda:InvokeFunction" &&
         permission.function_name == var.lambda_function_arn
       ]) &&
-      length(toset([for permission in aws_lambda_permission.route : permission.statement_id])) == 5 &&
+      length(toset([for permission in aws_lambda_permission.route : permission.statement_id])) == 10 &&
       aws_api_gateway_deployment.this.triggers.contract != sha256(jsonencode({
         openapi = "3.0.1"
         info    = { title = var.name, version = "1.0.0" }

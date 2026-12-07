@@ -94,3 +94,32 @@ run "enable_health_without_changing_existing_services" {
     error_message = "API opt-in must preserve the Lambda integration metadata, Bronze jobs and capture resources."
   }
 }
+
+run "select_d234_with_all_analytics" {
+  command = plan
+
+  variables {
+    backend_lambda   = { enabled = true, d234_release = true }
+    backend_rest_api = { enabled = true, analytical_routes_enabled = true }
+  }
+
+  assert {
+    condition = (
+      output.backend_lambda.artifact_sha256 == "0d2abb6ff02041afce6404e05903a420928d04df2bf7f3074803fd888f2aab04" &&
+      length(module.backend_rest_api) == 1 &&
+      output.backend_rest_api.stage == "dev" &&
+      output.backend_rest_api.analytical_routes_enabled
+    )
+    error_message = "D23.4 must select the integrated ZIP and enable analytics on a single dev stage."
+  }
+}
+
+run "reject_two_lambda_releases" {
+  command = plan
+
+  variables {
+    backend_lambda = { enabled = true, d22_release = true, d234_release = true }
+  }
+
+  expect_failures = [var.backend_lambda]
+}
