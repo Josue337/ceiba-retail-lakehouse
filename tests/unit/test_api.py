@@ -3,6 +3,8 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import MagicMock
 
+import pytest
+
 from backend.handler import lambda_handler
 
 
@@ -135,3 +137,59 @@ def test_database_unavailable(monkeypatch):
     assert json.loads(response["body"]) == {
         "error": "Sales data unavailable",
     }
+
+
+@pytest.mark.parametrize(
+    "path", ["/sales/summary", "/sales/filters", "/lakehouse/status"]
+)
+def test_gateway_repeated_filter_rejected_before_database(monkeypatch, path):
+    connect = MagicMock()
+    monkeypatch.setattr("backend.sales.connect_database", connect)
+    event = request(path, {"city": "Cali"})
+    event["multiValueQueryStringParameters"] = {"city": ["Cali", "Cali"]}
+
+    response = lambda_handler(event, None)
+
+    assert response["statusCode"] == 400
+    assert json.loads(response["body"]) == {"error": "Duplicate query parameters"}
+    connect.assert_not_called()
+
+
+def test_gateway_multivalue_filter_is_bound_as_data(monkeypatch):
+    connection = MagicMock()
+    cursor = (
+        connection.__enter__.return_value.cursor.return_value.__enter__.return_value
+    )
+    cursor.fetchone.return_value = (Decimal("0"), 0, Decimal("0"), 0)
+    monkeypatch.setattr("backend.sales.connect_database", lambda: connection)
+    city = "O'Connor"
+    event = request("/sales/summary")
+    event["multiValueQueryStringParameters"] = {"city": [city]}
+
+    response = lambda_handler(event, None)
+
+    assert response["statusCode"] == 200
+    assert json.loads(response["body"]) == {
+        "totalSales": 0,
+        "invoiceCount": 0,
+        "averageTicket": 0,
+        "customerCount": 0,
+    }
+    query, arguments = cursor.execute.call_args.args
+    assert city not in query
+    assert arguments == (None, None, city, None)
+
+
+def test_nonfinite_sql_amount_returns_safe_json_error(monkeypatch, caplog):
+    connection = MagicMock()
+    cursor = (
+        connection.__enter__.return_value.cursor.return_value.__enter__.return_value
+    )
+    cursor.fetchone.return_value = (Decimal("NaN"), 1, Decimal("0"), 0)
+    monkeypatch.setattr("backend.sales.connect_database", lambda: connection)
+
+    response = lambda_handler(request("/sales/summary"), None)
+
+    assert response["statusCode"] == 503
+    assert json.loads(response["body"]) == {"error": "Sales data unavailable"}
+    assert "NaN" not in caplog.text

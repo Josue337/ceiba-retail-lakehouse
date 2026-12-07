@@ -1,6 +1,7 @@
 """Query approved warehouse sales indicators."""
 
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 
 from backend.database import connect_database
 
@@ -279,10 +280,18 @@ def get_customer_analytics(filters):
                 "averageFrequency": round(invoice_count / customer_count, 2)
                 if customer_count
                 else 0,
-                "averageTicket": round(total_sales / invoice_count, 2)
+                "averageTicket": float(
+                    (sales / invoice_count).quantize(
+                        Decimal("0.01"), rounding=ROUND_HALF_UP
+                    )
+                )
                 if invoice_count
                 else 0,
-                "averageSpend": round(total_sales / customer_count, 2)
+                "averageSpend": float(
+                    (sales / customer_count).quantize(
+                        Decimal("0.01"), rounding=ROUND_HALF_UP
+                    )
+                )
                 if customer_count
                 else 0,
             }
