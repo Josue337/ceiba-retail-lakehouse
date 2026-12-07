@@ -11,6 +11,7 @@ from psycopg.pq import TransactionStatus
 from psycopg.types.json import Jsonb
 
 from pipelines.gold.differential import WAREHOUSE_MODEL_VERSION, load_snapshot
+from pipelines.gold.materialization import PHYSICAL_VERSION
 from pipelines.gold.publication import acquire_publication_lock, record_publication
 from pipelines.silver.execution import (
     canonical_json,
@@ -59,7 +60,15 @@ def update_pointer(cursor, generation, silver, control, reference, body):
 
 
 def publish_gold(
-    connection, control, read_source, transform, verify_source, save_receipt
+    connection,
+    control,
+    read_source,
+    transform,
+    verify_source,
+    save_receipt,
+    *,
+    materialize=None,
+    verify_output=None,
 ):
     """Commit data and its recovery receipt together, then advance DynamoDB."""
     if control.stage != "gold":
@@ -68,6 +77,9 @@ def publish_gold(
         raise ValueError("Unsupported warehouse storage model")
     if connection.info.transaction_status != TransactionStatus.IDLE:
         raise ValueError("Expected an idle database connection")
+
+    if (materialize is None) != (verify_output is None):
+        raise ValueError("Gold materialization and verification must be paired")
 
     claim = control.claim()
     if claim["status"] == "ALREADY_PUBLISHED":
@@ -84,6 +96,8 @@ def publish_gold(
             )
         ):
             raise ValueError("PostgreSQL and DynamoDB current publications differ")
+        if verify_output is not None:
+            verify_output(pointer[5], pointer[6], record["output_manifest"])
         return claim
     if claim["status"] != "CLAIMED":
         return claim
@@ -120,7 +134,29 @@ def publish_gold(
             silver, tables = read_source()
             if pointer is not None and silver["generation"] <= pointer[1]:
                 raise ValueError("Stale Silver publication")
-            counts, changes = load_snapshot(cursor, transform(tables))
+            gold = transform(tables)
+            physical = {}
+            if materialize is not None:
+                silver_reference = {
+                    f"manifest_{field}": control.identity["input_manifest"][field]
+                    for field in ("key", "version_id", "sha256")
+                }
+                gold, reports = materialize(
+                    gold,
+                    {
+                        "silver_reference": silver_reference,
+                        "generation": generation,
+                        "fingerprint": control.fingerprint,
+                    },
+                    partial(control.renew, token),
+                )
+                physical = {
+                    "schema_version": PHYSICAL_VERSION,
+                    "tables": reports,
+                    "silver_reference": silver_reference,
+                    "equivalence": "business_keys",
+                }
+            counts, changes = load_snapshot(cursor, gold)
             verify_source()
             receipt_owner = control.owner
             body = {
@@ -134,6 +170,7 @@ def publish_gold(
                 "silver_fingerprint": silver["fingerprint"],
                 "row_counts": counts,
                 "changes": changes,
+                **physical,
             }
             digest = hashlib.sha256(canonical_json(body)).hexdigest()
             key = f"gold/runs/execution_id={receipt_owner}/_published.json"
@@ -142,17 +179,23 @@ def publish_gold(
                 "manifest_version_id": digest,
                 "manifest_sha256": digest,
             }
+            if verify_output is not None:
+                verify_output(reference, body)
             record_publication(cursor, UUID(receipt_owner), control.fingerprint, counts)
             update_pointer(cursor, generation, silver, control, reference, body)
             status = "PUBLISHED"
         control.renew(token)
 
+    if status == "RECOVERED" and verify_output is not None:
+        verify_output(reference, body)
     stored = save_receipt(reference, body)
     if (
         stored["manifest_key"] != reference["manifest_key"]
         or stored["manifest_sha256"] != reference["manifest_sha256"]
     ):
         raise ValueError("Gold receipt reference mismatch")
+    if verify_output is not None:
+        verify_output(reference, body, stored)
     current = control.complete(token, stored, recovery_owner=receipt_owner)
     return {"status": status, "current": current, **body}
 

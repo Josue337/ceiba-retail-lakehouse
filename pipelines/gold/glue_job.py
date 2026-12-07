@@ -9,7 +9,7 @@ from pipelines.common.publication_control import PublicationControl
 from pipelines.common.publication_identity import require_hex, require_text
 from pipelines.common.s3_create_only import create_s3_client
 from pipelines.gold.connection import connect_warehouse, read_secret
-from pipelines.gold.invoker import EXTRA_ARGUMENTS, verify_approval
+from pipelines.gold.invoker import EXTRA_ARGUMENTS, verify_invocation
 
 CA_PATH = "/etc/pki/tls/certs/ca-bundle.crt"
 
@@ -56,7 +56,7 @@ def prepare_execution(argv, resolver=None):
 
 
 def invoke(config, args, release_revision, s3, dynamodb, secrets):
-    identity = verify_approval(s3, config, args, release_revision)
+    identity, backfill = verify_invocation(s3, config, args, release_revision)
     upstream = ControlStore(dynamodb, args["silver_control_table"])
     own = ControlStore(dynamodb, config.control_table, stage="gold")
     control = PublicationControl(
@@ -71,17 +71,28 @@ def invoke(config, args, release_revision, s3, dynamodb, secrets):
         version_id=args["warehouse_secret_version_id"],
     )
     with connect_warehouse(secret, CA_PATH) as connection:
-        return execute(config, s3, secrets, connection, upstream, control)
+        return execute(
+            config, s3, secrets, connection, upstream, control, backfill=backfill
+        )
 
 
-def execute(config, s3, secrets_client, connection, silver_store, control):
+def execute(
+    config, s3, secrets_client, connection, silver_store, control, *, backfill=None
+):
     from pipelines.common.glue_job import run_glue
     from pipelines.gold.distributed_execution import run_gold
 
     return run_glue(
         config,
         lambda spark: run_gold(
-            spark, s3, secrets_client, connection, config, silver_store, control
+            spark,
+            s3,
+            secrets_client,
+            connection,
+            config,
+            silver_store,
+            control,
+            backfill=backfill,
         ),
     )
 

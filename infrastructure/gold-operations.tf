@@ -10,7 +10,7 @@ variable "gold_operations_enabled" {
 }
 
 variable "gold_release" {
-  description = "Enable D22 Gold using the verified S3 and Secrets Manager VersionIds."
+  description = "Enable Gold using verified S3 and Secrets Manager VersionIds."
   type = object({
     artifact_versions           = map(string)
     hmac_secret_version_id      = string
@@ -22,7 +22,7 @@ variable "gold_release" {
   validation {
     condition = var.gold_release == null ? true : try(
       var.gold_operations_enabled &&
-      toset(keys(var.gold_release.artifact_versions)) == toset(keys(local.d22_release.artifacts)) &&
+      toset(keys(var.gold_release.artifact_versions)) == toset(keys(local.gold_bundle.artifacts)) &&
       alltrue([for version in values(var.gold_release.artifact_versions) :
         can(regex("^[^[:space:][:cntrl:]]+$", version)) && length(version) <= 1024 && version != "null"
       ]) &&
@@ -35,14 +35,68 @@ variable "gold_release" {
   }
 }
 
+variable "gold_bundle" {
+  description = "Verified Gold artifact metadata for the selected revision."
+  type = object({
+    artifact_revision = string
+    artifacts = map(object({
+      checksum_sha256 = string
+      size_bytes      = number
+    }))
+  })
+  default = null
+
+  validation {
+    condition = var.gold_bundle == null ? true : (
+      can(regex("^[0-9a-f]{40}$", var.gold_bundle.artifact_revision)) &&
+      toset(keys(var.gold_bundle.artifacts)) == toset(keys(local.d22_release.artifacts)) &&
+      alltrue([for artifact in values(var.gold_bundle.artifacts) :
+        can(regex("^[A-Za-z0-9+/]{43}=$", artifact.checksum_sha256)) && artifact.size_bytes > 0
+      ])
+    )
+    error_message = "Provide the revision, S3 checksum and size for all four Gold artifacts."
+  }
+}
+
+variable "gold_candidate_revision" {
+  description = "Protect the next Gold revision for upload while the verified release remains deployed."
+  type        = string
+  default     = null
+
+  validation {
+    condition = var.gold_candidate_revision == null ? true : (
+      var.gold_release != null && can(regex("^[0-9a-f]{40}$", var.gold_candidate_revision))
+    )
+    error_message = "A Gold candidate requires a 40-character revision and an active verified release."
+  }
+}
+
 locals {
-  d22_release       = jsondecode(file("${path.module}/../docs/evidence/d22-release.json"))
-  gold_artifact_dir = "artifacts/gold/${local.d22_release.artifact_revision}"
-  gold_artifacts    = [for name in keys(local.d22_release.artifacts) : "${local.gold_artifact_dir}/${name}"]
-  gold_approval_key = "manifests/gold-approvals/${local.d22_release.artifact_revision}/${local.publication_run_id}.json"
-  gold_job_name     = "${local.name_prefix}-gold"
-  gold_job_arn      = "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:job/${local.gold_job_name}"
-  gold_role_prefix  = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${local.gold_job_name}"
+  d22_release = jsondecode(file("${path.module}/../docs/evidence/d22-release.json"))
+  gold_bundle = var.gold_bundle == null ? {
+    artifact_revision = local.d22_release.artifact_revision
+    artifacts = { for name, data in local.d22_release.artifacts : name => {
+      checksum_sha256 = data.checksum_sha256
+      size_bytes      = data.size_bytes
+    } }
+  } : var.gold_bundle
+  gold_artifact_dir = "artifacts/gold/${local.gold_bundle.artifact_revision}"
+  gold_protected_revisions = distinct(compact([
+    local.d22_release.artifact_revision,
+    local.gold_bundle.artifact_revision,
+    var.gold_candidate_revision,
+  ]))
+  gold_artifacts = flatten([
+    for revision in local.gold_protected_revisions : [
+      for name in keys(local.d22_release.artifacts) : "artifacts/gold/${revision}/${name}"
+    ]
+  ])
+  gold_approval_keys = [
+    for revision in local.gold_protected_revisions : "manifests/gold-approvals/${revision}/${local.publication_run_id}.json"
+  ]
+  gold_job_name    = "${local.name_prefix}-gold"
+  gold_job_arn     = "arn:aws:glue:${var.aws_region}:${data.aws_caller_identity.current.account_id}:job/${local.gold_job_name}"
+  gold_role_prefix = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${local.gold_job_name}"
   gold_operator_roles = {
     for name in ["publisher", "approver", "invoker"] : name => "${local.gold_role_prefix}-${name}"
   }
@@ -62,20 +116,20 @@ locals {
   }
   gold_operator_writes = {
     publisher = local.gold_artifacts
-    approver  = [local.gold_approval_key]
+    approver  = local.gold_approval_keys
     invoker   = []
   }
   gold_operator_reads = {
     publisher = local.gold_artifacts
-    approver  = [local.gold_approval_key, local.d22_release.silver.manifest_key]
-    invoker = concat(local.gold_artifacts, [
-      local.gold_approval_key, local.d22_release.silver.manifest_key, "${local.publication_runs.gold}/_published.json",
+    approver  = concat(local.gold_approval_keys, [local.d22_release.silver.manifest_key])
+    invoker = concat(local.gold_artifacts, local.gold_approval_keys, [
+      local.d22_release.silver.manifest_key, "${local.publication_runs.gold}/_published.json",
     ])
   }
 }
 
 data "aws_s3_object" "gold_release" {
-  for_each = var.gold_release == null ? toset([]) : toset(keys(local.d22_release.artifacts))
+  for_each = var.gold_release == null ? toset([]) : toset(keys(local.gold_bundle.artifacts))
 
   bucket        = module.storage.bucket_name
   key           = "${local.gold_artifact_dir}/${each.key}"
@@ -84,8 +138,8 @@ data "aws_s3_object" "gold_release" {
   lifecycle {
     postcondition {
       condition = self.version_id == var.gold_release.artifact_versions[each.key] && try(
-        self.checksum_sha256 == local.d22_release.artifacts[each.key].checksum_sha256 &&
-        self.content_length == local.d22_release.artifacts[each.key].size_bytes,
+        self.checksum_sha256 == local.gold_bundle.artifacts[each.key].checksum_sha256 &&
+        self.content_length == local.gold_bundle.artifacts[each.key].size_bytes,
         false
       )
       error_message = "The current Gold artifact must match its verified release version, size and S3 SHA-256 checksum."

@@ -36,8 +36,9 @@ def current_reference(s3, config, key, digest):
     }
 
 
-def put_manifest(s3, config, key, payload):
+def put_manifest(s3, config, key, payload, *, metadata=None):
     digest = hashlib.sha256(payload).hexdigest()
+    options = {} if metadata is None else {"Metadata": metadata}
     try:
         response = put_create_only(
             s3,
@@ -47,6 +48,7 @@ def put_manifest(s3, config, key, payload):
             Body=payload,
             ContentType="application/json",
             ServerSideEncryption="AES256",
+            **options,
         )
     except ClientError as error:
         if error.response["Error"]["Code"] not in {"PreconditionFailed", "412"}:

@@ -129,7 +129,9 @@ locals {
   gold_staging_path = "${local.silver_gold_temp.gold}/execution_id=${local.publication_run_id}"
   gold_staging_directories = concat([
     "artifacts", "artifacts/temp", local.silver_gold_temp.gold, local.gold_staging_path,
-    local.publication_runs.gold,
+    local.publication_runs.gold, "${local.publication_runs.gold}/data",
+    "${local.silver_gold_temp.gold}/output",
+    "${local.silver_gold_temp.gold}/output/execution_id=${local.publication_run_id}*",
     ], flatten([
       for group in ["operational", "catalogs"] : [
         "${local.gold_staging_path}/${group}", "${local.gold_staging_path}/${group}/*"
@@ -137,6 +139,27 @@ locals {
   ]))
 
   gold_iam = [
+    {
+      Sid    = "ReadGoldPublicationReceiptsAndData"
+      Effect = "Allow"
+      Action = ["s3:GetObject", "s3:GetObjectVersion"]
+      Resource = [
+        "${local.lakehouse_arn}/${local.publication_runs.gold}/_published.json",
+        "${local.lakehouse_arn}/${local.publication_runs.gold}/_physical_v1.json",
+        "${local.lakehouse_arn}/${local.publication_runs.gold}/data/*",
+      ]
+    },
+    {
+      Sid    = "CreateGoldPublicationReceiptsAndData"
+      Effect = "Allow"
+      Action = "s3:PutObject"
+      Resource = [
+        "${local.lakehouse_arn}/${local.publication_runs.gold}/_published.json",
+        "${local.lakehouse_arn}/${local.publication_runs.gold}/_physical_v1.json",
+        "${local.lakehouse_arn}/${local.publication_runs.gold}/data/*.parquet",
+      ]
+      Condition = { StringEquals = { "s3:if-none-match" = "*" } }
+    },
     {
       Sid       = "ReadSilverControl"
       Effect    = "Allow"
@@ -246,11 +269,10 @@ resource "aws_iam_role_policy" "silver_gold" {
         Sid    = "ReadApprovedArtifacts"
         Effect = "Allow"
         Action = "s3:GetObject"
-        Resource = [for key in concat(
+        Resource = [for key in(each.key == "gold" ? [for path in local.gold_artifacts : path if basename(path) != "release.json"] : concat(
           [each.value.script_key, each.value.zip_key],
-          each.key == "silver" && local.silver_active_legacy ? ["${dirname(each.value.script_key)}/${local.silver_legacy_sdk}"] : [],
-          each.key == "gold" ? ["${dirname(each.value.script_key)}/ceiba_gold.gluewheels.zip"] : [],
-        ) : "${local.lakehouse_arn}/${key}"]
+          local.silver_active_legacy ? ["${dirname(each.value.script_key)}/${local.silver_legacy_sdk}"] : [],
+        )) : "${local.lakehouse_arn}/${key}"]
       },
       {
         Sid      = "ListOwnWork"
@@ -281,7 +303,7 @@ resource "aws_iam_role_policy" "silver_gold" {
         Sid      = "ReadAndWriteOwnWork"
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
-        Resource = [for path in local.publication_work_paths[each.key] : "${local.lakehouse_arn}/${path}/*"]
+        Resource = [for path in local.publication_work_paths[each.key] : "${local.lakehouse_arn}/${path}/*" if each.key != "gold" || path == local.silver_gold_temp.gold]
       },
       {
         Sid      = "CleanOwnTemporaries"
@@ -323,7 +345,7 @@ resource "aws_iam_role_policy" "silver_gold" {
           Sid      = "ReadGoldReleaseApprovals"
           Effect   = "Allow"
           Action   = "s3:GetObjectVersion"
-          Resource = "${local.lakehouse_arn}/${local.gold_approval_key}"
+          Resource = [for key in local.gold_approval_keys : "${local.lakehouse_arn}/${key}"]
         },
       ] : statement if each.key == "gold"],
     )

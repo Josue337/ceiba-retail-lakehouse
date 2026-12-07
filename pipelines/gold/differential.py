@@ -94,9 +94,8 @@ def reconcile_table(cursor, table, target, source):
         raise ValueError(f"Warehouse total mismatch: {table}")
 
 
-def merge_table(cursor, table, frame):
+def stage_table(cursor, table, frame):
     template = sql.Identifier("dw_staging", table)
-    target = sql.Identifier("dw", table)
     cursor.execute(
         sql.SQL("CREATE TEMP TABLE ceiba_gold_input (LIKE {}) ON COMMIT DROP").format(
             template
@@ -116,6 +115,44 @@ def merge_table(cursor, table, frame):
 
     columns, projection = projected_rows(table)
     keys = KEYS[table]
+    cte = sql.SQL("WITH incoming ({}) AS ({}) ").format(
+        identifiers(columns), projection
+    )
+    cursor.execute(
+        cte
+        + sql.SQL(
+            "SELECT COUNT(*), COUNT(DISTINCT ROW({})) FROM incoming WHERE {}"
+        ).format(
+            identifiers(keys),
+            sql.SQL(" AND ").join(
+                sql.SQL("{} IS NOT NULL").format(sql.Identifier(key)) for key in keys
+            ),
+        )
+    )
+    if cursor.fetchone() != (rows, rows):
+        raise ValueError(f"Missing reference or duplicate business key: {table}")
+
+    return rows, columns, cte
+
+
+def verify_rows(cursor, table, target, columns, cte):
+    # Compare the complete payload after resolving dimensions against this DW.
+    # Equal cardinality is checked for all tables by validate_warehouse_counts.
+    cursor.execute(
+        cte
+        + sql.SQL(
+            "SELECT EXISTS (SELECT * FROM incoming EXCEPT ALL SELECT {} FROM {})"
+        ).format(identifiers(columns), target)
+    )
+    if cursor.fetchone()[0]:
+        raise ValueError(f"Warehouse content mismatch: {table}")
+    reconcile_table(cursor, table, target, SCRATCH)
+
+
+def merge_table(cursor, table, frame):
+    target = sql.Identifier("dw", table)
+    rows, columns, cte = stage_table(cursor, table, frame)
+    keys = KEYS[table]
     fields = [column for column in columns if column not in keys]
     key_join = sql.SQL(" AND ").join(
         sql.SQL("live.{} = incoming.{}").format(
@@ -133,18 +170,6 @@ def merge_table(cursor, table, frame):
             sql.Identifier("live", fields[0]), sql.Identifier("incoming", fields[0])
         )
     )
-    cte = sql.SQL("WITH incoming ({}) AS ({}) ").format(
-        identifiers(columns), projection
-    )
-    cursor.execute(
-        cte
-        + sql.SQL("SELECT COUNT(*), COUNT(DISTINCT ROW({})) FROM incoming").format(
-            identifiers(keys)
-        )
-    )
-    if cursor.fetchone() != (rows, rows):
-        raise ValueError(f"Missing reference or duplicate business key: {table}")
-
     if table == "fact_factura":
         cursor.execute(
             cte
@@ -179,16 +204,33 @@ def merge_table(cursor, table, frame):
     )
     inserted = cursor.rowcount
 
-    reconcile_table(cursor, table, target, SCRATCH)
+    verify_rows(cursor, table, target, columns, cte)
     cursor.execute(sql.SQL("DROP TABLE {}").format(SCRATCH))
     return rows, {"inserted": inserted, "updated": updated}
 
 
-def load_snapshot(cursor, gold):
-    """Load a cumulative snapshot. Missing prior keys require a reviewed migration."""
+def snapshot_tables(gold):
     datasets = {**gold["dimensions"], **gold["facts"]}
     if set(datasets) != set(KEYS):
         raise ValueError("Incomplete Gold datasets")
+    return datasets
+
+
+def verify_snapshot(cursor, gold):
+    """Use temporary staging to compare all rows without mutating the DW."""
+    datasets = snapshot_tables(gold)
+    counts = {}
+    for table in KEYS:
+        counts[table], columns, cte = stage_table(cursor, table, datasets[table])
+        verify_rows(cursor, table, sql.Identifier("dw", table), columns, cte)
+        cursor.execute(sql.SQL("DROP TABLE {}").format(SCRATCH))
+    validate_warehouse_counts(cursor, counts)
+    return counts
+
+
+def load_snapshot(cursor, gold):
+    """Load a cumulative snapshot. Missing prior keys require a reviewed migration."""
+    datasets = snapshot_tables(gold)
     counts = {}
     changes = {}
     for table in KEYS:

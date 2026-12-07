@@ -1,8 +1,10 @@
 """Verify a persisted Gold attempt approval before opening its warehouse."""
 
+import re
 import time
 
-from pipelines.common.publication_identity import build_identity
+from pipelines.bronze.incremental_manifest import validate_version_id
+from pipelines.common.publication_identity import build_identity, require_hex
 from pipelines.gold.differential import WAREHOUSE_MODEL_VERSION
 from pipelines.silver.input_loader import read_reference
 
@@ -18,14 +20,14 @@ EXTRA_ARGUMENTS = (
 )
 
 
-def verify_approval(s3, config, args, release_revision, *, clock=time.time):
+def verify_invocation(s3, config, args, release_revision, *, clock=time.time):
     if config.artifact_revision != release_revision:
         raise ValueError("Gold artifact revision differs from packaged revision")
     key = f"manifests/gold-approvals/{release_revision}/{config.execution_id}.json"
     approval = read_reference(
         s3, config, key, args["approval_version_id"], args["approval_sha256"]
     )
-    if set(approval) != {
+    if set(approval) - {"backfill"} != {
         "schema_version",
         "stage",
         "job_name",
@@ -65,4 +67,28 @@ def verify_approval(s3, config, args, release_revision, *, clock=time.time):
         }
     ):
         raise ValueError("Gold release approval does not match job arguments")
+    backfill = approval.get("backfill")
+    if "backfill" in approval:
+        if (
+            identity["expected_generation"] != 0
+            or not isinstance(backfill, dict)
+            or set(backfill)
+            != {"manifest_key", "manifest_version_id", "manifest_sha256"}
+            or not re.fullmatch(
+                r"gold/runs/execution_id=[0-9a-f]{32}/_published\.json",
+                backfill["manifest_key"],
+            )
+        ):
+            raise ValueError("Invalid Gold generation 1 backfill approval")
+        validate_version_id(backfill["manifest_version_id"])
+        require_hex(backfill["manifest_sha256"], 64, "Gold receipt digest")
+    return identity, backfill
+
+
+def verify_approval(s3, config, args, release_revision, *, clock=time.time):
+    identity, backfill = verify_invocation(
+        s3, config, args, release_revision, clock=clock
+    )
+    if backfill is not None:
+        raise ValueError("Backfill requires the D23 Gold invoker")
     return identity

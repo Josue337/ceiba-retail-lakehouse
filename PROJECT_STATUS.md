@@ -84,6 +84,15 @@ been verified and remains pending.
 - Gold artifacts and Lambda ZIP built locally. The Neon DW was empty, Gold had no current or earlier publication, and API Gateway served only health when checked.
 - [Gold and sales summary activation procedure](docs/architecture/d22-gold-activation.md).
 
+## D23.1 — Gold Parquet and Athena
+
+- Local implementation for versioned Gold Parquet, differential DW publication,
+  generation 1 backfill and explicit cataloging of 17 Silver and 12 Gold tables.
+- Local verification passed 40 directed tests with Spark and PostgreSQL and
+  13 Silver/Gold Terraform cases with simulated AWS.
+- Remote activation is pending review, authorization and budget confirmation.
+- [Storage contract, recovery and activation procedure](docs/architecture/d23-gold-s3-athena.md).
+
 ## Pending decisions
 
 - AWS deployment region selected: us-east-2.

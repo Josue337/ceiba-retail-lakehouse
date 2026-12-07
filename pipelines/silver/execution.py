@@ -183,10 +183,10 @@ def verify_local_inventory(root, reference):
 
 
 def read_current(silver_store):
-    """Read the current Silver publication and matching transaction record."""
+    """Read the current publication and matching transaction record."""
     current = silver_store.read("CURRENT")["CURRENT"]
     if current is None:
-        raise ValueError("No current Silver publication")
+        raise ValueError("No current publication")
     run_id = f"RUN#{current['fingerprint']}"
     snapshot = silver_store.read("CURRENT", run_id)
     run = snapshot[run_id]
@@ -199,7 +199,7 @@ def read_current(silver_store):
         or run["fingerprint"] != current["fingerprint"]
         or run["generation"] != current["generation"]
     ):
-        raise ValueError("Silver publication is not committed")
+        raise ValueError("Publication is not committed")
 
     return current, run
 

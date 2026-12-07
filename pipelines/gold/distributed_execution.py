@@ -1,10 +1,9 @@
 """Use the exact committed Silver version for distributed Gold execution."""
 
-import hashlib
 import re
+from functools import partial
 
 from pipelines.bronze.incremental_manifest import validate_version_id
-from pipelines.common.manifest import read_input_manifest
 from pipelines.common.publication_identity import (
     build_identity,
     publication_fingerprint,
@@ -13,6 +12,12 @@ from pipelines.common.publication_identity import (
 from pipelines.common.versioned_output import put_manifest
 from pipelines.gold.execution import publish_gold
 from pipelines.gold.hmac_secret import read_hmac_secret
+from pipelines.gold.materialization import (
+    PHYSICAL_VERSION,
+    materialize,
+    verify_physical,
+)
+from pipelines.gold.publication_manifest import check_receipt, read_version
 from pipelines.silver.execution import (
     INVENTORY,
     canonical_json,
@@ -112,7 +117,36 @@ def stage_source(spark, s3, config, manifest):
     return gold_inputs(tables), staging
 
 
-def run_gold(spark, s3, secrets_client, connection, config, silver_store, control):
+def read_silver(s3, config, silver_store, reference):
+    current, run = read_current(silver_store)
+    if current["output_manifest"] != reference:
+        raise ValueError("Silver publication is no longer current")
+    manifest = read_version(s3, config, reference)
+    validate_manifest(config, manifest, current, run)
+    return current, manifest
+
+
+def require_versioned_bucket(s3, config):
+    if (
+        s3.get_bucket_versioning(
+            Bucket=config.bucket, ExpectedBucketOwner=config.bucket_owner
+        ).get("Status")
+        != "Enabled"
+    ):
+        raise ValueError("Gold requires bucket versioning")
+
+
+def run_gold(
+    spark,
+    s3,
+    secrets_client,
+    connection,
+    config,
+    silver_store,
+    control,
+    *,
+    backfill=None,
+):
     if control.store.table_name != config.control_table:
         raise ValueError("Gold control table differs from runtime")
     options = control.identity["gold"]
@@ -132,23 +166,14 @@ def run_gold(spark, s3, secrets_client, connection, config, silver_store, contro
     }
 
     def check_current():
-        current, run = read_current(silver_store)
+        current, _ = read_current(silver_store)
         if current["output_manifest"] != reference:
             raise ValueError("Silver publication is no longer current")
-        return current, run
+        return current
 
     def read():
         nonlocal staging
-        if (
-            s3.get_bucket_versioning(
-                Bucket=config.bucket, ExpectedBucketOwner=config.bucket_owner
-            ).get("Status")
-            != "Enabled"
-        ):
-            raise ValueError("Gold requires bucket versioning")
-        current, run = check_current()
-        manifest = read_input_manifest(s3, config)
-        validate_manifest(config, manifest, current, run)
+        _, manifest = read_silver(s3, config, silver_store, reference)
         tables, staging = stage_source(spark, s3, config, manifest)
         return manifest, tables
 
@@ -167,9 +192,47 @@ def run_gold(spark, s3, secrets_client, connection, config, silver_store, contro
         return transform_gold(spark, tables, secret, options["timestamp_basis"])
 
     def save(receipt, body):
-        payload = canonical_json(body)
-        if hashlib.sha256(payload).hexdigest() != receipt["manifest_sha256"]:
-            raise ValueError("PostgreSQL receipt checksum mismatch")
-        return put_manifest(s3, config, receipt["manifest_key"], payload)
+        check_receipt(receipt, body)
+        return put_manifest(s3, config, receipt["manifest_key"], canonical_json(body))
 
-    return publish_gold(connection, control, read, transform, verify, save)
+    def verify_output(receipt, body, stored=None):
+        check_receipt(receipt, body)
+        if (
+            body["identity"] != control.identity
+            or body["fingerprint"] != control.fingerprint
+        ):
+            raise ValueError("Gold receipt differs from the approved publication")
+        if body["schema_version"] == PHYSICAL_VERSION:
+            verify_physical(s3, config, body)
+        elif body["schema_version"] != "1.0.0":
+            raise ValueError("Unsupported Gold publication schema")
+        if stored is not None and read_version(s3, config, stored) != body:
+            raise ValueError("Stored manifest differs from PostgreSQL receipt")
+
+    require_versioned_bucket(s3, config)
+    write = partial(materialize, spark, s3, config)
+    if backfill is not None:
+        from pipelines.gold.backfill import backfill_generation_one
+
+        return backfill_generation_one(
+            connection,
+            s3,
+            config,
+            control,
+            backfill,
+            read,
+            transform,
+            verify,
+            write,
+            check_current,
+        )
+    return publish_gold(
+        connection,
+        control,
+        read,
+        transform,
+        verify,
+        save,
+        materialize=write,
+        verify_output=verify_output,
+    )

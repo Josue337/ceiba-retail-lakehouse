@@ -23,7 +23,7 @@ def reject_nonfinite(value):
     raise ValueError("Invalid manifest JSON constant")
 
 
-def read_input_manifest(s3, config):
+def read_input_manifest(s3, config, *, require_sse=False):
     """Read and verify the exact authorized S3 object."""
     response = s3.get_object(
         Bucket=config.bucket,
@@ -37,6 +37,9 @@ def read_input_manifest(s3, config):
     try:
         if response.get("VersionId") != config.manifest_version_id:
             raise ValueError("Manifest version mismatch")
+
+        if require_sse and response.get("ServerSideEncryption") != "AES256":
+            raise ValueError("Unexpected manifest encryption")
 
         size = response["ContentLength"]
 

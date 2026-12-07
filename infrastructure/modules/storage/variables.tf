@@ -20,13 +20,27 @@ variable "silver_protection" {
 }
 
 variable "gold_protection" {
-  description = "Protect the D22 release, approvals, job staging and receipts."
+  description = "Protect approved Gold releases, approvals, job staging and receipts."
   type = object({
     artifact_keys      = list(string)
-    approval_key       = string
+    approval_keys      = list(string)
     publisher_role_arn = string
     approver_role_arn  = string
     execution_role_arn = string
   })
   default = null
+}
+
+variable "athena_sealed_paths" {
+  description = "Exact, verified publication prefixes sealed before catalog registration."
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition = alltrue([for path in var.athena_sealed_paths :
+      can(regex("^silver/runs/execution_id=[0-9a-f]{32}/$", path)) ||
+      can(regex("^gold/runs/execution_id=[0-9a-f]{32}/data/$", path))
+    ])
+    error_message = "Seal only an exact Silver run or an exact Gold data prefix."
+  }
 }

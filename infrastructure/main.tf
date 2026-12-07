@@ -1,12 +1,20 @@
+variable "athena_sealed_paths" {
+  description = "Verified Silver run and Gold data paths to seal before catalog activation."
+  type        = set(string)
+  default     = []
+}
+
 module "storage" {
   source = "./modules/storage"
 
   name_prefix = local.name_prefix
   account_id  = data.aws_caller_identity.current.account_id
 
+  athena_sealed_paths = var.athena_sealed_paths
+
   gold_protection = var.gold_operations_enabled ? {
     artifact_keys      = local.gold_artifacts
-    approval_key       = local.gold_approval_key
+    approval_keys      = local.gold_approval_keys
     publisher_role_arn = local.gold_operator_roles.publisher
     approver_role_arn  = local.gold_operator_roles.approver
     execution_role_arn = "${local.gold_role_prefix}-role"

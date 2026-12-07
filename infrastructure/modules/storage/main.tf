@@ -139,10 +139,28 @@ data "aws_iam_policy_document" "lakehouse" {
   }
 
   dynamic "statement" {
+    for_each = length(var.athena_sealed_paths) == 0 ? [] : [true]
+    content {
+      sid       = "SealAthenaPublicationPaths"
+      effect    = "Deny"
+      actions   = ["s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion"]
+      resources = [for path in var.athena_sealed_paths : "${aws_s3_bucket.lakehouse.arn}/${path}*"]
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+    }
+  }
+
+  dynamic "statement" {
     for_each = var.gold_protection == null ? {} : {
       RequireGoldCreateOnly = {
-        actions  = ["s3:PutObject"]
-        paths    = concat(var.gold_protection.artifact_keys, [var.gold_protection.approval_key, "gold/runs/*/_published.json"])
+        actions = ["s3:PutObject"]
+        paths = concat(var.gold_protection.artifact_keys, var.gold_protection.approval_keys, [
+          "gold/runs/*/_published.json",
+          "gold/runs/*/_physical_v1.json",
+          "gold/runs/*/data/*",
+        ])
         operator = "StringNotEquals"
         key      = "s3:if-none-match"
         value    = "*"
@@ -156,7 +174,7 @@ data "aws_iam_policy_document" "lakehouse" {
       }
       RestrictGoldApprovalWriter = {
         actions  = ["s3:PutObject"]
-        paths    = [var.gold_protection.approval_key]
+        paths    = var.gold_protection.approval_keys
         operator = "ArnNotEquals"
         key      = "aws:PrincipalArn"
         value    = var.gold_protection.approver_role_arn
@@ -192,7 +210,7 @@ data "aws_iam_policy_document" "lakehouse" {
       sid       = "ProtectGoldReferencesFromDeletion"
       effect    = "Deny"
       actions   = ["s3:DeleteObject", "s3:DeleteObjectVersion"]
-      resources = [for key in concat(statement.value.artifact_keys, [statement.value.approval_key, "gold/runs/*", "artifacts/temp/gold/execution_id=*"]) : "${aws_s3_bucket.lakehouse.arn}/${key}"]
+      resources = [for key in concat(statement.value.artifact_keys, statement.value.approval_keys, ["gold/runs/*", "artifacts/temp/gold/execution_id=*"]) : "${aws_s3_bucket.lakehouse.arn}/${key}"]
       principals {
         type        = "*"
         identifiers = ["*"]
