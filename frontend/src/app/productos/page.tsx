@@ -1,5 +1,7 @@
 "use client";
 
+import { describeQueryError } from "@/lib/dashboard-api";
+
 import type { EChartsOption } from "echarts";
 
 import ChartPanel from "@/components/dashboard/chart-panel";
@@ -38,6 +40,8 @@ export default function ProductsPage() {
     data,
     isPending,
     isError,
+    isFetching,
+    error,
     invalidRange,
     refetch,
   } = useProductAnalytics(filters);
@@ -67,11 +71,12 @@ export default function ProductsPage() {
     return (
       <ChartPanel title="Análisis no disponible">
         <p role="alert" style={{ color: colors.red }}>
-          No fue posible consultar los productos.
+          {describeQueryError(error)}
         </p>
 
         <button
           type="button"
+          disabled={isFetching}
           onClick={() => refetch()}
           className="mt-4 rounded-lg border px-4 py-2"
           style={{ borderColor: colors.border }}

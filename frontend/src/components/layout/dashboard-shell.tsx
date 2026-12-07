@@ -3,8 +3,9 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, BarChart3, Database, Moon, Sun } from "lucide-react";
+import { ArrowLeft, BarChart3, Database, LogOut, Moon, Sun } from "lucide-react";
 
+import DashboardRefresh from "./dashboard-refresh";
 import DashboardFilters from "@/components/dashboard/dashboard-filters";
 import { useDashboard } from "@/components/layout/dashboard-provider";
 import { useTheme } from "@/hooks/use-theme";
@@ -58,6 +59,18 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
             >
               <ThemeIcon size={17} aria-hidden="true" />
             </button>
+            <button type="button" className="report-theme" aria-label="Cerrar sesión"
+              onClick={async () => {
+                try {
+                  const response = await fetch("/api/session", { method: "DELETE", cache: "no-store" });
+                  if (response.ok) window.location.reload();
+                  else window.alert("No se pudo cerrar la sesión.");
+                } catch {
+                  window.alert("No se pudo conectar para cerrar la sesión.");
+                }
+              }}>
+              <LogOut size={17} aria-hidden="true" />
+            </button>
           </div>
         </div>
       </header>
@@ -81,6 +94,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
           <DashboardFilters filters={filters} onChange={setFilters} colors={colors} />
         )}
 
+        <DashboardRefresh />
         {children}
       </main>
     </div>

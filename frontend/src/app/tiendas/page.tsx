@@ -1,5 +1,7 @@
 "use client";
 
+import { describeQueryError } from "@/lib/dashboard-api";
+
 import dynamic from "next/dynamic";
 import type { EChartsOption } from "echarts";
 
@@ -45,6 +47,8 @@ export default function StoresPage() {
     data,
     isPending,
     isError,
+    isFetching,
+    error,
     invalidRange,
     refetch,
   } = useGeographicAnalytics(filters);
@@ -74,11 +78,12 @@ export default function StoresPage() {
     return (
       <ChartPanel title="Análisis no disponible">
         <p role="alert" style={{ color: colors.red }}>
-          No fue posible consultar los establecimientos.
+          {describeQueryError(error)}
         </p>
 
         <button
           type="button"
+          disabled={isFetching}
           onClick={() => refetch()}
           className="mt-4 rounded-lg border px-4 py-2"
           style={{ borderColor: colors.border }}

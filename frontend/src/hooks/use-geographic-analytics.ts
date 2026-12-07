@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { fetchDashboardData } from "@/lib/dashboard-api";
 
 import type {
   SalesFilters,
@@ -62,43 +63,12 @@ function isGeographicAnalytics(
     row.stores.every(isStore);
 }
 
-export function useGeographicAnalytics(
-  filters: SalesFilters
-) {
-  const invalidRange = Boolean(
-    filters.startDate &&
-    filters.endDate &&
-    filters.startDate > filters.endDate
-  );
-
-  const query = useQuery({
-    queryKey: ["sales-geography", filters],
-    enabled: !invalidRange,
+export function geographicAnalyticsOptions(filters: SalesFilters) {
+  return queryOptions({
+    queryKey: ["dashboard", "sales-geography", filters],
 
     queryFn: async ({ signal }) => {
-      const params = new URLSearchParams();
-
-      for (const [key, value] of Object.entries(filters)) {
-        if (value && value !== "all") {
-          params.set(key, value);
-        }
-      }
-
-      const response = await fetch(
-        `/api/sales/geography?${params.toString()}`,
-        {
-          signal,
-          cache: "no-store",
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          "No fue posible consultar el análisis geográfico."
-        );
-      }
-
-      const data: unknown = await response.json();
+      const data = await fetchDashboardData("/api/sales/geography", signal, filters);
 
       if (!isGeographicAnalytics(data)) {
         throw new Error("Respuesta geográfica inválida.");
@@ -107,6 +77,15 @@ export function useGeographicAnalytics(
       return data;
     },
   });
+}
 
+export function useGeographicAnalytics(filters: SalesFilters) {
+  const invalidRange = Boolean(
+    filters.startDate &&
+    filters.endDate &&
+    filters.startDate > filters.endDate
+  );
+
+  const query = useQuery({ ...geographicAnalyticsOptions(filters), enabled: !invalidRange });
   return { ...query, invalidRange };
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { describeQueryError } from "@/lib/dashboard-api";
+
 import type { EChartsOption } from "echarts";
 
 import {
@@ -11,7 +13,6 @@ import {
   Layers,
   ShieldCheck,
   Server,
-  RefreshCw,
   LayoutDashboard,
 } from "lucide-react";
 
@@ -92,6 +93,7 @@ export default function LakehousePage() {
     data,
     isPending,
     isError,
+    error,
     isFetching,
     refetch,
   } = useLakehouseStatus();
@@ -217,26 +219,6 @@ export default function LakehousePage() {
 
   return (
     <div className="report-stack">
-      <div className="flex justify-end">
-
-        <button
-          type="button"
-          disabled={isFetching}
-          onClick={() => refetch()}
-          className="flex items-center gap-2 rounded-lg border px-4 py-2 disabled:opacity-50"
-          style={{
-            borderColor: colors.border,
-            backgroundColor: colors.panel,
-          }}
-        >
-          <RefreshCw
-            size={16}
-            className={isFetching ? "animate-spin" : ""}
-          />
-          {isFetching ? "Consultando..." : "Actualizar"}
-        </button>
-      </div>
-
       {isPending && (
         <ChartPanel title="Consultando Data Warehouse">
           <p role="status" className="py-5 text-center">
@@ -248,9 +230,11 @@ export default function LakehousePage() {
       {isError && (
         <ChartPanel title="Monitoreo no disponible">
           <p role="alert" style={{ color: colors.red }}>
-            No fue posible consultar el estado actual
-            del Data Warehouse. Intenta actualizar.
+            {describeQueryError(error)}
           </p>
+          <button className="report-reset" type="button" disabled={isFetching} onClick={() => refetch()}>
+            Reintentar
+          </button>
         </ChartPanel>
       )}
 

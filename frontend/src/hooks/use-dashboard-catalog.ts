@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { fetchDashboardData } from "@/lib/dashboard-api";
 
 import type {
   DashboardCatalog,
@@ -39,28 +40,14 @@ function validCatalog(
     );
 }
 
-export function useDashboardCatalog() {
-  return useQuery({
-    queryKey: ["dashboard-catalog"],
+export function dashboardCatalogOptions() {
+  return queryOptions({
+    queryKey: ["dashboard", "dashboard-catalog"],
     staleTime: 300000,
     refetchOnWindowFocus: false,
 
     queryFn: async ({ signal }) => {
-      const response = await fetch(
-        "/api/sales/filters",
-        {
-          signal,
-          cache: "no-store",
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          "No fue posible consultar el catálogo."
-        );
-      }
-
-      const data: unknown = await response.json();
+      const data = await fetchDashboardData("/api/sales/filters", signal);
 
       if (!validCatalog(data)) {
         throw new Error("Catálogo inválido.");
@@ -69,4 +56,8 @@ export function useDashboardCatalog() {
       return data;
     },
   });
+}
+
+export function useDashboardCatalog() {
+  return useQuery(dashboardCatalogOptions());
 }

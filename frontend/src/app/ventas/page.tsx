@@ -1,5 +1,7 @@
 "use client";
 
+import { describeQueryError } from "@/lib/dashboard-api";
+
 import ChartPanel from "@/components/dashboard/chart-panel";
 import AnalyticsChart from "@/components/dashboard/analytics-chart";
 import { useDashboard } from "@/components/layout/dashboard-provider";
@@ -41,6 +43,8 @@ export default function SalesPage() {
     data,
     isPending,
     isError,
+    isFetching,
+    error,
     invalidRange,
     refetch,
   } = useTemporalAnalytics(filters);
@@ -70,11 +74,12 @@ export default function SalesPage() {
     return (
       <ChartPanel title="Análisis no disponible">
         <p role="alert" style={{ color: colors.red }}>
-          No fue posible consultar las ventas.
+          {describeQueryError(error)}
         </p>
 
         <button
           type="button"
+          disabled={isFetching}
           onClick={() => refetch()}
           className="mt-4 rounded-lg border px-4 py-2"
           style={{ borderColor: colors.border }}

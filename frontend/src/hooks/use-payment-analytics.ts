@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { fetchDashboardData } from "@/lib/dashboard-api";
 
 import type {
   PaymentAnalytics,
@@ -93,43 +94,12 @@ function validAnalytics(
   );
 }
 
-export function usePaymentAnalytics(
-  filters: SalesFilters
-) {
-  const invalidRange = Boolean(
-    filters.startDate &&
-    filters.endDate &&
-    filters.startDate > filters.endDate
-  );
-
-  const query = useQuery({
-    queryKey: ["payment-analytics", filters],
-    enabled: !invalidRange,
+export function paymentAnalyticsOptions(filters: SalesFilters) {
+  return queryOptions({
+    queryKey: ["dashboard", "payment-analytics", filters],
 
     queryFn: async ({ signal }) => {
-      const params = new URLSearchParams();
-
-      for (const [key, value] of Object.entries(filters)) {
-        if (value && value !== "all") {
-          params.set(key, value);
-        }
-      }
-
-      const response = await fetch(
-        `/api/sales/payments?${params.toString()}`,
-        {
-          signal,
-          cache: "no-store",
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          "No fue posible consultar los pagos."
-        );
-      }
-
-      const data: unknown = await response.json();
+      const data = await fetchDashboardData("/api/sales/payments", signal, filters);
 
       if (!validAnalytics(data)) {
         throw new Error(
@@ -140,6 +110,15 @@ export function usePaymentAnalytics(
       return data;
     },
   });
+}
 
+export function usePaymentAnalytics(filters: SalesFilters) {
+  const invalidRange = Boolean(
+    filters.startDate &&
+    filters.endDate &&
+    filters.startDate > filters.endDate
+  );
+
+  const query = useQuery({ ...paymentAnalyticsOptions(filters), enabled: !invalidRange });
   return { ...query, invalidRange };
 }

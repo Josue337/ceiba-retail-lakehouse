@@ -1,5 +1,7 @@
 "use client";
 
+import { describeQueryError } from "@/lib/dashboard-api";
+
 import type { EChartsOption } from "echarts";
 
 import ChartPanel from "@/components/dashboard/chart-panel";
@@ -31,6 +33,8 @@ export default function PaymentsPage() {
     data,
     isPending,
     isError,
+    isFetching,
+    error,
     invalidRange,
     refetch,
   } = usePaymentAnalytics(filters);
@@ -60,11 +64,12 @@ export default function PaymentsPage() {
     return (
       <ChartPanel title="Análisis no disponible">
         <p role="alert" style={{ color: colors.red }}>
-          No fue posible consultar los pagos.
+          {describeQueryError(error)}
         </p>
 
         <button
           type="button"
+          disabled={isFetching}
           onClick={() => refetch()}
           className="mt-4 rounded-lg border px-4 py-2"
           style={{ borderColor: colors.border }}

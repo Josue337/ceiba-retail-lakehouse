@@ -3,6 +3,7 @@
 import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import type { SalesFilters } from "@/types/sales";
 import type { ThemeColors } from "@/lib/themes";
+import { describeQueryError } from "@/lib/dashboard-api";
 import { defaultFilters } from "@/lib/dashboard-config";
 import { useDashboardCatalog } from "@/hooks/use-dashboard-catalog";
 
@@ -93,6 +94,9 @@ export default function DashboardFilters({
           >
             <option value="">Todas las ciudades</option>
 
+            {filters.city && !cities.includes(filters.city) && (
+              <option value={filters.city}>{filters.city} (seleccionada)</option>
+            )}
             {cities.map((city) => (
               <option key={city} value={city}>
                 {city}
@@ -118,6 +122,9 @@ export default function DashboardFilters({
           >
             <option value="">Todas las tiendas</option>
 
+            {filters.storeId && !availableStores.some(({ id }) => id === filters.storeId) && (
+              <option value={filters.storeId}>{filters.storeId} (seleccionada)</option>
+            )}
             {availableStores.map((store) => (
               <option key={store.id} value={store.id}>
                 {store.name} ({store.id})
@@ -144,7 +151,7 @@ export default function DashboardFilters({
       {catalog.isError && (
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <p role="alert" style={{ color: colors.red }}>
-            No fue posible consultar las ciudades y tiendas.
+            {describeQueryError(catalog.error)}
           </p>
 
           <button

@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { fetchDashboardData } from "@/lib/dashboard-api";
 
 import type { LakehouseStatus } from "@/types/lakehouse";
 
@@ -106,29 +107,15 @@ function validStatus(
   );
 }
 
-export function useLakehouseStatus() {
-  return useQuery({
-    queryKey: ["lakehouse-status"],
+export function lakehouseStatusOptions() {
+  return queryOptions({
+    queryKey: ["dashboard", "lakehouse-status"],
     staleTime: 60000,
     refetchOnWindowFocus: false,
     refetchInterval: false,
 
     queryFn: async ({ signal }) => {
-      const response = await fetch(
-        "/api/lakehouse/status",
-        {
-          signal,
-          cache: "no-store",
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          "No fue posible consultar el Lakehouse."
-        );
-      }
-
-      const data: unknown = await response.json();
+      const data = await fetchDashboardData("/api/lakehouse/status", signal);
 
       if (!validStatus(data)) {
         throw new Error(
@@ -139,4 +126,8 @@ export function useLakehouseStatus() {
       return data;
     },
   });
+}
+
+export function useLakehouseStatus() {
+  return useQuery(lakehouseStatusOptions());
 }

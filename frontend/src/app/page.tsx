@@ -1,5 +1,6 @@
 "use client";
 
+import { describeQueryError } from "@/lib/dashboard-api";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -43,6 +44,7 @@ const percent = (value: number) => `${decimal.format(value)} %`;
 type QueryStatus = {
   isPending: boolean;
   isError: boolean;
+  error: unknown;
   isFetching: boolean;
   refetch: () => unknown;
 };
@@ -69,7 +71,7 @@ function OverviewPanel({
         <p className="overview-state" role="status">Consultando datos…</p>
       ) : query.isError ? (
         <div className="overview-state">
-          <p role="alert">No fue posible cargar este análisis.</p>
+          <p role="alert">{describeQueryError(query.error)}</p>
           <button
             type="button"
             className="report-reset"
@@ -106,12 +108,13 @@ export default function OverviewPage() {
   }
 
   const indicators = summary.data;
+  const hasInvoices = indicators && indicators.invoiceCount > 0;
   const achievement = targets.data?.summary.achievement;
   const cards = [
-    { title: "Ventas totales", value: indicators && money(indicators.totalSales), icon: DollarSign, query: summary },
-    { title: "Facturas", value: indicators && count(indicators.invoiceCount), icon: Receipt, query: summary },
-    { title: "Clientes únicos", value: indicators && count(indicators.customerCount), icon: Users, query: summary },
-    { title: "Ticket promedio", value: indicators && money(indicators.averageTicket), icon: ShoppingCart, query: summary },
+    { title: "Ventas totales", value: hasInvoices ? money(indicators.totalSales) : "Sin facturas", icon: DollarSign, query: summary },
+    { title: "Facturas", value: hasInvoices ? count(indicators.invoiceCount) : "Sin facturas", icon: Receipt, query: summary },
+    { title: "Clientes únicos", value: hasInvoices ? count(indicators.customerCount) : "Sin facturas", icon: Users, query: summary },
+    { title: "Ticket promedio", value: hasInvoices ? money(indicators.averageTicket) : "Sin facturas", icon: ShoppingCart, query: summary },
     { title: "Cumplimiento de metas", value: achievement == null ? undefined : percent(achievement), icon: Target, query: targets },
   ];
 
@@ -235,7 +238,7 @@ export default function OverviewPage() {
             {query.isPending ? (
               <p className="overview-kpi-status" role="status">Consultando…</p>
             ) : query.isError ? (
-              <p className="overview-kpi-status" role="alert">No disponible</p>
+              <p className="overview-kpi-status" role="alert">{describeQueryError(query.error)}</p>
             ) : (
               <p className="report-kpi-value">{value ?? "Sin meta comparable"}</p>
             )}
@@ -244,7 +247,7 @@ export default function OverviewPage() {
       </div>
       {summary.isError && (
         <div className="flex flex-wrap items-center gap-2">
-          <p role="alert">No fue posible consultar los indicadores de ventas.</p>
+
           <button type="button" className="report-reset" disabled={summary.isFetching} onClick={() => summary.refetch()}>
             Reintentar
           </button>

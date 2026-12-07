@@ -278,3 +278,18 @@ body {
   .overview-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .overview-grid > :last-child { grid-column: 1 / -1; }
 }
+
+.report-refresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-block: 0.65rem;
+}
+
+.report-refresh [aria-live] { font-size: 0.8125rem; }
+
+@media (max-width: 440px) {
+  .report-toolbar { flex-wrap: wrap; }
+  .report-toolbar-actions { margin-left: auto; }
+}
