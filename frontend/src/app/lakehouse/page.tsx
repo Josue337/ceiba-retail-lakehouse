@@ -216,21 +216,8 @@ export default function LakehousePage() {
   ] : [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2
-            className="text-2xl font-bold"
-            style={{ color: colors.heading }}
-          >
-            Monitoreo del Lakehouse
-          </h2>
-
-          <p className="mt-2 text-sm opacity-70">
-            Observabilidad, inventario y trazabilidad
-            del Data Warehouse conectado.
-          </p>
-        </div>
+    <div className="report-stack">
+      <div className="flex justify-end">
 
         <button
           type="button"
@@ -252,7 +239,7 @@ export default function LakehousePage() {
 
       {isPending && (
         <ChartPanel title="Consultando Data Warehouse">
-          <p role="status" className="animate-pulse py-12 text-center">
+          <p role="status" className="py-5 text-center">
             Recuperando inventario y publicaciones...
           </p>
         </ChartPanel>
@@ -275,11 +262,11 @@ export default function LakehousePage() {
             } · Hora de Colombia
           </p>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="report-kpis">
             {metrics.map((metric) => (
               <section
                 key={metric.label}
-                className="rounded-xl border p-5"
+                className="report-kpi"
                 style={{
                   backgroundColor: colors.panel,
                   borderColor: colors.border,
@@ -290,7 +277,7 @@ export default function LakehousePage() {
                 </p>
 
                 <p
-                  className="mt-3 break-words text-3xl font-bold"
+                  className="report-kpi-value"
                   style={{ color: metric.color }}
                 >
                   {number.format(metric.value)}

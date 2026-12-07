@@ -32,19 +32,19 @@ export const navigation = [
     label: "Clientes",
     href: "/clientes",
     icon: Users,
-    description: "Comportamiento y frecuencia de compra",
+    description: "Comportamiento y frecuencia de compra en facturas con cliente identificado",
   },
   {
     label: "Productos",
     href: "/productos",
     icon: Package,
-    description: "Productos, categorías y marcas",
+    description: "Productos, categorías y marcas según el detalle de facturas",
   },
   {
     label: "Pagos",
     href: "/pagos",
     icon: CreditCard,
-    description: "Distribución de medios de pago",
+    description: "Distribución y conciliación de pagos de facturas aprobadas",
   },
   {
     label: "Metas",
@@ -56,6 +56,6 @@ export const navigation = [
     label: "Lakehouse",
     href: "/lakehouse",
     icon: Database,
-    description: "Arquitectura y procesamiento de datos",
+    description: "Inventario, publicaciones y trazabilidad del Data Warehouse",
   },
 ];

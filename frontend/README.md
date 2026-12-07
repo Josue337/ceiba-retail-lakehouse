@@ -1,149 +1,60 @@
 # Ceiba Retail Analytics
 
-## Descripción
+Dashboard de inteligencia comercial del proyecto académico Ceiba Retail
+Lakehouse. Usa Next.js, React, TypeScript, Tailwind CSS, TanStack Query, ECharts
+y Leaflet. Los informes comerciales y de monitorización consultan la API REST
+a través de los proxies de Next.js.
 
-Dashboard de inteligencia comercial desarrollado para el
-proyecto académico Ceiba Retail Lakehouse.
+## Ejecución local
 
-El prototipo permite consultar indicadores comerciales,
-visualizar tendencias de ventas y aplicar filtros
-interactivos sobre datos simulados.
+Requiere Node.js 24 y una instancia de la API existente. Para usar el adaptador
+local, el Data Warehouse debe estar accesible en `127.0.0.1:55432` con la
+configuración y las credenciales autorizadas del proyecto. Con
+`LOCAL_DW_PASSWORD` ya exportada en la sesión, ejecuta desde la raíz:
 
-## Responsable
+```bash
+uv sync --locked
+uv run python -m backend.local_server
+```
 
-- Juan David Guzman Perez
-- Rol: Full Stack Engineer
-
-## Versión
-
-0.1.0 - Dashboard Prototype
-
-## Tecnologías
-
-- Next.js 16.4.6
-- React 19.3.0
-- TypeScript
-- Tailwind CSS 4
-- Recharts
-- Lucide React
-- Node.js 24
-- npm
-
-## Funcionalidades implementadas
-
-- Indicadores comerciales dinámicos.
-- Ventas totales en pesos colombianos (COP).
-- Cantidad de facturas.
-- Ticket promedio.
-- Clientes únicos.
-- Filtros por fechas, ciudad y tienda.
-- Restablecimiento de filtros.
-- Evolución diaria y mensual de ventas.
-- Distribución de ventas por ciudad.
-- Navegación adaptable a dispositivos móviles.
-- Menú lateral colapsable.
-- Temas Ayu Dark y Ayu Light.
-- Persistencia de preferencias visuales.
-- Validación de rangos de fechas.
-- Estado informativo cuando no existen ventas.
-
-## Datos del prototipo
-
-El dashboard utiliza 31.338 facturas simuladas,
-correspondientes al periodo enero-septiembre de 2026.
-
-Los datos representan 10 tiendas distribuidas en
-5 ciudades colombianas.
-
-No se utilizan datos personales reales ni credenciales
-de servicios externos.
-
-## Arquitectura objetivo
-
-Neon OLTP
-    -> S3 Landing
-    -> Bronze
-    -> Silver
-    -> Gold
-    -> Neon DW
-    -> REST API
-    -> Dashboard
-
-Actualmente el frontend consume datos simulados locales.
-La integración con la API REST y Neon DW está pendiente.
-
-## Estructura del frontend
-
-    frontend/
-    ├── src/
-    │   ├── app/
-    │   ├── components/
-    │   │   ├── dashboard/
-    │   │   └── layout/
-    │   ├── data/
-    │   ├── hooks/
-    │   ├── lib/
-    │   └── types/
-    ├── package.json
-    ├── package-lock.json
-    └── README.md
-
-## Instalación
-
-Desde la raíz del repositorio:
+En otra terminal, desde la raíz:
 
 ```bash
 cd frontend
 npm ci
+RETAIL_API_URL=http://127.0.0.1:8000 npm run dev
 ```
 
-## Desarrollo local
+Abre `http://localhost:3000`. También puedes indicar en `RETAIL_API_URL` la
+URL base de una API existente y autorizada, incluyendo su etapa cuando
+corresponda.
+
+## Revisión
+
+- Empieza en Vista general. Reúne cinco KPIs, siete gráficos comerciales y
+  el mapa municipal. Usa «Ver detalle» en cada panel y «Volver al tablero»
+  desde cada informe. La selección de filtros se conserva durante el recorrido.
+- Abre Lakehouse desde «Monitorización técnica» en la esquina superior derecha.
+  El control de tema está a su lado. En una sesión sin preferencia guardada,
+  el tablero se abre en modo claro.
+- Cambia fechas, ciudad y tienda. Las fechas vacías incluyen todo el período.
+  Los segmentadores comerciales conservan su selección al cambiar de informe.
+- Prueba los rankings geográficos sin ciudad ni tienda seleccionadas. Una barra
+  que corresponde a una ciudad del catálogo aplica el segmentador de ciudad.
+  En Tiendas, el ranking de establecimientos también puede aplicar el
+  segmentador de tienda. Los mismos filtros están disponibles con el teclado
+  mediante los selectores.
+- En Metas, la barra llega a su límite al alcanzar el 100 %. La cifra muestra
+  el valor reportado completo. Los meses parciales quedan fuera del cálculo de
+  cumplimiento.
+- Revisa el informe a tamaño de escritorio y móvil. En pantallas estrechas,
+  los paneles se apilan.
+
+Desde `frontend/`:
 
 ```bash
-npm run dev
-```
-
-Abrir http://localhost:3000 en el navegador.
-
-## Validaciones
-
-```bash
+node --test --test-isolation=none tests/*.test.cjs
 npm run lint
-npx tsc --noEmit
+npx --no-install tsc --noEmit --incremental false
 npm run build
 ```
-
-## Ejecución de producción
-
-```bash
-npm run build
-npm run start
-```
-
-## Pruebas funcionales realizadas
-
-- Navegación móvil.
-- Cambio entre tema claro y oscuro.
-- Adaptación de indicadores y gráficas.
-- Evolución diaria de ventas.
-- Evolución mensual de ventas.
-- Consulta de un solo día.
-- Consulta sin resultados.
-- Actualización de indicadores mediante filtros.
-
-## Limitaciones actuales
-
-- Los datos son simulados.
-- No existe conexión con la API REST.
-- No existe conexión directa con Neon DW.
-- Los módulos comerciales adicionales están deshabilitados.
-- Las gráficas representan periodos con ventas registradas.
-- No se ha implementado autenticación.
-
-## Próximas etapas
-
-- Implementación de endpoints REST.
-- Integración con Neon DW.
-- Consumo de datos reales mediante la API.
-- Manejo de errores y estados de carga.
-- Despliegue público del dashboard.

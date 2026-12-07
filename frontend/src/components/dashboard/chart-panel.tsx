@@ -20,26 +20,26 @@ export default function ChartPanel({
 
   return (
     <section
-      className={`min-w-0 rounded-xl border p-5 sm:p-6 ${className}`}
+      className={`report-panel ${className}`}
       style={{
         backgroundColor: colors.panel,
         borderColor: colors.border,
       }}
     >
       <h2
-        className="text-lg font-semibold"
+        className="report-panel-title"
         style={{ color: colors.heading }}
       >
         {title}
       </h2>
 
       {description && (
-        <p className="mt-1 text-xs opacity-70">
+        <p className="report-panel-description">
           {description}
         </p>
       )}
 
-      <div className="mt-5">{children}</div>
+      <div className="report-panel-body">{children}</div>
     </section>
   );
 }

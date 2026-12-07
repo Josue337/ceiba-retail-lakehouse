@@ -62,7 +62,7 @@ export default function CustomersPage() {
     return (
       <ChartPanel title="Consultando Data Warehouse">
         <div
-          className="animate-pulse py-20 text-center"
+          className="py-5 text-center"
           role="status"
         >
           Cargando comportamiento de clientes...
@@ -326,26 +326,12 @@ export default function CustomersPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2
-          className="text-2xl font-bold"
-          style={{ color: colors.heading }}
-        >
-          Comportamiento de clientes
-        </h2>
-
-        <p className="mt-2 text-sm opacity-70">
-          Fuente: API del Data Warehouse · COP.
-          Solo facturas con cliente identificado.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="report-stack">
+      <div className="report-kpis">
         {metrics.map((metric) => (
           <section
             key={metric.label}
-            className="rounded-xl border p-5"
+            className="report-kpi"
             style={{
               backgroundColor: colors.panel,
               borderColor: colors.border,
@@ -356,7 +342,7 @@ export default function CustomersPage() {
             </p>
 
             <p
-              className="mt-3 break-words text-3xl font-bold"
+              className="report-kpi-value"
               style={{ color: metric.color }}
             >
               {metric.value}
@@ -372,14 +358,13 @@ export default function CustomersPage() {
         </ChartPanel>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <div className="report-grid">
             <ChartPanel
               title="Segmentación por frecuencia"
               description="Número de facturas aprobadas por cliente durante el período."
             >
               <AnalyticsChart
                 option={frequencyOption}
-                height={380}
               />
             </ChartPanel>
 
@@ -389,7 +374,6 @@ export default function CustomersPage() {
             >
               <AnalyticsChart
                 option={monthlyOption}
-                height={380}
               />
             </ChartPanel>
           </div>
@@ -400,7 +384,6 @@ export default function CustomersPage() {
           >
             <AnalyticsChart
               option={citiesOption}
-              height={400}
             />
           </ChartPanel>
 

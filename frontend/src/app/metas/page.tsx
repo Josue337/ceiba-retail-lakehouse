@@ -230,7 +230,7 @@ function TargetTable({
                     className="whitespace-nowrap px-3 py-4"
                     style={{ color: statusColor(item.status) }}
                   >
-                    {statusLabels[item.status]}
+                    <span className="report-status">{statusLabels[item.status]}</span>
                   </td>
                 </tr>
               ))}
@@ -296,7 +296,7 @@ export default function TargetsPage() {
       <ChartPanel title="Consultando Data Warehouse">
         <div
           role="status"
-          className="animate-pulse py-20 text-center"
+          className="py-5 text-center"
         >
           Cargando cumplimiento comercial...
         </div>
@@ -343,6 +343,7 @@ export default function TargetsPage() {
     {
       label: "Cumplimiento comercial",
       value: percentage(summary.achievement),
+      progress: summary.achievement,
       color: summary.achievement === null
         ? colors.text
         : summary.achievement >= 100
@@ -607,21 +608,7 @@ export default function TargetsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2
-          className="text-2xl font-bold"
-          style={{ color: colors.heading }}
-        >
-          Metas y cumplimiento comercial
-        </h2>
-
-        <p className="mt-2 text-sm opacity-70">
-          Fuente: API del Data Warehouse · COP.
-          Comparación de ventas aprobadas con metas mensuales.
-        </p>
-      </div>
-
+    <div className="report-stack">
       {data.scope.hasPartialMonths && (
         <section
           role="status"
@@ -647,11 +634,11 @@ export default function TargetsPage() {
         </section>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="report-kpis">
         {metrics.map((metric) => (
           <section
             key={metric.label}
-            className="rounded-xl border p-5"
+            className="report-kpi"
             style={{
               backgroundColor: colors.panel,
               borderColor: colors.border,
@@ -662,11 +649,17 @@ export default function TargetsPage() {
             </p>
 
             <p
-              className="mt-3 break-words text-3xl font-bold"
+              className="report-kpi-value"
               style={{ color: metric.color }}
             >
               {metric.value}
             </p>
+
+            {metric.progress != null && (
+              <div className="report-progress" aria-hidden="true" style={{ color: metric.color }}>
+                <span style={{ width: `${Math.max(0, Math.min(100, metric.progress))}%` }} />
+              </div>
+            )}
           </section>
         ))}
       </div>
@@ -675,7 +668,7 @@ export default function TargetsPage() {
         title="Cobertura de metas comerciales"
         description="Registros incluidos y excluidos de la comparación."
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="report-kpis">
           {coverage.map((item) => (
             <div
               key={item.label}
@@ -711,7 +704,6 @@ export default function TargetsPage() {
             >
               <AnalyticsChart
                 option={monthlyOption}
-                height={400}
               />
             </ChartPanel>
           ) : (
@@ -721,7 +713,7 @@ export default function TargetsPage() {
             </ChartPanel>
           )}
 
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <div className="report-grid">
             <ChartPanel
               title="Ranking de cumplimiento"
               description="Hasta diez tiendas con mayor cumplimiento comparable."
@@ -729,7 +721,6 @@ export default function TargetsPage() {
               {ranked.length > 0 ? (
                 <AnalyticsChart
                   option={rankingOption}
-                  height={420}
                 />
               ) : (
                 <p className="py-12 text-center opacity-70">
@@ -744,7 +735,6 @@ export default function TargetsPage() {
             >
               <AnalyticsChart
                 option={distributionOption}
-                height={420}
               />
             </ChartPanel>
           </div>
