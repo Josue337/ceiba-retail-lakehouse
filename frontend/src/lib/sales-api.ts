@@ -1,3 +1,4 @@
+import { fetchDashboardData } from "@/lib/dashboard-api";
 import type {
   SalesFilters,
   SalesIndicators,
@@ -28,27 +29,7 @@ export async function fetchSalesSummary(
   filters: SalesFilters,
   signal: AbortSignal
 ): Promise<SalesIndicators> {
-  const params = new URLSearchParams();
-
-  for (const [key, value] of Object.entries(filters)) {
-    if (value && value !== "all") {
-      params.set(key, value);
-    }
-  }
-
-  const response = await fetch(
-    `/api/sales/summary?${params.toString()}`,
-    {
-      signal,
-      cache: "no-store",
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error("No fue posible consultar las ventas");
-  }
-
-  const data: unknown = await response.json();
+  const data = await fetchDashboardData("/api/sales/summary", signal, filters);
 
   if (!isSalesIndicators(data)) {
     throw new Error("Respuesta de ventas inválida");

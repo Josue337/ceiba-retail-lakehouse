@@ -33,8 +33,31 @@ def lambda_handler(event, context):
             },
         )
 
+    sales_routes = {
+        "/sales/summary": get_sales_summary,
+        "/sales/temporal": get_sales_temporal,
+        "/sales/geography": get_sales_geography,
+        "/sales/customers": get_customer_analytics,
+        "/sales/products": get_product_analytics,
+        "/sales/payments": get_payment_analytics,
+        "/sales/targets": get_target_analytics,
+    }
+
+    params = event.get("queryStringParameters")
+    if method == "GET" and (
+        path in sales_routes or path in {"/lakehouse/status", "/sales/filters"}
+    ):
+        multi_params = event.get("multiValueQueryStringParameters")
+        if multi_params:
+            if any(len(values) != 1 for values in multi_params.values()):
+                return json_response(400, {"error": "Duplicate query parameters"})
+            params = {
+                **(params or {}),
+                **{key: values[0] for key, values in multi_params.items()},
+            }
+
     if method == "GET" and path == "/lakehouse/status":
-        if event.get("queryStringParameters"):
+        if params:
             return json_response(
                 400,
                 {"error": "Monitoring does not accept filters"},
@@ -57,7 +80,7 @@ def lambda_handler(event, context):
             )
 
     if method == "GET" and path == "/sales/filters":
-        if event.get("queryStringParameters"):
+        if params:
             return json_response(
                 400,
                 {"error": "Catalog does not accept filters"},
@@ -79,19 +102,9 @@ def lambda_handler(event, context):
                 {"error": "Dashboard catalog unavailable"},
             )
 
-    sales_routes = {
-        "/sales/summary": get_sales_summary,
-        "/sales/temporal": get_sales_temporal,
-        "/sales/geography": get_sales_geography,
-        "/sales/customers": get_customer_analytics,
-        "/sales/products": get_product_analytics,
-        "/sales/payments": get_payment_analytics,
-        "/sales/targets": get_target_analytics,
-    }
-
     if method == "GET" and path in sales_routes:
         try:
-            filters = parse_filters(event.get("queryStringParameters"))
+            filters = parse_filters(params)
         except ValueError:
             return json_response(
                 400,

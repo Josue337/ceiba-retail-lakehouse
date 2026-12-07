@@ -7,16 +7,9 @@ function subscribe(callback: () => void) {
   window.addEventListener("storage", callback);
   window.addEventListener("ayu-theme", callback);
 
-  const media = window.matchMedia(
-    "(prefers-color-scheme: dark)"
-  );
-
-  media.addEventListener("change", callback);
-
   return () => {
     window.removeEventListener("storage", callback);
     window.removeEventListener("ayu-theme", callback);
-    media.removeEventListener("change", callback);
   };
 }
 
@@ -27,15 +20,11 @@ function getTheme(): Theme {
     return saved;
   }
 
-  return window.matchMedia(
-    "(prefers-color-scheme: dark)"
-  ).matches
-    ? "dark"
-    : "light";
+  return "light";
 }
 
 function getServerTheme(): Theme {
-  return "dark";
+  return "light";
 }
 
 export function useTheme() {

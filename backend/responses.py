@@ -7,5 +7,5 @@ def json_response(status_code: int, data: dict) -> dict:
         "headers": {
             "Content-Type": "application/json",
         },
-        "body": json.dumps(data),
+        "body": json.dumps(data, allow_nan=False),
     }

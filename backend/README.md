@@ -1,83 +1,16 @@
-# Ceiba Retail — Serverless API
+# API analítica de Ceiba Retail
 
-## Responsable
+El handler `backend.handler.lambda_handler` recibe eventos REST API Gateway
+v1 y consulta funciones de solo lectura en PostgreSQL. El [inventario Terraform
+y contratos](ENDPOINTS.md) describe las diez rutas, su disponibilidad informada
+y la configuración que debe coordinar el equipo.
 
-Juan David Guzmán Pérez — Full Stack Engineer y Data Engineer.
+Para desarrollo con un DW local aislado, `uv run python -m backend.local_server`
+sirve en `127.0.0.1:8000` y usa PostgreSQL en `127.0.0.1:55432`. Configure
+`LOCAL_DW_PASSWORD` fuera del repositorio.
 
-## Objetivo
+Pruebas dirigidas desde la raíz del proyecto:
 
-Proporcionar una API REST para consultar los indicadores comerciales del proyecto Ceiba Retail Lakehouse.
-
-## Tecnologías
-
-- Python 3.11
-- AWS Lambda (despliegue pendiente)
-- Amazon API Gateway (integración pendiente)
-- Neon PostgreSQL DW (conexión pendiente)
-- uv
-- Pytest
-- Ruff
-
-## Arquitectura prevista
-
-Neon DW → AWS Lambda → API Gateway → Dashboard Next.js.
-
-## Estructura del backend
-
-| Archivo | Responsabilidad |
-|---|---|
-| `__init__.py` | Inicialización del paquete Python. |
-| `handler.py` | Procesamiento de solicitudes HTTP. |
-| `responses.py` | Construcción de respuestas JSON. |
-| `sales.py` | Gestión de indicadores comerciales. |
-
-## Endpoints
-
-| Método | Ruta | Descripción |
-|---|---|---|
-| GET | /health | Verifica el funcionamiento de la API. |
-| GET | /sales/summary | Devuelve los indicadores comerciales simulados. |
-
-### Indicadores comerciales
-
-- `totalSales`: ventas totales en COP.
-- `invoiceCount`: cantidad de facturas.
-- `averageTicket`: valor promedio por factura.
-- `customerCount`: cantidad de clientes únicos.
-
-## Configuración prevista de Lambda
-
-- Runtime: Python 3.11.
-- Handler: `backend.handler.lambda_handler`.
-- Formato de eventos: API Gateway REST API v1, pendiente de confirmar con el responsable de infraestructura.
-
-## Validación local
-
-Ejecutar desde la raíz del repositorio:
-
-    uv sync --locked
-    uv run ruff check .
-    uv run ruff format --check .
-    uv run pytest tests/unit/test_api.py -v
-    uv run pytest
-
-## Resultados obtenidos
-
-- Cuatro pruebas unitarias del backend aprobadas.
-- Doce pruebas aprobadas en el proyecto.
-- Dos pruebas de integración Bronze omitidas por requerir el contenedor de AWS Glue.
-- Validación de Ruff exitosa.
-
-## Limitaciones actuales
-
-La API se encuentra en desarrollo local. Los indicadores utilizan valores simulados y no representan ventas reales.
-
-Todavía no se han implementado filtros, autenticación, conexión con Neon DW ni despliegue en AWS.
-
-## Próximos pasos
-
-- Coordinar la configuración de API Gateway.
-- Integrar el backend con Neon DW.
-- Implementar filtros comerciales.
-- Desplegar la función Lambda.
-- Conectar la API con el dashboard.
+```bash
+uv run pytest tests/unit/test_{api,analytics_api,customer_api,product_api,payment_api,target_api,lakehouse_api,dashboard_catalog,backend_lambda_terraform,build_lambda_bundle}.py
+```

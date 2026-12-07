@@ -1,5 +1,7 @@
 "use client";
 
+import { describeQueryError } from "@/lib/dashboard-api";
+
 import type { EChartsOption } from "echarts";
 
 import ChartPanel from "@/components/dashboard/chart-panel";
@@ -38,6 +40,8 @@ export default function ProductsPage() {
     data,
     isPending,
     isError,
+    isFetching,
+    error,
     invalidRange,
     refetch,
   } = useProductAnalytics(filters);
@@ -54,7 +58,7 @@ export default function ProductsPage() {
     return (
       <ChartPanel title="Consultando Data Warehouse">
         <div
-          className="animate-pulse py-20 text-center"
+          className="py-5 text-center"
           role="status"
         >
           Cargando rendimiento de productos...
@@ -67,11 +71,12 @@ export default function ProductsPage() {
     return (
       <ChartPanel title="Análisis no disponible">
         <p role="alert" style={{ color: colors.red }}>
-          No fue posible consultar los productos.
+          {describeQueryError(error)}
         </p>
 
         <button
           type="button"
+          disabled={isFetching}
           onClick={() => refetch()}
           className="mt-4 rounded-lg border px-4 py-2"
           style={{ borderColor: colors.border }}
@@ -266,26 +271,12 @@ export default function ProductsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2
-          className="text-2xl font-bold"
-          style={{ color: colors.heading }}
-        >
-          Rendimiento comercial de productos
-        </h2>
-
-        <p className="mt-2 text-sm opacity-70">
-          Fuente: API del Data Warehouse · COP.
-          Importes calculados desde el detalle de facturas.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="report-stack">
+      <div className="report-kpis">
         {metrics.map((metric) => (
           <section
             key={metric.label}
-            className="rounded-xl border p-5"
+            className="report-kpi"
             style={{
               backgroundColor: colors.panel,
               borderColor: colors.border,
@@ -296,7 +287,7 @@ export default function ProductsPage() {
             </p>
 
             <p
-              className="mt-3 break-words text-3xl font-bold"
+              className="report-kpi-value"
               style={{ color: metric.color }}
             >
               {metric.value}
@@ -312,14 +303,13 @@ export default function ProductsPage() {
         </ChartPanel>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <div className="report-grid">
             <ChartPanel
               title="Ventas por categoría"
               description="Diez categorías con mayor importe."
             >
               <AnalyticsChart
                 option={categoryOption}
-                height={380}
               />
             </ChartPanel>
 
@@ -330,7 +320,6 @@ export default function ProductsPage() {
               {canShowPie ? (
                 <AnalyticsChart
                   option={privateLabelOption}
-                  height={380}
                 />
               ) : (
                 <AnalyticsChart
@@ -341,7 +330,6 @@ export default function ProductsPage() {
                     })),
                     colors.accent
                   )}
-                  height={380}
                 />
               )}
             </ChartPanel>
@@ -352,7 +340,6 @@ export default function ProductsPage() {
             >
               <AnalyticsChart
                 option={productOption}
-                height={380}
               />
             </ChartPanel>
 
@@ -362,7 +349,6 @@ export default function ProductsPage() {
             >
               <AnalyticsChart
                 option={brandOption}
-                height={380}
               />
             </ChartPanel>
           </div>

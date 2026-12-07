@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { fetchDashboardData } from "@/lib/dashboard-api";
 
 import type {
   SalesFilters,
@@ -70,44 +71,12 @@ function isTemporalAnalytics(
   );
 }
 
-export function useTemporalAnalytics(
-  filters: SalesFilters
-) {
-  const invalidRange = Boolean(
-    filters.startDate &&
-    filters.endDate &&
-    filters.startDate > filters.endDate
-  );
-
-  const query = useQuery({
-    queryKey: ["sales-temporal", filters],
-
-    enabled: !invalidRange,
+export function temporalAnalyticsOptions(filters: SalesFilters) {
+  return queryOptions({
+    queryKey: ["dashboard", "sales-temporal", filters],
 
     queryFn: async ({ signal }) => {
-      const params = new URLSearchParams();
-
-      for (const [key, value] of Object.entries(filters)) {
-        if (value && value !== "all") {
-          params.set(key, value);
-        }
-      }
-
-      const response = await fetch(
-        `/api/sales/temporal?${params.toString()}`,
-        {
-          signal,
-          cache: "no-store",
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          "No fue posible consultar el análisis temporal."
-        );
-      }
-
-      const data: unknown = await response.json();
+      const data = await fetchDashboardData("/api/sales/temporal", signal, filters);
 
       if (!isTemporalAnalytics(data)) {
         throw new Error("Respuesta temporal inválida.");
@@ -116,6 +85,15 @@ export function useTemporalAnalytics(
       return data;
     },
   });
+}
 
+export function useTemporalAnalytics(filters: SalesFilters) {
+  const invalidRange = Boolean(
+    filters.startDate &&
+    filters.endDate &&
+    filters.startDate > filters.endDate
+  );
+
+  const query = useQuery({ ...temporalAnalyticsOptions(filters), enabled: !invalidRange });
   return { ...query, invalidRange };
 }
