@@ -25,12 +25,14 @@ const routes = [
   "lakehouse/status",
 ];
 
-function harness(fetch) {
+function harness(fetch, overrides = {}, assumeRole = () => assert.fail("unexpected STS exchange")) {
   const root = path.join(__dirname, "../src");
   const modules = new Map();
   let identity = initialIdentity;
   let resolved = 0;
-  const settings = { ...env };
+  let standardProviders = 0;
+  let vercelProviders = 0;
+  const settings = { ...env, ...overrides };
   const abort = { any: AbortSignal.any, timeout: () => AbortSignal.timeout(1000) };
 
   function load(filename) {
@@ -44,7 +46,17 @@ function harness(fetch) {
     const requireFrom = (name) => {
       if (name === "server-only") return {};
       if (name === "@aws-sdk/credential-providers") return {
-        fromNodeProviderChain: () => async () => { resolved++; return identity; },
+        fromNodeProviderChain: () => {
+          standardProviders++;
+          return async () => { resolved++; return identity; };
+        },
+      };
+      if (name === "@vercel/oidc-aws-credentials-provider") return {
+        awsCredentialsProvider: (options) => {
+          vercelProviders++;
+          const { awsCredentialsProvider } = require(name);
+          return awsCredentialsProvider({ ...options, roleAssumerWithWebIdentity: assumeRole });
+        },
       };
       if (name.startsWith("@/")) return load(path.join(root, name.slice(2) + ".ts"));
       if (name.startsWith(".")) return load(path.resolve(path.dirname(filename), name + ".ts"));
@@ -58,12 +70,14 @@ function harness(fetch) {
 
   const session = load(path.join(root, "app/api/session/route.ts"));
   async function cookie() {
-    const response = await session.POST(new Request(origin + "/api/session", {
-      method: "POST", headers: { Origin: origin, "Content-Type": "text/plain" }, body: code,
+    const response = await session.POST(new Request(settings.DASHBOARD_ORIGIN + "/api/session", {
+      method: "POST", headers: { Origin: settings.DASHBOARD_ORIGIN, "Content-Type": "text/plain" }, body: code,
     }));
     assert.equal(response.status, 200);
     const header = response.headers.get("set-cookie");
-    assert.match(header, /^__Host-ceiba-session=.*; Path=\/; HttpOnly; SameSite=Strict; Max-Age=7200; Secure$/);
+    assert.match(header, settings.NODE_ENV === "production"
+      ? /^__Host-ceiba-session=.*; Path=\/; HttpOnly; SameSite=Strict; Max-Age=7200; Secure$/
+      : /^ceiba-session=.*; Path=\/; HttpOnly; SameSite=Strict; Max-Age=7200$/);
     return header.split(";")[0];
   }
   return {
@@ -72,6 +86,7 @@ function harness(fetch) {
     route: (route) => load(path.join(root, "app/api", route, "route.ts")),
     rotate: (value) => { identity = value; },
     resolutions: () => resolved,
+    providers: () => [standardProviders, vercelProviders],
   };
 }
 
@@ -222,4 +237,105 @@ test("login enforces same origin and rate limits attempts; logout clears the coo
     method: "DELETE", headers: { Origin: origin },
   }));
   assert.match(logout.headers.get("set-cookie"), /Max-Age=0; Secure$/);
+});
+
+test("local mode keeps validation and all refresh routes on unsigned loopback, including failures", async () => {
+  const calls = [];
+  let offline = false;
+  const h = harness(async (url, options) => {
+    assert.deepEqual(options.headers, {});
+    assert.equal(options.redirect, "error");
+    assert.equal(options.cache, "no-store");
+    calls.push(url);
+    if (offline) throw new Error("local API down");
+    return Response.json({ ok: true });
+  }, {
+    NODE_ENV: "development", DASHBOARD_LOCAL_API: "1", DASHBOARD_ORIGIN: "http://127.0.0.1:3000",
+    VERCEL: "1", VERCEL_ENV: "production", AWS_ROLE_ARN: "arn:aws:iam::123456789012:role/test",
+  });
+  const cookie = await h.cookie();
+  const summary = h.route("sales/summary").GET;
+  assert.equal((await summary(request("sales/summary"))).status, 401);
+  assert.equal((await summary(request("sales/summary", cookie, "?city=A&city=B"))).status, 400);
+  assert.equal((await h.route("sales/filters").GET(request("sales/filters", cookie, "?city=A"))).status, 400);
+  assert.equal(calls.length, 0);
+  assert.equal((await h.route("health").GET(request("health"))).status, 200);
+  for (const route of routes) {
+    const suffix = route === "sales/summary" ? "?city=Bogot%C3%A1" : "";
+    assert.equal((await h.route(route).GET(request(route, cookie, suffix))).status, 200);
+  }
+  assert.deepEqual(calls, ["health", ...routes].map((route) => "http://127.0.0.1:8000/" + route +
+    (route === "sales/summary" ? "?city=Bogot%C3%A1" : "")));
+  offline = true;
+  const failure = await summary(request("sales/summary", cookie));
+  assert.equal(failure.status, 503);
+  assert.deepEqual(await failure.json(), { error: "connectivity" });
+  assert.equal(calls.length, 11);
+  assert.deepEqual(h.providers(), [0, 0]);
+});
+
+test("local flag requires development and the exact opt-in value", async () => {
+  for (const [NODE_ENV, DASHBOARD_LOCAL_API] of [
+    ["production", "1"], ["test", "1"], ["development", undefined], ["development", "http://evil.invalid"],
+  ]) {
+    const h = harness(async (url, { headers }) => {
+      assert.equal(url, upstream + "/sales/summary");
+      assert.equal(headers["x-amz-security-token"], initialIdentity.sessionToken);
+      return Response.json({});
+    }, { NODE_ENV, DASHBOARD_LOCAL_API });
+    assert.equal((await h.route("sales/summary").GET(request("sales/summary", await h.cookie()))).status, 200);
+    assert.deepEqual(h.providers(), [1, 0]);
+  }
+});
+
+test("official Vercel provider reads the runtime token, shares STS credentials and renews them", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-07T12:00:00Z") });
+  const symbol = Symbol.for("@vercel/request-context");
+  const previousContext = globalThis[symbol];
+  t.after(() => {
+    if (previousContext === undefined) delete globalThis[symbol];
+    else globalThis[symbol] = previousContext;
+  });
+  const token = "eyJhbGciOiJSUzI1NiJ9." + Buffer.from(JSON.stringify({
+    exp: Date.now() / 1000 + 7200,
+  })).toString("base64url") + ".fake";
+  globalThis[symbol] = { get: () => ({ headers: { "x-vercel-oidc-token": token } }) };
+  const role = "arn:aws:iam::123456789012:role/ceiba-test";
+  const tokens = [];
+  let exchanges = 0;
+  let fail = false;
+  const h = harness(async (url, { headers }) => {
+    assert.equal(url, upstream + "/sales/summary");
+    assert.match(headers.authorization, /us-east-2\/execute-api\/aws4_request/);
+    tokens.push(headers["x-amz-security-token"]);
+    return Response.json({});
+  }, { VERCEL: "1", VERCEL_ENV: "production", AWS_ROLE_ARN: role }, async (options) => {
+    assert.equal(options.WebIdentityToken, token);
+    assert.equal(options.RoleArn, role);
+    assert.equal(options.DurationSeconds, 900);
+    exchanges++;
+    if (fail) throw new Error("synthetic STS rejection");
+    return { ...initialIdentity, sessionToken: "temporary-" + exchanges, expiration: new Date(Date.now() + 900_000) };
+  });
+  const route = h.route("sales/summary").GET;
+  assert.equal((await route(request("sales/summary"))).status, 401);
+  const cookie = await h.cookie();
+  const query = () => route(request("sales/summary", cookie));
+  assert.deepEqual((await Promise.all([query(), query()])).map(({ status }) => status), [200, 200]);
+  assert.equal(exchanges, 1);
+  t.mock.timers.tick(850_000);
+  assert.equal((await query()).status, 200);
+  assert.deepEqual(tokens, ["temporary-1", "temporary-1", "temporary-2"]);
+  t.mock.timers.tick(900_000);
+  fail = true;
+  assert.equal((await query()).status, 503);
+  fail = false;
+  assert.equal((await query()).status, 200);
+  assert.equal(tokens.at(-1), "temporary-4");
+  h.settings.VERCEL_ENV = "preview";
+  assert.equal((await query()).status, 503);
+  h.settings.VERCEL_ENV = "production";
+  delete h.settings.AWS_ROLE_ARN;
+  assert.equal((await query()).status, 503);
+  assert.deepEqual(h.providers(), [0, 4]);
 });

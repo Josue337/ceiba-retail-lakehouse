@@ -8,8 +8,9 @@ Juan David Guzmán Pérez. Josué coordina IAM, activación de rutas y alojamien
 
 El navegador consulta rutas del mismo origen de Next.js. El servidor Node.js
 valida la sesión y permite únicamente `GET` en las rutas de la tabla de permisos
-y en `/api/health`. La salud es pública. Los destinos se construyen a partir de
-una lista fija bajo el host oficial y el stage `/dev`. Los siete informes
+y en `/api/health`. La salud es pública. El modo oficial usa una lista fija bajo
+el host de API Gateway y el stage `/dev`. El modo local conserva la lista y usa
+las rutas sin ese prefijo. Los siete informes
 comerciales validan fechas y filtros. Catálogo y monitoreo rechazan parámetros.
 El servidor normaliza filtros, firma la misma consulta que envía y evita
 redirecciones. API Gateway consulta a Lambda y el acceso a Neon queda en el backend.
@@ -25,12 +26,9 @@ La invitación compartida carece de identidad individual, MFA, auditoría por
 usuario y revocación individual. Distribúyela únicamente a los asistentes
 autorizados, por un canal privado.
 
-Hay límites de 12 intentos de inicio y 180 consultas autenticadas por minuto y
-proceso. Los contadores se reinician en arranques y son independientes entre
-réplicas. Para una publicación accesible por Internet, Josué debe configurar
-límites distribuidos en el perímetro, especialmente para `POST /api/session`,
-y validar que la plataforma y el presupuesto admitan esa protección. La cuota
-local es compartida y puede agotarse entre asistentes.
+Los límites de 12 intentos de inicio y 180 consultas autenticadas por minuto
+son compartidos dentro de cada proceso y se reinician con él. La protección
+entre instancias depende de los controles de despliegue descritos abajo.
 
 El SDK resuelve credenciales en el servidor y renueva las que tienen expiración
 cuando su fuente admite renovación. El firmante Smithy usa
@@ -50,6 +48,8 @@ incluida la resolución de credenciales.
 | `DASHBOARD_ORIGIN` | Origen exacto, sin ruta ni barra final. HTTPS obligatorio en producción. En desarrollo se admite HTTP en localhost o 127.0.0.1. |
 | `DASHBOARD_ACCESS_CODE_SHA256` | SHA-256 hexadecimal del código, calculado sobre los 64 caracteres ASCII, sin salto de línea. |
 | `DASHBOARD_SESSION_KEY` | Clave HMAC independiente de 32 bytes en hexadecimal. |
+| `DASHBOARD_LOCAL_API` | Valor exacto `1` con `NODE_ENV=development`. Destino fijo `http://127.0.0.1:8000`. |
+| `AWS_ROLE_ARN` | ARN del rol de Vercel, configurado solo en Production. |
 | `AWS_ROLE_ARN`, `AWS_WEB_IDENTITY_TOKEN_FILE` | Rol y archivo de token rotativo administrado por la plataforma, si se utiliza OIDC basado en archivo. |
 | `AWS_PROFILE` | Perfil local opcional con fuente temporal autorizada por Josué. |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Alternativa de prueba con tripleta temporal. El entorno de proceso no rota automáticamente. |
@@ -79,18 +79,159 @@ realmente desplegadas con AWS_IAM, el dominio HTTPS, la fuente de credenciales y
 los límites de la plataforma. La duración de la función debe permitir el timeout
 del proxy y el tamaño de respuesta de los informes.
 
-La estrategia propuesta es OIDC del alojamiento y `sts:AssumeRoleWithWebIdentity`.
-Josué debe limitar la confianza IAM al emisor, audiencia y sujeto exactos del
-proyecto, servicio y entorno autorizados. En Vercel, el token del runtime llega
-dentro del contexto de la petición. Hace falta integrar el proveedor oficial de
-Vercel (`@vercel/oidc-aws-credentials-provider`) con el firmante y verificar el
-intercambio y renovación en el plan elegido. La cadena estándar de Node no lee
-ese header por sí sola. [Vercel OIDC y AWS](https://vercel.com/docs/oidc/aws).
+### Vercel Hobby
 
-Render ofrece OIDC administrado en Pro o superior e inyecta
-`AWS_WEB_IDENTITY_TOKEN_FILE` con `AWS_ROLE_ARN`. Esta modalidad corresponde a
-la cadena estándar implementada. Debe verificarse disponibilidad, contrato de
-renovación y presupuesto antes de elegir ese alojamiento. [Render OIDC](https://render.com/docs/oidc).
+OIDC está incluido en todos los planes sin coste adicional. Hobby está
+destinado a uso personal y no comercial. Josué debe confirmar que el proyecto
+académico encaja en ese uso y que el propietario puede alojarlo desde su cuenta
+personal. Hobby carece de colaboración de equipo y la integración Git no admite
+repositorios privados de organizaciones. Si eso impide el despliegue, mantener
+la demostración local hasta resolver el alojamiento.
+[Vercel OIDC](https://vercel.com/docs/oidc) · [Hobby](https://vercel.com/docs/plans/hobby) · [Uso permitido](https://vercel.com/docs/limits/fair-use-guidelines) · [Integración Git](https://vercel.com/docs/git).
+
+- Configurar Next.js, directorio raíz `frontend`, Node.js 24.x, instalación
+  `npm ci` y build `npm run build` (Webpack). Para la prueba autorizada de esta
+  rama, seleccionar `feat/powerbi-style-dashboard` como Production Branch.
+  Configurar duración máxima predeterminada de 30 s y comprobar que las
+  respuestas representativas caben en 4,5 MB.
+  [Configuración del proyecto](https://vercel.com/docs/project-configuration) · [Duración](https://vercel.com/docs/functions/configuring-functions/duration) · [Límites](https://vercel.com/docs/functions/limitations).
+- En Settings → Security, habilitar OIDC con **Team Issuer**. En IAM, registrar
+  `https://oidc.vercel.com/<OWNER_SLUG>` como proveedor y
+  `https://vercel.com/<OWNER_SLUG>` como audiencia. Sustituir los marcadores por
+  la cuenta de AWS, el slug propietario de Vercel y el nombre exacto del proyecto.
+  Usar la siguiente política de confianza para el rol dedicado.
+  [Configuración oficial de Vercel y AWS](https://vercel.com/docs/oidc/aws).
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Principal": {
+      "Federated": "arn:aws:iam::<AWS_ACCOUNT_ID>:oidc-provider/oidc.vercel.com/<OWNER_SLUG>"
+    },
+    "Action": "sts:AssumeRoleWithWebIdentity",
+    "Condition": {
+      "StringEquals": {
+        "oidc.vercel.com/<OWNER_SLUG>:aud": "https://vercel.com/<OWNER_SLUG>",
+        "oidc.vercel.com/<OWNER_SLUG>:sub": "owner:<OWNER_SLUG>:project:<PROJECT_NAME>:environment:production"
+      }
+    }
+  }]
+}
+```
+
+- Adjuntar al rol únicamente `execute-api:Invoke` para los ARN exactos de la
+  tabla anterior. Verificar `AWS_IAM` en cada ruta protegida del stage `dev`.
+  [Políticas IAM de invocación](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-control-access-using-iam-policies-to-invoke-api.html).
+- Configurar únicamente en Production `DASHBOARD_ORIGIN` con el origen HTTPS
+  canónico, `DASHBOARD_ACCESS_CODE_SHA256`, `DASHBOARD_SESSION_KEY` y
+  `AWS_ROLE_ARN`. Generar una invitación y una clave independientes de las
+  locales con el método de abajo. Habilitar las variables de sistema de Vercel
+  para disponer de `VERCEL=1` y `VERCEL_ENV=production`. Dejar sin configurar
+  `DASHBOARD_LOCAL_API`, las claves AWS, los perfiles y los archivos de token.
+  Vercel entrega el token al proveedor oficial desde el contexto de la petición.
+  El proxy solicita sesiones STS de 15 minutos, comparte el intercambio por
+  instancia y renueva al quedar un minuto. Un fallo de OIDC devuelve 503. La
+  cadena estándar de AWS sigue disponible fuera de Vercel.
+  [Referencia de OIDC](https://vercel.com/docs/oidc/reference) · [Variables de sistema](https://vercel.com/docs/environment-variables/system-environment-variables).
+
+### Límites distribuidos sin contratar servicios
+
+- **Inicio de sesión.** En Firewall → Configure, usar la única regla de rate
+  limiting incluida en Hobby. Condiciones `POST` y ruta exacta `/api/session`,
+  clave IP, ventana fija de 60 s, 12 solicitudes y acción `deny` (429).
+  Publicar la regla antes de abrir el acceso y comprobar el 429 con solicitudes
+  que lleguen a distintas instancias. El contador de Vercel es regional por IP.
+  Una IP compartida comparte cuota y varias IP disponen de cuotas distintas.
+  Hobby incluye un millón de solicitudes permitidas para esta función.
+  [Reglas y cuotas de WAF](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting) · [Alcance regional](https://vercel.com/i/rate-limiting-algorithms).
+- **Consultas.** Confirmar en la REST API existente los límites por método del
+  stage `dev`, declarados en el repositorio con 2 solicitudes/s y ráfaga de 5.
+  Comparten el control entre instancias de Next.js y protegen Lambda y el DW.
+  Son objetivos de mejor esfuerzo, agregados por método, y se aplican en AWS
+  después de la petición a Vercel. En una comprobación autorizada, verificar que
+  un refresco concurrente de los nueve endpoint funciona y que el exceso produce
+  429. Las invocaciones de Vercel y API Gateway siguen sujetas a sus cuotas y
+  consumo existentes.
+  [Throttling de REST API](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html).
+- Para limitar también el tráfico de consultas antes de ejecutar funciones de
+  Vercel dentro de Hobby, una opción es una sola regla compartida por IP para
+  `POST /api/session` o `GET /api/sales/*` y `GET /api/lakehouse/status`.
+  Una cuota compartida de 12/min deja espacio para un login y una actualización
+  de nueve consultas, pero puede bloquear una segunda actualización o a
+  asistentes tras la misma NAT. Por eso la propuesta para la demo usa WAF
+  dedicado al login y throttling de AWS para consultas. Dos cuotas perimetrales
+  independientes en un mismo proyecto exceden la capacidad de Hobby.
+
+## Arranque local en Ubuntu WSL
+
+Requisitos: Docker accesible desde WSL, OpenSSL, Node.js 24 y `uv` con Python
+3.11. Abrir dos terminales. En la primera, crear un DW local nuevo usando el
+contenedor dedicado y los SQL existentes. Si Docker requiere privilegios locales,
+usar `sudo --preserve-env=POSTGRES_PASSWORD docker run` para el primer comando
+y `sudo docker` para los demás.
+
+```bash
+cd /home/juanc/proyectos/ceiba-retail-lakehouse
+(
+  set -euo pipefail
+  export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+  export LOCAL_DW_PASSWORD="$(openssl rand -hex 32)"
+  docker run -d --name ceiba-dashboard-dev-db \
+    -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD -e POSTGRES_DB=ceiba_dw postgres:17
+  for attempt in {1..30}; do
+    if docker exec ceiba-dashboard-dev-db pg_isready -h 127.0.0.1 -U postgres -d ceiba_dw; then break; fi
+    if [[ "$attempt" == 30 ]]; then exit 1; fi
+    sleep 1
+  done
+  printf "CREATE ROLE ceiba_api LOGIN PASSWORD '%s';\nCREATE ROLE ceiba_etl NOLOGIN;\n" "$LOCAL_DW_PASSWORD" |
+    docker exec -i ceiba-dashboard-dev-db psql -X -v ON_ERROR_STOP=1 -U postgres -d ceiba_dw
+  for sql in sql/migrations/001_*.sql sql/bootstrap/optimized_storage.sql sql/migrations/0{02..14}_*.sql; do
+    docker exec -i ceiba-dashboard-dev-db psql -X -v ON_ERROR_STOP=1 -U postgres -d ceiba_dw < "$sql"
+  done
+  uv sync --python 3.11 --locked
+  uv run --no-sync python -m backend.local_server
+)
+```
+
+El DW inicial está vacío. Los informes de ventas devuelven 503 hasta que
+existan la política de estados aprobados y una publicación en el DW. Para
+reproducir cifras, cargar únicamente una publicación de prueba autorizada
+en el contenedor local. La API escucha en
+`http://127.0.0.1:8000`. El contenedor nuevo requiere un nombre libre y el
+puerto 55432 disponible. Para reutilizarlo, conservar la contraseña de
+`ceiba_api` en un gestor de secretos local y arrancar el contenedor con
+`docker start ceiba-dashboard-dev-db`. Cargar su contraseña en
+`LOCAL_DW_PASSWORD` y ejecutar solo el último comando de Python.
+
+En la segunda terminal, generar el código y crear el archivo privado
+`frontend/.env.development.local`. El bloque protege un archivo existente y
+muestra solo la invitación en la terminal privada para pegarla en el login.
+
+```bash
+cd /home/juanc/proyectos/ceiba-retail-lakehouse/frontend
+(
+  set -euo pipefail -C
+  umask 077
+  access_code="$(openssl rand -hex 32)"
+  access_digest="$(printf '%s' "$access_code" | openssl dgst -sha256 -r | cut -d' ' -f1)"
+  session_key="$(openssl rand -hex 32)"
+  printf '%s\n' \
+    'DASHBOARD_LOCAL_API=1' \
+    'DASHBOARD_ORIGIN=http://127.0.0.1:3000' \
+    "DASHBOARD_ACCESS_CODE_SHA256=$access_digest" \
+    "DASHBOARD_SESSION_KEY=$session_key" > .env.development.local
+  printf 'Código de acceso local: %s\n' "$access_code"
+)
+npm ci
+npm run dev -- --hostname 127.0.0.1 --port 3000
+```
+
+Abrir `http://127.0.0.1:3000` y usar el código de acceso. En este modo incluso
+`/api/health` usa loopback. Si el backend local falla, el dashboard muestra
+el error. Al terminar, detener Next.js y Python con Ctrl+C y ejecutar
+`docker stop ceiba-dashboard-dev-db`.
 
 ## Actualización y consistencia
 
@@ -138,5 +279,4 @@ opcional de capturas.
 CEIBA_PLAYWRIGHT_MODULE=/ruta/a/playwright CEIBA_EVIDENCE_DIR=tests/evidence node tests/dashboard-browser.cjs
 ```
 
-Si el entorno local bloquea el puerto interno de Turbopack, la configuración
-también permite `npm run build -- --webpack` con el mismo procesador Tailwind.
+Desarrollo y build usan Webpack con el procesador Tailwind existente.

@@ -2,6 +2,7 @@ import "server-only";
 import { fromNodeProviderChain } from "@aws-sdk/credential-providers";
 import { SignatureV4 } from "@smithy/signature-v4";
 import { Sha256 } from "@aws-crypto/sha256-js";
+import { awsCredentialsProvider } from "@vercel/oidc-aws-credentials-provider";
 import { fixedWindow, privateJson, sessionConfig, sessionId } from "./session";
 
 const hostname = "y7s7070fsb.execute-api.us-east-2.amazonaws.com";
@@ -20,7 +21,36 @@ const queryRules = new Map([
 ]);
 const supportedFilters = new Set(["startDate", "endDate", "city", "storeId"]);
 const allowRequest = fixedWindow(180);
-const credentials = fromNodeProviderChain({ clientConfig: { region, maxAttempts: 1 } });
+const clientConfig = { region, maxAttempts: 1 };
+let standardCredentials: ReturnType<typeof fromNodeProviderChain> | undefined;
+type VercelExchange = ReturnType<ReturnType<typeof awsCredentialsProvider>>;
+let vercelIdentity: Awaited<VercelExchange> | undefined;
+let vercelExchange: VercelExchange | undefined;
+
+async function credentials() {
+  if (process.env.VERCEL !== "1") {
+    standardCredentials ??= fromNodeProviderChain({ clientConfig });
+    return standardCredentials();
+  }
+
+  const roleArn = process.env.AWS_ROLE_ARN;
+  if (process.env.VERCEL_ENV !== "production" || !roleArn) throw new Error("Missing Vercel role configuration");
+  if (vercelIdentity?.expiration && vercelIdentity.expiration.valueOf() > Date.now() + 60_000) {
+    return vercelIdentity;
+  }
+  vercelExchange ??= awsCredentialsProvider({
+    roleArn, durationSeconds: 900, clientConfig: { ...clientConfig, requestHandler: { requestTimeout: 12_000 } },
+  })()
+    .then((identity) => {
+      if (!identity.sessionToken || !identity.expiration || identity.expiration.valueOf() <= Date.now()) {
+        throw new Error("Invalid Vercel STS credentials");
+      }
+      vercelIdentity = identity;
+      return identity;
+    })
+    .finally(() => { vercelExchange = undefined; });
+  return vercelExchange;
+}
 
 function validDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
@@ -77,14 +107,16 @@ export function retailGet(route: string) {
     const query = rule === "filters" ? parseFilters(search) : {};
     if (!query || (rule === "none" && search)) return privateJson({ error: "invalid_filters" }, 400);
 
-    const path = `/dev${route}`;
+    const local = process.env.NODE_ENV === "development" && process.env.DASHBOARD_LOCAL_API === "1";
+    const path = local ? route : `/dev${route}`;
     const canonicalQuery = Object.keys(query).sort().map((key) =>
       `${encode(key)}=${encode(query[key])}`).join("&");
-    const url = `https://${hostname}${path}${canonicalQuery ? "?" + canonicalQuery : ""}`;
+    const upstream = local ? "http://127.0.0.1:8000" : `https://${hostname}`;
+    const url = `${upstream}${path}${canonicalQuery ? "?" + canonicalQuery : ""}`;
     const timeout = AbortSignal.timeout(15000);
     const signal = AbortSignal.any([timeout, request.signal]);
     let headers: Record<string, string> = {};
-    if (rule !== "public") {
+    if (!local && rule !== "public") {
       try {
         const identity = await deadline(credentials(), signal);
         if ((process.env.NODE_ENV === "production" && !identity.sessionToken) ||
@@ -105,7 +137,7 @@ export function retailGet(route: string) {
       const response = await fetch(url, { headers, cache: "no-store", redirect: "error", signal });
       if (response.status === 200) return privateJson(await response.json());
       void response.body?.cancel().catch(() => {});
-      const missingRoute = response.status === 403 &&
+      const missingRoute = !local && response.status === 403 &&
         response.headers.get("x-amzn-errortype")?.split(":")[0] === "MissingAuthenticationTokenException";
       if (missingRoute || response.status === 404) return privateJson({ error: "endpoint_unavailable" }, 404);
       if (response.status === 400) return privateJson({ error: "invalid_filters" }, 400);
