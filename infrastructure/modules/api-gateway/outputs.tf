@@ -10,3 +10,11 @@ output "deployment" {
 
   depends_on = [aws_lambda_permission.route]
 }
+
+output "iam_invocation_arns" {
+  description = "Exact execution ARNs for the IAM-protected methods."
+  value = toset([
+    for path, requires_iam in local.route_requires_iam :
+    aws_lambda_permission.route[path].source_arn if requires_iam
+  ])
+}
