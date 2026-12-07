@@ -1,496 +1,312 @@
 "use client";
 
+import { describeQueryError } from "@/lib/dashboard-api";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import {
-  ArrowRight,
-  ChartNoAxesCombined,
-  CreditCard,
-  Database,
-  DollarSign,
-  Package,
-  Receipt,
-  ShoppingCart,
-  Store,
-  Target,
-  Users,
-} from "lucide-react";
-
+import type { ReactNode } from "react";
 import type { EChartsOption } from "echarts";
+import { DollarSign, Receipt, ShoppingCart, Target, Users } from "lucide-react";
 
 import AnalyticsChart from "@/components/dashboard/analytics-chart";
 import ChartPanel from "@/components/dashboard/chart-panel";
-
 import { useDashboard } from "@/components/layout/dashboard-provider";
-import { useTheme } from "@/hooks/use-theme";
-import { useSalesSummary } from "@/hooks/use-sales-summary";
-import { useTemporalAnalytics } from "@/hooks/use-temporal-analytics";
+import { useCustomerAnalytics } from "@/hooks/use-customer-analytics";
+import { useDashboardCatalog } from "@/hooks/use-dashboard-catalog";
 import { useGeographicAnalytics } from "@/hooks/use-geographic-analytics";
+import { usePaymentAnalytics } from "@/hooks/use-payment-analytics";
+import { useProductAnalytics } from "@/hooks/use-product-analytics";
+import { useSalesSummary } from "@/hooks/use-sales-summary";
+import { useTargetAnalytics } from "@/hooks/use-target-analytics";
+import { useTemporalAnalytics } from "@/hooks/use-temporal-analytics";
+import { useTheme } from "@/hooks/use-theme";
+import { aggregateMunicipalities, hasCoordinates } from "@/lib/geographic-analytics";
+
+const GeographicMap = dynamic(
+  () => import("@/components/dashboard/geographic-map"),
+  { ssr: false, loading: () => <p role="status">Cargando mapa…</p> }
+);
 
 const currency = new Intl.NumberFormat("es-CO", {
   style: "currency",
   currency: "COP",
-  maximumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
-
 const integer = new Intl.NumberFormat("es-CO");
+const compact = new Intl.NumberFormat("es-CO", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+const decimal = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
+const money = (value: number) => currency.format(value);
+const count = (value: number) => integer.format(value);
+const percent = (value: number) => `${decimal.format(value)} %`;
 
-const modules = [
-  {
-    title: "Ventas",
-    href: "/ventas",
-    icon: ChartNoAxesCombined,
-    description: "Tendencias, horarios y comportamiento temporal.",
-  },
-  {
-    title: "Tiendas",
-    href: "/tiendas",
-    icon: Store,
-    description: "Distribución geográfica y rendimiento comercial.",
-  },
-  {
-    title: "Clientes",
-    href: "/clientes",
-    icon: Users,
-    description: "Frecuencia, recurrencia y comportamiento de compra.",
-  },
-  {
-    title: "Productos",
-    href: "/productos",
-    icon: Package,
-    description: "Categorías, marcas y desempeño de productos.",
-  },
-  {
-    title: "Pagos",
-    href: "/pagos",
-    icon: CreditCard,
-    description: "Medios de pago y conciliación financiera.",
-  },
-  {
-    title: "Metas",
-    href: "/metas",
-    icon: Target,
-    description: "Cumplimiento de objetivos comerciales.",
-  },
-  {
-    title: "Lakehouse",
-    href: "/lakehouse",
-    icon: Database,
-    description: "Arquitectura, inventario y auditoría del DW.",
-  },
-];
+type QueryStatus = {
+  isPending: boolean;
+  isError: boolean;
+  error: unknown;
+  isFetching: boolean;
+  refetch: () => unknown;
+};
+
+function OverviewPanel({
+  title, description, href, query, empty, emptyMessage, wide, children,
+}: {
+  title: string;
+  description: string;
+  href: string;
+  query: QueryStatus;
+  empty: boolean;
+  emptyMessage: string;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <ChartPanel
+      title={title}
+      description={description}
+      className={wide ? "overview-panel overview-panel--wide" : "overview-panel"}
+    >
+      {query.isPending ? (
+        <p className="overview-state" role="status">Consultando datos…</p>
+      ) : query.isError ? (
+        <div className="overview-state">
+          <p role="alert">{describeQueryError(query.error)}</p>
+          <button
+            type="button"
+            className="report-reset"
+            disabled={query.isFetching}
+            onClick={() => query.refetch()}
+          >
+            Reintentar
+          </button>
+        </div>
+      ) : empty ? (
+        <p className="overview-state">{emptyMessage}</p>
+      ) : children}
+      <Link className="overview-detail" href={href} aria-label={`Ver detalle de ${title}`}>
+        Ver detalle <span aria-hidden="true">↗</span>
+      </Link>
+    </ChartPanel>
+  );
+}
 
 export default function OverviewPage() {
-  const { filters } = useDashboard();
+  const { filters, setFilters } = useDashboard();
   const { colors } = useTheme();
-
+  const catalog = useDashboardCatalog();
   const summary = useSalesSummary(filters);
   const temporal = useTemporalAnalytics(filters);
   const geography = useGeographicAnalytics(filters);
+  const customers = useCustomerAnalytics(filters);
+  const products = useProductAnalytics(filters);
+  const payments = usePaymentAnalytics(filters);
+  const targets = useTargetAnalytics(filters);
 
-  const invalidRange = Boolean(
-    filters.startDate &&
-    filters.endDate &&
-    filters.startDate > filters.endDate
-  );
-
-  const indicators = summary.indicators;
-
-  const cards = [
-    {
-      title: "Ventas totales",
-      value: indicators
-        ? currency.format(indicators.totalSales)
-        : "—",
-      icon: DollarSign,
-      color: colors.accent,
-    },
-    {
-      title: "Facturas",
-      value: indicators
-        ? integer.format(indicators.invoiceCount)
-        : "—",
-      icon: Receipt,
-      color: colors.blue,
-    },
-    {
-      title: "Ticket promedio",
-      value: indicators
-        ? currency.format(indicators.averageTicket)
-        : "—",
-      icon: ShoppingCart,
-      color: colors.green,
-    },
-    {
-      title: "Clientes únicos",
-      value: indicators
-        ? integer.format(indicators.customerCount)
-        : "—",
-      icon: Users,
-      color: colors.purple,
-    },
-  ];
-
-  const sameMonth = Boolean(
-    filters.startDate &&
-    filters.endDate &&
-    filters.startDate.slice(0, 7) ===
-      filters.endDate.slice(0, 7)
-  );
-
-  const trend = sameMonth
-    ? (temporal.data?.daily ?? []).map((item) => ({
-        period: item.date,
-        sales: item.sales,
-      }))
-    : (temporal.data?.monthly ?? []).map((item) => ({
-        period: item.month,
-        sales: item.sales,
-      }));
-
-  trend.sort((a, b) =>
-    a.period.localeCompare(b.period)
-  );
-
-  const cities = new Map<
-    string,
-    { name: string; sales: number }
-  >();
-
-  for (const store of geography.data?.stores ?? []) {
-    const key = store.municipalityCode;
-
-    const current = cities.get(key) ?? {
-      name: [
-        store.city ?? "Sin municipio",
-        store.department,
-      ].filter(Boolean).join(" · "),
-      sales: 0,
-    };
-
-    current.sales += store.sales;
-
-    cities.set(key, current);
+  if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
+    return <p role="alert" className="report-panel">Corrige el rango de fechas para consultar el tablero.</p>;
   }
 
-  const cityRanking = [...cities.values()]
-    .sort((a, b) => b.sales - a.sales)
-    .slice(0, 10);
+  const indicators = summary.data;
+  const hasInvoices = indicators && indicators.invoiceCount > 0;
+  const achievement = targets.data?.summary.achievement;
+  const cards = [
+    { title: "Ventas totales", value: hasInvoices ? money(indicators.totalSales) : "Sin facturas", icon: DollarSign, query: summary },
+    { title: "Facturas", value: hasInvoices ? count(indicators.invoiceCount) : "Sin facturas", icon: Receipt, query: summary },
+    { title: "Clientes únicos", value: hasInvoices ? count(indicators.customerCount) : "Sin facturas", icon: Users, query: summary },
+    { title: "Ticket promedio", value: hasInvoices ? money(indicators.averageTicket) : "Sin facturas", icon: ShoppingCart, query: summary },
+    { title: "Cumplimiento de metas", value: achievement == null ? undefined : percent(achievement), icon: Target, query: targets },
+  ];
 
-  const trendOption: EChartsOption = {
-    color: [colors.blue],
-    tooltip: {
-      trigger: "axis",
-      valueFormatter: (value) =>
-        currency.format(Number(value)),
-    },
-    grid: {
-      left: 15,
-      right: 20,
-      top: 25,
-      bottom: 35,
-      containLabel: true,
-    },
+  const sameMonth = Boolean(filters.startDate && filters.endDate &&
+    filters.startDate.slice(0, 7) === filters.endDate.slice(0, 7));
+  const trend = (sameMonth
+    ? (temporal.data?.daily ?? []).map(({ date, sales }) => ({ period: date, sales }))
+    : (temporal.data?.monthly ?? []).map(({ month, sales }) => ({ period: month, sales }))
+  ).sort((a, b) => a.period.localeCompare(b.period));
+
+  const stores = geography.data?.stores ?? [];
+  const municipalities = aggregateMunicipalities(stores);
+  const cityRanking = municipalities.slice(0, 5);
+  const storeRanking = [...stores].sort((a, b) => b.sales - a.sales).slice(0, 5);
+  const selectableCities = new Set(catalog.data?.cities);
+  const selectableStores = new Set(catalog.data?.stores.map(({ id }) => id));
+  const citySelection = !filters.city && !filters.storeId &&
+    cityRanking.some(({ city }) => city !== null && selectableCities.has(city));
+  const storeSelection = !filters.storeId && storeRanking.some(({ storeId }) => selectableStores.has(storeId));
+  const productRanking = [...(products.data?.products ?? [])].sort((a, b) => b.sales - a.sales).slice(0, 5);
+  const paymentMethods = [...(payments.data?.methods ?? [])].sort((a, b) => b.amount - a.amount);
+  const frequency = customers.data?.frequency ?? [];
+  const monthlyTargets = [...(targets.data?.monthly ?? [])].sort((a, b) => a.month.localeCompare(b.month));
+  const comparableTargets = monthlyTargets.map((month) => month.partialMonth ? null : month.achievement);
+
+  const axisLabel = { color: colors.text, fontSize: 10 };
+  const grid = { left: 9, right: 14, top: 10, bottom: 12, containLabel: true };
+  const valueAxis = {
+    type: "value" as const,
+    axisLabel: { ...axisLabel, formatter: (value: number) => compact.format(value) },
+    splitLine: { lineStyle: { color: colors.border } },
+  };
+
+  function ranking(labels: string[], values: number[], metric: string, color: string, selectable = false): EChartsOption {
+    return {
+      grid,
+      tooltip: { trigger: "axis", confine: true, valueFormatter: (value) => money(Number(value)) },
+      xAxis: valueAxis,
+      yAxis: {
+        type: "category", inverse: true, data: labels,
+        axisLabel: { ...axisLabel, width: 104, overflow: "truncate", interval: 0 },
+      },
+      series: [{
+        name: metric, type: "bar", data: values, barMaxWidth: 18,
+        cursor: selectable ? "pointer" : "default",
+        itemStyle: { color, borderRadius: 2 },
+      }],
+    };
+  }
+
+  const salesTrend: EChartsOption = {
+    grid,
+    xAxis: { type: "category", data: trend.map(({ period }) => period), axisLabel: { ...axisLabel, hideOverlap: true } },
+    yAxis: valueAxis,
+    tooltip: { trigger: "axis", confine: true, valueFormatter: (value) => money(Number(value)) },
+    series: [{
+      name: "Ventas", type: "line", data: trend.map(({ sales }) => sales), symbolSize: 5,
+      itemStyle: { color: colors.blue }, areaStyle: { color: colors.blue, opacity: 0.12 },
+    }],
+  };
+
+  const paymentDistribution: EChartsOption = {
+    color: [colors.blue, colors.green, colors.purple, colors.accent, colors.red],
+    tooltip: { trigger: "item", confine: true, valueFormatter: (value) => money(Number(value)) },
+    legend: { bottom: 0, type: "scroll", textStyle: { color: colors.text, fontSize: 10 } },
+    series: [{
+      name: "Importe por medio", type: "pie", radius: ["36%", "69%"], center: ["50%", "44%"],
+      label: { show: false }, stillShowZeroSum: false,
+      data: paymentMethods.map(({ code, name, amount }) => ({ name: `${name} (${code})`, value: amount })),
+    }],
+  };
+
+  const customerFrequency: EChartsOption = {
+    grid,
+    xAxis: { type: "category", data: frequency.map(({ segment }) => segment), axisLabel },
+    yAxis: { ...valueAxis, minInterval: 1 },
+    tooltip: { trigger: "axis", confine: true, valueFormatter: (value) => count(Number(value)) },
+    series: [{
+      name: "Clientes", type: "bar", barMaxWidth: 24, itemStyle: { color: colors.purple },
+      data: frequency.map(({ customerCount }) => customerCount),
+    }],
+  };
+
+  const targetTrend: EChartsOption = {
+    grid: { ...grid, bottom: 31, top: 14 },
+    legend: { bottom: 0, textStyle: { color: colors.text, fontSize: 10 } },
     xAxis: {
-      type: "category",
-      data: trend.map((item) => item.period),
-      axisLabel: {
-        color: colors.text,
-      },
+      type: "category", data: monthlyTargets.map(({ month }) => month),
+      axisLabel: { ...axisLabel, hideOverlap: true },
     },
-    yAxis: {
-      type: "value",
-      axisLabel: {
-        color: colors.text,
-        formatter: (value: number) =>
-          integer.format(value),
-      },
-      splitLine: {
-        lineStyle: {
-          color: colors.border,
-        },
-      },
+    yAxis: { ...valueAxis, axisLabel: { ...axisLabel, formatter: "{value} %" } },
+    tooltip: {
+      trigger: "axis", confine: true,
+      valueFormatter: (value) => typeof value === "number" ? percent(value) : "Sin comparación",
     },
     series: [
       {
-        name: "Ventas",
-        type: "line",
-        data: trend.map((item) => item.sales),
-        symbolSize: 8,
-        lineStyle: {
-          width: 3,
-        },
-        areaStyle: {
-          opacity: 0.12,
-        },
+        name: "Cumplimiento", type: "bar", barMaxWidth: 22, data: comparableTargets,
+        itemStyle: { color: colors.green },
+      },
+      {
+        name: "Meta", type: "line", data: comparableTargets.map((value) => value === null ? null : 100),
+        lineStyle: { type: "dashed", color: colors.accent }, itemStyle: { color: colors.accent },
+        symbolSize: 5,
       },
     ],
   };
 
-  const cityOption: EChartsOption = {
-    color: [colors.green],
-    tooltip: {
-      trigger: "axis",
-      valueFormatter: (value) =>
-        currency.format(Number(value)),
-    },
-    grid: {
-      left: 10,
-      right: 25,
-      top: 20,
-      bottom: 25,
-      containLabel: true,
-    },
-    xAxis: {
-      type: "value",
-      axisLabel: {
-        color: colors.text,
-        formatter: (value: number) =>
-          integer.format(value),
-      },
-      splitLine: {
-        lineStyle: {
-          color: colors.border,
-        },
-      },
-    },
-    yAxis: {
-      type: "category",
-      inverse: true,
-      data: cityRanking.map((item) => item.name),
-      axisLabel: {
-        color: colors.text,
-        width: 150,
-        overflow: "truncate",
-      },
-    },
-    series: [
-      {
-        name: "Ventas",
-        type: "bar",
-        data: cityRanking.map((item) => item.sales),
-        barMaxWidth: 32,
-        itemStyle: {
-          borderRadius: 4,
-        },
-      },
-    ],
-  };
+  const hasNegativePayment = paymentMethods.some(({ amount }) => amount < 0);
+  const hasMap = municipalities.some(({ latitude, longitude }) => hasCoordinates(latitude, longitude));
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1
-          className="text-2xl font-bold sm:text-3xl"
-          style={{ color: colors.heading }}
-        >
-          Vista general
-        </h1>
-
-        <p className="mt-2 text-sm opacity-75">
-          Resumen ejecutivo de la operación comercial.
-          Indicadores obtenidos del Data Warehouse.
-        </p>
+    <div className="report-stack">
+      <div className="report-kpis overview-kpis">
+        {cards.map(({ title, value, icon: Icon, query }) => (
+          <section key={title} className="report-kpi">
+            <div className="flex items-center justify-between gap-2">
+              <h2>{title}</h2>
+              <Icon size={16} aria-hidden="true" className="shrink-0" />
+            </div>
+            {query.isPending ? (
+              <p className="overview-kpi-status" role="status">Consultando…</p>
+            ) : query.isError ? (
+              <p className="overview-kpi-status" role="alert">{describeQueryError(query.error)}</p>
+            ) : (
+              <p className="report-kpi-value">{value ?? "Sin meta comparable"}</p>
+            )}
+          </section>
+        ))}
       </div>
+      {summary.isError && (
+        <div className="flex flex-wrap items-center gap-2">
 
-      {invalidRange ? (
-        <p
-          role="alert"
-          className="rounded-xl border p-5"
-          style={{
-            borderColor: colors.red,
-            color: colors.red,
-          }}
-        >
-          Corrige el rango de fechas para consultar
-          los indicadores comerciales.
-        </p>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {cards.map((card) => {
-              const Icon = card.icon;
-
-              return (
-                <section
-                  key={card.title}
-                  className="min-w-0 rounded-xl border p-5"
-                  style={{
-                    backgroundColor: colors.panel,
-                    borderColor: colors.border,
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm opacity-75">
-                      {card.title}
-                    </p>
-
-                    <Icon
-                      size={24}
-                      color={card.color}
-                    />
-                  </div>
-
-                  <p
-                    className="mt-4 break-words text-2xl font-bold"
-                    style={{ color: card.color }}
-                  >
-                    {card.value}
-                  </p>
-                </section>
-              );
-            })}
-          </div>
-
-          {summary.loading && (
-            <p role="status" className="text-sm opacity-70">
-              Consultando indicadores comerciales...
-            </p>
-          )}
-
-          {summary.error && (
-            <p role="alert" style={{ color: colors.red }}>
-              {summary.error}
-            </p>
-          )}
-
-          {indicators?.invoiceCount === 0 && (
-            <p className="rounded-xl border p-4 text-sm"
-              style={{ borderColor: colors.border }}
-            >
-              No hay facturas aprobadas para los
-              filtros seleccionados.
-            </p>
-          )}
-
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <ChartPanel
-              title="Evolución de ventas"
-              description={
-                sameMonth
-                  ? "Ventas diarias del período seleccionado."
-                  : "Ventas mensuales del período seleccionado."
-              }
-            >
-              {temporal.isPending ? (
-                <p role="status" className="py-12 text-center text-sm">
-                  Consultando evolución de ventas...
-                </p>
-              ) : temporal.isError ? (
-                <div className="space-y-3 py-8 text-center">
-                  <p role="alert" style={{ color: colors.red }}>
-                    No fue posible consultar las ventas.
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={() => temporal.refetch()}
-                    className="rounded-lg border px-4 py-2 text-sm"
-                    style={{ borderColor: colors.border }}
-                  >
-                    Reintentar
-                  </button>
-                </div>
-              ) : trend.length === 0 ? (
-                <p className="py-12 text-center text-sm opacity-70">
-                  No hay ventas para este período.
-                </p>
-              ) : (
-                <AnalyticsChart option={trendOption} />
-              )}
-            </ChartPanel>
-
-            <ChartPanel
-              title="Ventas por municipio"
-              description="Los diez municipios con mayores ventas."
-            >
-              {geography.isPending ? (
-                <p role="status" className="py-12 text-center text-sm">
-                  Consultando distribución geográfica...
-                </p>
-              ) : geography.isError ? (
-                <div className="space-y-3 py-8 text-center">
-                  <p role="alert" style={{ color: colors.red }}>
-                    No fue posible consultar los municipios.
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={() => geography.refetch()}
-                    className="rounded-lg border px-4 py-2 text-sm"
-                    style={{ borderColor: colors.border }}
-                  >
-                    Reintentar
-                  </button>
-                </div>
-              ) : cityRanking.length === 0 ? (
-                <p className="py-12 text-center text-sm opacity-70">
-                  No hay ventas geográficas para este período.
-                </p>
-              ) : (
-                <AnalyticsChart option={cityOption} />
-              )}
-            </ChartPanel>
-          </div>
-        </>
-      )}
-
-      <section className="space-y-4">
-        <h2
-          className="text-xl font-semibold"
-          style={{ color: colors.heading }}
-        >
-          Explorar análisis
-        </h2>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {modules.map((module) => {
-            const Icon = module.icon;
-
-            return (
-              <Link
-                key={module.href}
-                href={module.href}
-                className="group rounded-xl border p-5 transition-transform hover:-translate-y-1"
-                style={{
-                  backgroundColor: colors.panel,
-                  borderColor: colors.border,
-                }}
-              >
-                <div className="flex items-center justify-between">
-                  <Icon
-                    size={26}
-                    color={colors.accent}
-                  />
-
-                  <ArrowRight
-                    size={18}
-                    color={colors.accent}
-                  />
-                </div>
-
-                <h3
-                  className="mt-4 font-semibold"
-                  style={{ color: colors.heading }}
-                >
-                  {module.title}
-                </h3>
-
-                <p className="mt-2 text-sm opacity-70">
-                  {module.description}
-                </p>
-              </Link>
-            );
-          })}
+          <button type="button" className="report-reset" disabled={summary.isFetching} onClick={() => summary.refetch()}>
+            Reintentar
+          </button>
         </div>
-      </section>
+      )}
+      {indicators?.invoiceCount === 0 && <p>No hay facturas aprobadas para los filtros seleccionados.</p>}
 
-      <p className="text-xs opacity-65">
-        Fuente: Data Warehouse PostgreSQL.
-        Los indicadores consideran los estados de
-        facturación aprobados en el DW. Las consultas
-        independientes pueden actualizarse en momentos
-        diferentes.
-      </p>
+      <div className="overview-grid">
+        <OverviewPanel title="Evolución de ventas · COP" description={sameMonth ? "Ventas por día" : "Ventas por mes"}
+          wide href="/ventas" query={temporal} empty={!trend.length} emptyMessage="Sin ventas en el período.">
+          <AnalyticsChart option={salesTrend} height={170} />
+        </OverviewPanel>
+        <OverviewPanel title="Ventas por ciudad · COP" description={citySelection ? "Cinco municipios · selecciona para filtrar" : "Cinco municipios por ventas"}
+          href="/tiendas" query={geography} empty={!cityRanking.length} emptyMessage="Sin ventas por municipio.">
+          <AnalyticsChart height={170} option={ranking(
+            cityRanking.map(({ city, department, municipalityCode }) => [city ?? municipalityCode, department].filter(Boolean).join(" · ")),
+            cityRanking.map(({ sales }) => sales), "Ventas", colors.green, citySelection
+          )} onSelect={citySelection ? (index) => {
+            const city = cityRanking[index]?.city;
+            if (city && selectableCities.has(city)) setFilters({ ...filters, city, storeId: "" });
+          } : undefined} />
+        </OverviewPanel>
+        <OverviewPanel title="Ventas por tienda · COP" description={storeSelection ? "Cinco tiendas · selecciona para filtrar" : "Cinco tiendas por ventas"}
+          href="/tiendas" query={geography} empty={!storeRanking.length} emptyMessage="Sin ventas por tienda.">
+          <AnalyticsChart height={170} option={ranking(
+            storeRanking.map(({ storeName, storeId }) => `${storeName} (${storeId})`),
+            storeRanking.map(({ sales }) => sales), "Ventas", colors.blue, storeSelection
+          )} onSelect={storeSelection ? (index) => {
+            const storeId = storeRanking[index]?.storeId;
+            if (storeId && selectableStores.has(storeId)) setFilters({ ...filters, storeId });
+          } : undefined} />
+        </OverviewPanel>
+        <OverviewPanel title="Productos más vendidos · COP" description="Cinco productos por importe de ventas"
+          href="/productos" query={products} empty={!productRanking.length} emptyMessage="Sin ventas de productos.">
+          <AnalyticsChart height={170} option={ranking(
+            productRanking.map(({ productName, sku }) => `${productName} (${sku})`),
+            productRanking.map(({ sales }) => sales), "Ventas", colors.blue
+          )} />
+        </OverviewPanel>
+        <OverviewPanel title="Medios de pago · COP" description="Distribución del importe registrado"
+          href="/pagos" query={payments} empty={!paymentMethods.some(({ amount }) => amount !== 0)} emptyMessage="Sin importes de pago para distribuir.">
+          <AnalyticsChart height={170} option={hasNegativePayment ? ranking(
+            paymentMethods.map(({ name, code }) => `${name} (${code})`),
+            paymentMethods.map(({ amount }) => amount), "Importe", colors.green
+          ) : paymentDistribution} />
+        </OverviewPanel>
+        <OverviewPanel title="Frecuencia de compra" description="Clientes identificados por número de facturas"
+          href="/clientes" query={customers} empty={!frequency.some(({ customerCount }) => customerCount > 0)} emptyMessage="Sin compras con cliente identificado.">
+          <AnalyticsChart option={customerFrequency} height={170} />
+        </OverviewPanel>
+        <OverviewPanel title="Cumplimiento mensual" description="Meses completos con metas comparables"
+          href="/metas" query={targets} empty={!comparableTargets.some((value) => value !== null)} emptyMessage="Sin meses con metas comparables.">
+          <AnalyticsChart option={targetTrend} height={170} />
+        </OverviewPanel>
+        <OverviewPanel title="Mapa de ventas por municipio" description="Ubicaciones disponibles en el catálogo geográfico"
+          wide href="/tiendas" query={geography} empty={!hasMap} emptyMessage="Sin municipios con coordenadas válidas para estos filtros.">
+          <GeographicMap municipalities={municipalities} />
+        </OverviewPanel>
+      </div>
     </div>
   );
 }

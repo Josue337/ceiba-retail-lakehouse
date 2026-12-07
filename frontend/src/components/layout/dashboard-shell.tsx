@@ -1,114 +1,102 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sun, Moon } from "lucide-react";
+import { ArrowLeft, BarChart3, Database, LogOut, Moon, Sun } from "lucide-react";
 
-import Sidebar from "@/components/layout/sidebar";
-import MobileNavigation from "@/components/layout/mobile-navigation";
+import DashboardRefresh from "./dashboard-refresh";
 import DashboardFilters from "@/components/dashboard/dashboard-filters";
-
 import { useDashboard } from "@/components/layout/dashboard-provider";
 import { useTheme } from "@/hooks/use-theme";
 import { navigation } from "@/lib/navigation";
 
-export default function DashboardShell({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default function DashboardShell({ children }: { children: ReactNode }) {
   const { theme, colors, toggleTheme } = useTheme();
   const { filters, setFilters } = useDashboard();
-  const [collapsed, setCollapsed] = useState(false);
-
   const pathname = usePathname();
-
-  const active =
-    navigation.find((item) => item.href === pathname) ??
-    navigation[0];
+  const active = navigation.find((item) => item.href === pathname) ?? navigation[0];
+  const isLakehouse = active.href === "/lakehouse";
+  const ThemeIcon = theme === "dark" ? Sun : Moon;
 
   return (
-    <main
-      className="flex min-h-screen transition-colors duration-300"
+    <div
+      className="report-shell"
       style={{
-        backgroundColor: colors.background,
+        "--report-canvas": colors.background,
+        "--report-panel": colors.panel,
+        "--report-border": colors.border,
+        "--report-heading": colors.heading,
+        "--report-accent": colors.accent,
+        "--report-danger": colors.red,
         color: colors.text,
         colorScheme: theme,
-      }}
+      } as CSSProperties}
     >
-      <Sidebar
-        colors={colors}
-        collapsed={collapsed}
-        onToggle={() => setCollapsed((value) => !value)}
-      />
+      <header className="report-header">
+        <div className="report-toolbar">
+          <Link href="/" className="report-brand">
+            <BarChart3 size={21} aria-hidden="true" />
+            Ceiba Retail <span>Analytics</span>
+          </Link>
 
-      <div className="min-w-0 flex-1">
-        <header
-          className="relative z-20 border-b px-4 py-5 sm:px-6"
-          style={{
-            backgroundColor: colors.panel,
-            borderColor: colors.border,
-          }}
-        >
-          <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4">
-            <MobileNavigation colors={colors} />
-
-            <div className="flex-1">
-              <p className="text-xs opacity-60">
-                Ceiba Retail / {active.label}
-              </p>
-
-              <h1
-                className="mt-1 text-2xl font-bold"
-                style={{ color: colors.accent }}
-              >
-                {active.label}
-              </h1>
-
-              <p className="mt-1 text-sm opacity-70">
-                {active.description}
-              </p>
-            </div>
+          <div className="report-toolbar-actions">
+            <Link
+              href="/lakehouse"
+              className="report-monitoring"
+              aria-label="Monitorización técnica de Lakehouse"
+              aria-current={isLakehouse ? "page" : undefined}
+            >
+              <Database size={16} aria-hidden="true" />
+              Monitorización técnica
+            </Link>
 
             <button
               type="button"
               onClick={toggleTheme}
-              className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm"
-              style={{
-                borderColor: colors.border,
-                color: colors.accent,
-              }}
+              className="report-theme"
+              aria-label={theme === "dark" ? "Activar modo claro" : "Activar modo oscuro"}
             >
-              {theme === "dark" ? (
-                <Sun size={18} />
-              ) : (
-                <Moon size={18} />
-              )}
-
-              {theme === "dark" ? "Modo claro" : "Modo oscuro"}
+              <ThemeIcon size={17} aria-hidden="true" />
+            </button>
+            <button type="button" className="report-theme" aria-label="Cerrar sesión"
+              onClick={async () => {
+                try {
+                  const response = await fetch("/api/session", { method: "DELETE", cache: "no-store" });
+                  if (response.ok) window.location.reload();
+                  else window.alert("No se pudo cerrar la sesión.");
+                } catch {
+                  window.alert("No se pudo conectar para cerrar la sesión.");
+                }
+              }}>
+              <LogOut size={17} aria-hidden="true" />
             </button>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <section className="mx-auto max-w-[1600px] p-4 sm:p-6">
-          {pathname !== "/lakehouse" && (
-            <DashboardFilters
-              filters={filters}
-              onChange={setFilters}
-              colors={colors}
-            />
-          )}
+      <main className="report-canvas">
+        {pathname !== "/" && (
+          <Link href="/" className="report-back">
+            <ArrowLeft size={15} aria-hidden="true" />
+            Volver al tablero
+          </Link>
+        )}
+        <div className="report-title">
+          <div>
+            <h1>{active.label}</h1>
+            <p>{active.description}</p>
+          </div>
+          {!isLakehouse && <span>Moneda · COP</span>}
+        </div>
 
-          <div className="mt-6">{children}</div>
+        {!isLakehouse && (
+          <DashboardFilters filters={filters} onChange={setFilters} colors={colors} />
+        )}
 
-          <footer
-            className="mt-10 border-t py-6 text-center text-xs opacity-60"
-            style={{ borderColor: colors.border }}
-          >
-            Ceiba Retail Analytics · Lakehouse AWS · 2026
-          </footer>
-        </section>
-      </div>
-    </main>
+        <DashboardRefresh />
+        {children}
+      </main>
+    </div>
   );
 }

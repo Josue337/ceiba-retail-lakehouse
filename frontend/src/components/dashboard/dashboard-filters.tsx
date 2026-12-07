@@ -1,7 +1,9 @@
 "use client";
 
+import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import type { SalesFilters } from "@/types/sales";
 import type { ThemeColors } from "@/lib/themes";
+import { describeQueryError } from "@/lib/dashboard-api";
 import { defaultFilters } from "@/lib/dashboard-config";
 import { useDashboardCatalog } from "@/hooks/use-dashboard-catalog";
 
@@ -33,45 +35,13 @@ export default function DashboardFilters({
     Boolean(filters.startDate && filters.endDate) &&
     filters.startDate > filters.endDate;
 
-  const inputStyle = {
-    backgroundColor: colors.background,
-    borderColor: colors.border,
-    color: colors.text,
-  };
-
-  const inputClass =
-    "mt-2 w-full rounded-lg border px-3 py-2.5 text-sm outline-none focus:ring-1";
-
   return (
-    <section
-      className="mt-6 rounded-xl border p-5"
-      style={{
-        backgroundColor: colors.panel,
-        borderColor: colors.border,
-      }}
-    >
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h3
-          className="text-lg font-semibold"
-          style={{ color: colors.accent }}
-        >
-          Filtros comerciales
-        </h3>
-
-        <button
-          type="button"
-          onClick={() => onChange({ ...defaultFilters })}
-          className="cursor-pointer rounded-lg border px-4 py-2 text-sm"
-          style={{
-            borderColor: colors.border,
-            color: colors.accent,
-          }}
-        >
-          ↻ Restablecer filtros
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <section className="report-slicers" aria-labelledby="report-filters">
+      <div className="report-slicer-grid">
+        <h2 id="report-filters" className="report-slicer-title">
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          Filtros
+        </h2>
         <label className="text-sm font-medium">
           Fecha inicial
 
@@ -84,8 +54,7 @@ export default function DashboardFilters({
                 startDate: event.target.value,
               })
             }
-            className={inputClass}
-            style={inputStyle}
+            className="report-filter-input"
             aria-invalid={invalidDates}
           />
         </label>
@@ -102,16 +71,16 @@ export default function DashboardFilters({
                 endDate: event.target.value,
               })
             }
-            className={inputClass}
-            style={inputStyle}
+            className="report-filter-input"
             aria-invalid={invalidDates}
           />
         </label>
 
         <label className="text-sm font-medium">
-          Ciudad
+          <span id="report-filter-city">Ciudad</span>
 
           <select
+            aria-labelledby="report-filter-city"
             value={filters.city}
             disabled={catalogUnavailable}
             onChange={(event) =>
@@ -121,11 +90,13 @@ export default function DashboardFilters({
                 storeId: "",
               })
             }
-            className={inputClass}
-            style={inputStyle}
+            className="report-filter-input"
           >
             <option value="">Todas las ciudades</option>
 
+            {filters.city && !cities.includes(filters.city) && (
+              <option value={filters.city}>{filters.city} (seleccionada)</option>
+            )}
             {cities.map((city) => (
               <option key={city} value={city}>
                 {city}
@@ -135,9 +106,10 @@ export default function DashboardFilters({
         </label>
 
         <label className="text-sm font-medium">
-          Tienda
+          <span id="report-filter-store">Tienda</span>
 
           <select
+            aria-labelledby="report-filter-store"
             value={filters.storeId}
             disabled={catalogUnavailable}
             onChange={(event) =>
@@ -146,11 +118,13 @@ export default function DashboardFilters({
                 storeId: event.target.value,
               })
             }
-            className={inputClass}
-            style={inputStyle}
+            className="report-filter-input"
           >
             <option value="">Todas las tiendas</option>
 
+            {filters.storeId && !availableStores.some(({ id }) => id === filters.storeId) && (
+              <option value={filters.storeId}>{filters.storeId} (seleccionada)</option>
+            )}
             {availableStores.map((store) => (
               <option key={store.id} value={store.id}>
                 {store.name} ({store.id})
@@ -158,18 +132,26 @@ export default function DashboardFilters({
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          onClick={() => onChange({ ...defaultFilters })}
+          className="report-reset"
+        >
+          <RotateCcw size={14} aria-hidden="true" />
+          Restablecer filtros
+        </button>
       </div>
 
       {catalog.isPending && (
-        <p role="status" className="mt-4 text-sm opacity-70">
+        <p role="status" className="mt-2 text-sm opacity-70">
           Consultando catálogo del Data Warehouse...
         </p>
       )}
 
       {catalog.isError && (
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-2 flex flex-wrap items-center gap-3">
           <p role="alert" style={{ color: colors.red }}>
-            No fue posible consultar las ciudades y tiendas.
+            {describeQueryError(catalog.error)}
           </p>
 
           <button
@@ -184,18 +166,15 @@ export default function DashboardFilters({
         </div>
       )}
 
-      {catalog.isSuccess && (
-        <p className="mt-4 text-xs opacity-70">
-          Catálogo del Data Warehouse · {stores.length} tiendas
-          · {cities.length} ciudades.
-          Las fechas vacías consultan todo el período disponible.
-        </p>
-      )}
+      <p className="report-slicer-caption">
+        Fechas vacías incluyen todo el período disponible.
+        {catalog.isSuccess && ` Catálogo: ${stores.length} tiendas · ${cities.length} ciudades.`}
+      </p>
 
       {invalidDates && (
         <p
           role="alert"
-          className="mt-4 text-sm"
+          className="mt-2 text-sm"
           style={{ color: colors.red }}
         >
           La fecha inicial no puede ser posterior

@@ -1,5 +1,7 @@
 "use client";
 
+import { describeQueryError } from "@/lib/dashboard-api";
+
 import dynamic from "next/dynamic";
 import type { EChartsOption } from "echarts";
 
@@ -7,6 +9,7 @@ import ChartPanel from "@/components/dashboard/chart-panel";
 import AnalyticsChart from "@/components/dashboard/analytics-chart";
 import { useDashboard } from "@/components/layout/dashboard-provider";
 import { useTheme } from "@/hooks/use-theme";
+import { useDashboardCatalog } from "@/hooks/use-dashboard-catalog";
 import { useGeographicAnalytics } from "@/hooks/use-geographic-analytics";
 import { aggregateMunicipalities } from "@/lib/geographic-analytics";
 
@@ -36,13 +39,16 @@ const compact = new Intl.NumberFormat("es-CO", {
 const number = new Intl.NumberFormat("es-CO");
 
 export default function StoresPage() {
-  const { filters } = useDashboard();
+  const { filters, setFilters } = useDashboard();
   const { colors } = useTheme();
+  const catalog = useDashboardCatalog();
 
   const {
     data,
     isPending,
     isError,
+    isFetching,
+    error,
     invalidRange,
     refetch,
   } = useGeographicAnalytics(filters);
@@ -59,7 +65,7 @@ export default function StoresPage() {
     return (
       <ChartPanel title="Consultando Data Warehouse">
         <div
-          className="animate-pulse py-20 text-center"
+          className="py-5 text-center"
           role="status"
         >
           Cargando información geográfica...
@@ -72,11 +78,12 @@ export default function StoresPage() {
     return (
       <ChartPanel title="Análisis no disponible">
         <p role="alert" style={{ color: colors.red }}>
-          No fue posible consultar los establecimientos.
+          {describeQueryError(error)}
         </p>
 
         <button
           type="button"
+          disabled={isFetching}
           onClick={() => refetch()}
           className="mt-4 rounded-lg border px-4 py-2"
           style={{ borderColor: colors.border }}
@@ -149,7 +156,8 @@ export default function StoresPage() {
   function rankingOption(
     labels: string[],
     values: number[],
-    color: string
+    color: string,
+    selectable = false
   ): EChartsOption {
     return {
       color: [color],
@@ -200,7 +208,8 @@ export default function StoresPage() {
           type: "bar",
           name: "Importe COP",
           data: values,
-          barMaxWidth: 28,
+          barMaxWidth: 25,
+          cursor: selectable ? "pointer" : "default",
           itemStyle: {
             borderRadius: [0, 5, 5, 0],
           },
@@ -211,28 +220,18 @@ export default function StoresPage() {
 
   const topCities = municipalities.slice(0, 10);
   const topStores = stores.slice(0, 10);
+  const canSelectCity = catalog.isSuccess && !filters.city && !filters.storeId;
+  const canSelectStore = catalog.isSuccess && !filters.storeId;
+
   const topProductivity = productivity.slice(0, 10);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2
-          className="text-2xl font-bold"
-          style={{ color: colors.heading }}
-        >
-          Rendimiento geográfico comercial
-        </h2>
-
-        <p className="mt-2 text-sm opacity-70">
-          Fuente: API del Data Warehouse · COP
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="report-stack">
+      <div className="report-kpis">
         {metrics.map((metric) => (
           <section
             key={metric.label}
-            className="rounded-xl border p-5"
+            className="report-kpi"
             style={{
               backgroundColor: colors.panel,
               borderColor: colors.border,
@@ -243,7 +242,7 @@ export default function StoresPage() {
             </p>
 
             <p
-              className="mt-3 break-words text-2xl font-bold"
+              className="report-kpi-value"
               style={{ color: metric.color }}
             >
               {metric.value}
@@ -252,19 +251,19 @@ export default function StoresPage() {
         ))}
       </div>
 
-      <ChartPanel
-        title="Distribución geográfica de ventas"
-        description="Ventas consolidadas por municipio mediante códigos DANE."
-      >
-        <GeographicMap
-          municipalities={municipalities}
-        />
-      </ChartPanel>
+      <div className="report-grid report-grid--wide">
+        <ChartPanel
+          title="Distribución geográfica de ventas"
+          description="Ventas consolidadas por municipio mediante códigos DANE."
+        >
+          <GeographicMap
+            municipalities={municipalities}
+          />
+        </ChartPanel>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <ChartPanel
           title="Ranking de municipios"
-          description="Diez municipios con mayores ventas."
+          description={canSelectCity ? "Selecciona una barra para filtrar por ciudad." : "Diez municipios con mayores ventas."}
         >
           <AnalyticsChart
             option={rankingOption(
@@ -273,50 +272,62 @@ export default function StoresPage() {
                   `${item.city ?? "Sin nombre"} (${item.municipalityCode})`
               ),
               topCities.map((item) => item.sales),
-              colors.accent
+              colors.accent,
+              canSelectCity
             )}
-            height={380}
+            onSelect={canSelectCity ? (index) => {
+              const city = topCities[index]?.city;
+              if (city && catalog.data?.cities.includes(city)) {
+                setFilters({ ...filters, city, storeId: "" });
+              }
+            } : undefined}
           />
         </ChartPanel>
+      </div>
 
+      <div className="report-grid">
         <ChartPanel
           title="Ranking de establecimientos"
-          description="Diez tiendas con mayores ventas."
+          description={canSelectStore ? "Selecciona una barra para filtrar por tienda." : "Diez tiendas con mayores ventas."}
         >
           <AnalyticsChart
             option={rankingOption(
               topStores.map((item) => item.storeId),
               topStores.map((item) => item.sales),
-              colors.blue
+              colors.blue,
+              canSelectStore
             )}
-            height={380}
+            onSelect={canSelectStore ? (index) => {
+              const storeId = topStores[index]?.storeId;
+              if (storeId && catalog.data?.stores.some((store) => store.id === storeId)) {
+                setFilters({ ...filters, storeId });
+              }
+            } : undefined}
           />
         </ChartPanel>
+        <ChartPanel
+          title="Productividad comercial"
+          description="Ventas del período por metro cuadrado de superficie comercial."
+        >
+          {topProductivity.length > 0 ? (
+            <AnalyticsChart
+              option={rankingOption(
+                topProductivity.map(
+                  (item) => item.storeId
+                ),
+                topProductivity.map(
+                  (item) => item.salesPerM2 ?? 0
+                ),
+                colors.green
+              )}
+            />
+          ) : (
+            <p className="py-10 text-center opacity-70">
+              No hay superficies comerciales válidas.
+            </p>
+          )}
+        </ChartPanel>
       </div>
-
-      <ChartPanel
-        title="Productividad comercial"
-        description="Ventas del período por metro cuadrado de superficie comercial."
-      >
-        {topProductivity.length > 0 ? (
-          <AnalyticsChart
-            option={rankingOption(
-              topProductivity.map(
-                (item) => item.storeId
-              ),
-              topProductivity.map(
-                (item) => item.salesPerM2 ?? 0
-              ),
-              colors.green
-            )}
-            height={380}
-          />
-        ) : (
-          <p className="py-10 text-center opacity-70">
-            No hay superficies comerciales válidas.
-          </p>
-        )}
-      </ChartPanel>
 
       <ChartPanel
         title="Detalle de establecimientos"

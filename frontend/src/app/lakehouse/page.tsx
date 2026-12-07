@@ -1,5 +1,7 @@
 "use client";
 
+import { describeQueryError } from "@/lib/dashboard-api";
+
 import type { EChartsOption } from "echarts";
 
 import {
@@ -11,7 +13,6 @@ import {
   Layers,
   ShieldCheck,
   Server,
-  RefreshCw,
   LayoutDashboard,
 } from "lucide-react";
 
@@ -92,6 +93,7 @@ export default function LakehousePage() {
     data,
     isPending,
     isError,
+    error,
     isFetching,
     refetch,
   } = useLakehouseStatus();
@@ -216,43 +218,10 @@ export default function LakehousePage() {
   ] : [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2
-            className="text-2xl font-bold"
-            style={{ color: colors.heading }}
-          >
-            Monitoreo del Lakehouse
-          </h2>
-
-          <p className="mt-2 text-sm opacity-70">
-            Observabilidad, inventario y trazabilidad
-            del Data Warehouse conectado.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          disabled={isFetching}
-          onClick={() => refetch()}
-          className="flex items-center gap-2 rounded-lg border px-4 py-2 disabled:opacity-50"
-          style={{
-            borderColor: colors.border,
-            backgroundColor: colors.panel,
-          }}
-        >
-          <RefreshCw
-            size={16}
-            className={isFetching ? "animate-spin" : ""}
-          />
-          {isFetching ? "Consultando..." : "Actualizar"}
-        </button>
-      </div>
-
+    <div className="report-stack">
       {isPending && (
         <ChartPanel title="Consultando Data Warehouse">
-          <p role="status" className="animate-pulse py-12 text-center">
+          <p role="status" className="py-5 text-center">
             Recuperando inventario y publicaciones...
           </p>
         </ChartPanel>
@@ -261,9 +230,11 @@ export default function LakehousePage() {
       {isError && (
         <ChartPanel title="Monitoreo no disponible">
           <p role="alert" style={{ color: colors.red }}>
-            No fue posible consultar el estado actual
-            del Data Warehouse. Intenta actualizar.
+            {describeQueryError(error)}
           </p>
+          <button className="report-reset" type="button" disabled={isFetching} onClick={() => refetch()}>
+            Reintentar
+          </button>
         </ChartPanel>
       )}
 
@@ -275,11 +246,11 @@ export default function LakehousePage() {
             } · Hora de Colombia
           </p>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="report-kpis">
             {metrics.map((metric) => (
               <section
                 key={metric.label}
-                className="rounded-xl border p-5"
+                className="report-kpi"
                 style={{
                   backgroundColor: colors.panel,
                   borderColor: colors.border,
@@ -290,7 +261,7 @@ export default function LakehousePage() {
                 </p>
 
                 <p
-                  className="mt-3 break-words text-3xl font-bold"
+                  className="report-kpi-value"
                   style={{ color: metric.color }}
                 >
                   {number.format(metric.value)}

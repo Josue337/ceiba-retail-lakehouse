@@ -40,6 +40,15 @@ def test_customer_summary():
     }
 
 
+def test_customer_monetary_averages_round_like_postgres_numeric():
+    rows = [("summary", "total", 2, 0, 2, Decimal("2.01"))]
+
+    result, _ = execute_analytics(rows)
+
+    assert result["summary"]["averageTicket"] == 1.01
+    assert result["summary"]["averageSpend"] == 1.01
+
+
 def test_customer_frequency_segments():
     rows = [
         ("summary", "total", 4, 3, 14, Decimal("700000")),

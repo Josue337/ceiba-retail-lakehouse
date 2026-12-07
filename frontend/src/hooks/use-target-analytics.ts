@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { fetchDashboardData } from "@/lib/dashboard-api";
 
 import type {
   SalesFilters,
@@ -145,43 +146,12 @@ function validAnalytics(
   );
 }
 
-export function useTargetAnalytics(
-  filters: SalesFilters
-) {
-  const invalidRange = Boolean(
-    filters.startDate &&
-    filters.endDate &&
-    filters.startDate > filters.endDate
-  );
-
-  const query = useQuery({
-    queryKey: ["target-analytics", filters],
-    enabled: !invalidRange,
+export function targetAnalyticsOptions(filters: SalesFilters) {
+  return queryOptions({
+    queryKey: ["dashboard", "target-analytics", filters],
 
     queryFn: async ({ signal }) => {
-      const params = new URLSearchParams();
-
-      for (const [key, value] of Object.entries(filters)) {
-        if (value && value !== "all") {
-          params.set(key, value);
-        }
-      }
-
-      const response = await fetch(
-        `/api/sales/targets?${params.toString()}`,
-        {
-          signal,
-          cache: "no-store",
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          "No fue posible consultar las metas."
-        );
-      }
-
-      const data: unknown = await response.json();
+      const data = await fetchDashboardData("/api/sales/targets", signal, filters);
 
       if (!validAnalytics(data)) {
         throw new Error(
@@ -192,6 +162,15 @@ export function useTargetAnalytics(
       return data;
     },
   });
+}
 
+export function useTargetAnalytics(filters: SalesFilters) {
+  const invalidRange = Boolean(
+    filters.startDate &&
+    filters.endDate &&
+    filters.startDate > filters.endDate
+  );
+
+  const query = useQuery({ ...targetAnalyticsOptions(filters), enabled: !invalidRange });
   return { ...query, invalidRange };
 }

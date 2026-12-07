@@ -1,5 +1,7 @@
 "use client";
 
+import { describeQueryError } from "@/lib/dashboard-api";
+
 import ChartPanel from "@/components/dashboard/chart-panel";
 import AnalyticsChart from "@/components/dashboard/analytics-chart";
 import { useDashboard } from "@/components/layout/dashboard-provider";
@@ -41,6 +43,8 @@ export default function SalesPage() {
     data,
     isPending,
     isError,
+    isFetching,
+    error,
     invalidRange,
     refetch,
   } = useTemporalAnalytics(filters);
@@ -57,7 +61,7 @@ export default function SalesPage() {
     return (
       <ChartPanel title="Consultando Data Warehouse">
         <div
-          className="animate-pulse py-20 text-center"
+          className="py-5 text-center"
           role="status"
         >
           Cargando análisis comercial...
@@ -70,11 +74,12 @@ export default function SalesPage() {
     return (
       <ChartPanel title="Análisis no disponible">
         <p role="alert" style={{ color: colors.red }}>
-          No fue posible consultar las ventas.
+          {describeQueryError(error)}
         </p>
 
         <button
           type="button"
+          disabled={isFetching}
           onClick={() => refetch()}
           className="mt-4 rounded-lg border px-4 py-2"
           style={{ borderColor: colors.border }}
@@ -295,39 +300,25 @@ export default function SalesPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2
-          className="text-2xl font-bold"
-          style={{ color: colors.heading }}
+    <div className="report-stack">
+      <div className="report-grid report-grid--wide">
+        <ChartPanel
+          title="Ventas por día"
+          description="Evolución diaria de ventas registradas."
         >
-          Comportamiento comercial
-        </h2>
+          <AnalyticsChart
+            option={chartOption(
+              data.daily.map((item) => item.date),
+              data.daily.map((item) => item.sales),
+              "line",
+              colors.accent
+            )}
+          />
+        </ChartPanel>
 
-        <p className="mt-2 text-sm opacity-70">
-          Fuente: API del Data Warehouse · COP
-        </p>
-      </div>
-
-      <ChartPanel
-        title="Ventas por día"
-        description="Evolución diaria de ventas registradas."
-      >
-        <AnalyticsChart
-          option={chartOption(
-            data.daily.map((item) => item.date),
-            data.daily.map((item) => item.sales),
-            "line",
-            colors.accent
-          )}
-          height={380}
-        />
-      </ChartPanel>
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <ChartPanel
           title="Ventas mensuales"
-          description="Comparación por mes."
+          description="Ventas registradas por mes."
         >
           <AnalyticsChart
             option={chartOption(
@@ -338,7 +329,9 @@ export default function SalesPage() {
             )}
           />
         </ChartPanel>
+      </div>
 
+      <div className="report-grid">
         <ChartPanel
           title="Ventas por hora"
           description="Distribución de ventas en las 24 horas."
@@ -352,17 +345,16 @@ export default function SalesPage() {
             )}
           />
         </ChartPanel>
-      </div>
 
-      <ChartPanel
-        title="Mapa de calor temporal"
-        description="Ventas acumuladas por día de la semana y hora."
-      >
-        <AnalyticsChart
-          option={heatmapOption}
-          height={380}
-        />
-      </ChartPanel>
+        <ChartPanel
+          title="Mapa de calor temporal"
+          description="Ventas acumuladas por día de la semana y hora."
+        >
+          <AnalyticsChart
+            option={heatmapOption}
+          />
+        </ChartPanel>
+      </div>
     </div>
   );
 }

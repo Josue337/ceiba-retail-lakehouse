@@ -8,10 +8,13 @@ import {
 } from "react";
 
 import {
+  QueryCache,
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
 
+import DashboardSession, { sessionQueryKey } from "./dashboard-session";
+import { DashboardApiError } from "@/lib/dashboard-api";
 import { defaultFilters } from "@/lib/dashboard-config";
 import type { SalesFilters } from "@/types/sales";
 
@@ -32,25 +35,34 @@ export function DashboardProvider({
     ...defaultFilters,
   });
 
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 30000,
-            retry: 1,
-            refetchOnWindowFocus: false,
-          },
+  const [queryClient] = useState(() => {
+    const client = new QueryClient({
+      queryCache: new QueryCache({
+        onError: (error, query) => {
+          if (query.queryKey[0] === "dashboard" &&
+              error instanceof DashboardApiError && error.status === 401) {
+            void client.invalidateQueries({ queryKey: sessionQueryKey });
+          }
         },
-      })
-  );
+      }),
+      defaultOptions: {
+        queries: {
+          staleTime: 30000,
+          retry: false,
+          refetchOnWindowFocus: false,
+          networkMode: "always",
+        },
+      },
+    });
+    return client;
+  });
 
   return (
     <QueryClientProvider client={queryClient}>
       <DashboardContext.Provider
         value={{ filters, setFilters }}
       >
-        {children}
+        <DashboardSession>{children}</DashboardSession>
       </DashboardContext.Provider>
     </QueryClientProvider>
   );

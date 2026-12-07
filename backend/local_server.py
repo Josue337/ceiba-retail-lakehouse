@@ -8,7 +8,6 @@ import psycopg
 
 from backend import sales
 from backend.handler import lambda_handler
-from backend.responses import json_response
 
 
 def connect_local_database():
@@ -33,21 +32,12 @@ class LocalHandler(BaseHTTPRequestHandler):
             keep_blank_values=True,
         )
 
-        if any(len(values) != 1 for values in parameters.values()):
-            response = json_response(
-                400,
-                {"error": "Duplicate query parameters"},
-            )
-        else:
-            event = {
-                "httpMethod": "GET",
-                "path": request.path,
-                "queryStringParameters": {
-                    key: values[0] for key, values in parameters.items()
-                },
-            }
-
-            response = lambda_handler(event, None)
+        event = {
+            "httpMethod": "GET",
+            "path": request.path,
+            "multiValueQueryStringParameters": parameters,
+        }
+        response = lambda_handler(event, None)
 
         body = response["body"].encode("utf-8")
 
