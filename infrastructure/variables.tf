@@ -95,7 +95,7 @@ variable "silver_release_versions" {
         contains([local.silver_legacy_revision, local.silver_bootstrap_revision], coalesce(var.silver_release_versions.revision, local.silver_legacy_revision)) ? (
           var.silver_release_versions.script_sha256 == null && var.silver_release_versions.zip_sha256 == null
           ) : (
-          var.silver_release_versions.revision == var.silver_candidate_revision &&
+          can(regex("^[0-9a-f]{40}$", var.silver_release_versions.revision)) &&
           alltrue([for sha in [var.silver_release_versions.script_sha256, var.silver_release_versions.zip_sha256] : can(regex("^[0-9a-f]{64}$", sha))])
         )
       ) &&
@@ -106,6 +106,27 @@ variable "silver_release_versions" {
     )
     error_message = "Silver activation requires operator roles and valid, non-null S3 VersionIds."
   }
+}
+
+variable "silver_retained_revisions" {
+  description = "Previous official Silver revisions whose code and approvals remain protected after a release switch."
+  type        = set(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition = (var.silver_operations_enabled || length(var.silver_retained_revisions) == 0) && alltrue([
+      for revision in var.silver_retained_revisions : can(regex("^[0-9a-f]{40}$", revision))
+    ])
+    error_message = "Retained Silver revisions require Silver operations and lowercase Git SHAs."
+  }
+}
+
+variable "release_only_prefixes" {
+  description = "Exact Silver and Gold revision prefixes verified and reserved exclusively for immutable release artifacts."
+  type        = set(string)
+  default     = []
+  nullable    = false
 }
 
 variable "phase2_glue_jobs" {

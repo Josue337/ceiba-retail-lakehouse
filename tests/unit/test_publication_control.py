@@ -180,9 +180,10 @@ def test_busy_execution(store, clock):
     assert second.claim()["status"] == "BUSY"
 
 
-def test_concurrent_claim_is_atomic(database, store, clock):
+@pytest.mark.parametrize("second_version", ["v1", "conflicting-version"])
+def test_concurrent_claim_is_atomic(database, store, clock, second_version):
     first = worker(store, clock)
-    second = worker(store, clock)
+    second = worker(store, clock, make_identity(version=second_version))
 
     database.before_write = second.claim
 
@@ -193,6 +194,9 @@ def test_concurrent_claim_is_atomic(database, store, clock):
 
     assert records["LOCK"]["owner_token"] == second.owner
     assert records[second.run_id]["owner_token"] == second.owner
+    assert first.read()[first.run_id] == (
+        records[second.run_id] if second_version == "v1" else None
+    )
     assert database.transactions == 1
 
 

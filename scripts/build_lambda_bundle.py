@@ -172,7 +172,7 @@ def matches_marker(expression, extra):
     return Marker(expression).evaluate({**MARKER_ENV, "extra": extra})
 
 
-def runtime_packages(lock):
+def runtime_packages(lock, requirements=ROOT_REQUIREMENTS):
     if lock["version"] != 1:
         raise BuildError(f"Unsupported uv.lock version: {lock['version']}")
     if MIN_PYTHON not in SpecifierSet(lock["requires-python"]):
@@ -190,9 +190,9 @@ def runtime_packages(lock):
     root = single_package("ceiba-retail-lakehouse")
     declared = {dep["name"]: dep.get("extra", []) for dep in root["dependencies"]}
     pending = []
-    for name, extras in ROOT_REQUIREMENTS.items():
+    for name, extras in requirements.items():
         if name not in declared or not set(extras).issubset(declared[name]):
-            raise BuildError(f"Backend dependency is not declared in the lock: {name}")
+            raise BuildError(f"Lambda dependency is not declared in the lock: {name}")
         pending.append((name, ""))
         pending.extend((name, extra) for extra in extras)
 
@@ -220,7 +220,7 @@ def runtime_packages(lock):
                 pending.append((edge["name"], ""))
                 pending.extend((edge["name"], opt) for opt in edge.get("extra", []))
 
-    if "psycopg-binary" not in selected:
+    if "psycopg" in requirements and "psycopg-binary" not in selected:
         raise BuildError("The psycopg binary implementation is required on Lambda")
     return [selected[name] for name in sorted(selected)]
 

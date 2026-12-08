@@ -184,6 +184,28 @@ procesado. Quedan pendientes la aprobación de la configuración operativa,
 la publicación de artefactos y D23.5.3.
 [Contrato y runbook de sustentación](docs/architecture/d23-5-2-september-workflow.md).
 
+## D23.5.3.A/B.1 — Preparación del relevo de septiembre
+
+Silver admite preproteger otra revisión y retener la anterior tras el
+cambio. Las dos Lambdas de septiembre usan concurrencia compartida y el
+ZIP lleva el SDK fijado. El plan real de preprotección propone ocho
+ampliaciones de políticas, sin altas, reemplazos ni bajas. La política S3
+equivalente ocupa 22.528 bytes con los sellos G1 y bloquea el despliegue
+completo al superar 20 KiB. La ampliación de guardas a
+prefijos de release reservados sigue pendiente de revisión.
+[Secuencia y controles](docs/architecture/d23-5-2-september-workflow.md#preparación-d2353ab1).
+
+## D23.5.3.A/B.2 — Protección por prefijo de release
+
+Se verificaron por metadatos S3 siete prefijos exclusivos de artefactos
+Silver y Gold. El candidato amplía solo a esos prefijos las denegaciones
+del publicador, escritura condicional y borrado de versiones. Conserva
+los sellos G1 y deja la política en 15.094 bytes, o 15.327 con dos sellos
+G2 sintéticos. El plan real de preprotección propone ocho actualizaciones
+sin reemplazos ni bajas. Quedan pendientes la autorización de apply, la
+publicación de código y cuarentena y los dos ARN independientes.
+[Alcance y procedimiento](docs/architecture/d23-5-2-september-workflow.md#protección-por-prefijo-d2353ab2).
+
 ## Pending decisions
 
 - AWS deployment region selected: us-east-2.

@@ -718,3 +718,67 @@ run "activate_third_release_with_scoped_events" {
     error_message = "Only Silver may use the third-attempt worker profile and the revision-scoped event path."
   }
 }
+
+run "preprotect_candidate_with_nonbootstrap_active_silver" {
+  command = plan
+
+  variables {
+    silver_gold_control_enabled = true
+    silver_operations_enabled   = true
+    silver_candidate_revision   = "cccccccccccccccccccccccccccccccccccccccc"
+    silver_release_versions = {
+      revision          = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      script_version_id = "reviewed-script-version"
+      zip_version_id    = "reviewed-library-version"
+      script_sha256     = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      zip_sha256        = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    }
+  }
+
+  assert {
+    condition = (
+      local.silver_active_revision == var.silver_release_versions.revision &&
+      local.silver_release_jobs.silver.artifact_approval.script_version_id == "reviewed-script-version" &&
+      local.silver_release_jobs.silver.artifact_approval.zip_sha256 == var.silver_release_versions.zip_sha256 &&
+      alltrue([for revision in [var.silver_release_versions.revision, var.silver_candidate_revision] :
+        contains(local.silver_operator_objects.approver.create, local.silver_approval[revision]) &&
+        contains(local.silver_operator_objects.publisher.create, local.silver_quarantine[revision]) &&
+        alltrue([for name in local.silver_release_filenames :
+          contains(local.silver_protected_artifacts, "artifacts/silver/${revision}/${name}") &&
+          contains(local.silver_operator_objects.invoker.version, "artifacts/silver/${revision}/${name}")
+        ])
+      ])
+    )
+    error_message = "Preprotection must preserve the active artifact versions and authorize both reviewed Silver revisions."
+  }
+}
+
+run "retain_previous_silver_after_activation" {
+  command = plan
+
+  variables {
+    silver_gold_control_enabled = true
+    silver_operations_enabled   = true
+    silver_candidate_revision   = "cccccccccccccccccccccccccccccccccccccccc"
+    silver_retained_revisions   = ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
+    silver_release_versions = {
+      revision          = "cccccccccccccccccccccccccccccccccccccccc"
+      script_version_id = "new-script-version"
+      zip_version_id    = "new-library-version"
+      script_sha256     = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      zip_sha256        = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    }
+  }
+
+  assert {
+    condition = (
+      local.silver_active_revision == var.silver_candidate_revision &&
+      length(local.silver_known_revisions) == 4 &&
+      alltrue([for name in local.silver_release_filenames :
+        contains(local.silver_protected_artifacts, "artifacts/silver/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/${name}")
+      ]) &&
+      local.silver_quarantine[one(var.silver_retained_revisions)] == "manifests/authorizations/silver-empty-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.json"
+    )
+    error_message = "Switching Silver must retain the previous committed release and quarantine binding."
+  }
+}

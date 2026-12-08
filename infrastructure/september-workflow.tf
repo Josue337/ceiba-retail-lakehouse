@@ -174,7 +174,7 @@ resource "aws_lambda_function" "september" {
   source_code_hash               = try(filebase64sha256(var.september_workflow.artifact_path), null)
   memory_size                    = each.key == "landing" ? 10240 : 1024
   timeout                        = each.key == "landing" ? 895 : 300
-  reserved_concurrent_executions = each.key == "landing" ? 1 : -1
+  reserved_concurrent_executions = -1
 
   environment {
     variables = each.key == "landing" ? {

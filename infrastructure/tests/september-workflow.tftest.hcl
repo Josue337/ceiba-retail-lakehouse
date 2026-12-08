@@ -112,6 +112,7 @@ run "enabled_standard_plan" {
       aws_sfn_state_machine.september[0].type == "STANDARD" &&
       !aws_sfn_state_machine.september[0].logging_configuration[0].include_execution_data &&
       toset(keys(aws_lambda_function.september)) == toset(["landing", "control"]) &&
+      alltrue([for function in aws_lambda_function.september : function.reserved_concurrent_executions == -1]) &&
       length(local.september_bronze_paths) == 7 &&
       length(local.september_landing_objects) == 8 &&
       local.silver_bronze_batch_ids == ["lote_01", "lote_02"] &&

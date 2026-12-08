@@ -44,7 +44,16 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "lakehouse" {
 }
 
 locals {
-  silver_input_paths = var.silver_protection == null ? [] : var.silver_protection.input_keys
+  silver_input_keys           = var.silver_protection == null ? [] : var.silver_protection.input_keys
+  gold_artifact_keys          = var.gold_protection == null ? [] : var.gold_protection.artifact_keys
+  configured_release_prefixes = toset([for key in concat(local.silver_input_keys, local.gold_artifact_keys) : "${dirname(key)}/"])
+  # Only the bucket's existing release-artifact denies expand; the operator grants stay on exact keys.
+  silver_input_paths = distinct([for key in local.silver_input_keys :
+    contains(var.release_only_prefixes, "${dirname(key)}/") ? "${dirname(key)}/*" : key
+  ])
+  gold_artifact_paths = distinct([for key in local.gold_artifact_keys :
+    contains(var.release_only_prefixes, "${dirname(key)}/") ? "${dirname(key)}/*" : key
+  ])
   silver_insert_only = concat(local.silver_input_paths, [
     "manifests/silver-input/*.json",
     "manifests/silver-approvals/*",
@@ -156,7 +165,7 @@ data "aws_iam_policy_document" "lakehouse" {
     for_each = var.gold_protection == null ? {} : {
       RequireGoldCreateOnly = {
         actions = ["s3:PutObject"]
-        paths = concat(var.gold_protection.artifact_keys, var.gold_protection.approval_keys, [
+        paths = concat(local.gold_artifact_paths, var.gold_protection.approval_keys, [
           "gold/runs/*/_published.json",
           "gold/runs/*/_physical_v1.json",
           "gold/runs/*/data/*",
@@ -167,7 +176,7 @@ data "aws_iam_policy_document" "lakehouse" {
       }
       RestrictGoldArtifactWriter = {
         actions  = ["s3:PutObject"]
-        paths    = var.gold_protection.artifact_keys
+        paths    = local.gold_artifact_paths
         operator = "ArnNotEquals"
         key      = "aws:PrincipalArn"
         value    = var.gold_protection.publisher_role_arn
@@ -210,7 +219,7 @@ data "aws_iam_policy_document" "lakehouse" {
       sid       = "ProtectGoldReferencesFromDeletion"
       effect    = "Deny"
       actions   = ["s3:DeleteObject", "s3:DeleteObjectVersion"]
-      resources = [for key in concat(statement.value.artifact_keys, statement.value.approval_keys, ["gold/runs/*", "artifacts/temp/gold/execution_id=*"]) : "${aws_s3_bucket.lakehouse.arn}/${key}"]
+      resources = [for key in concat(local.gold_artifact_paths, statement.value.approval_keys, ["gold/runs/*", "artifacts/temp/gold/execution_id=*"]) : "${aws_s3_bucket.lakehouse.arn}/${key}"]
       principals {
         type        = "*"
         identifiers = ["*"]
@@ -272,13 +281,21 @@ data "aws_iam_policy_document" "lakehouse" {
 
 resource "aws_s3_bucket_policy" "lakehouse" {
   bucket = aws_s3_bucket.lakehouse.id
-  policy = data.aws_iam_policy_document.lakehouse.json
+  policy = var.september_protection == null ? data.aws_iam_policy_document.lakehouse.json : local.compact_publication_policy
 
   depends_on = [
     aws_s3_bucket_public_access_block.lakehouse
   ]
 
   lifecycle {
+    precondition {
+      condition     = length(setsubtract(var.release_only_prefixes, local.configured_release_prefixes)) == 0
+      error_message = "A verified release-only prefix must contain configured Silver or Gold artifact keys."
+    }
+    precondition {
+      condition     = var.september_protection == null || local.compact_publication_policy_bytes <= 20 * 1024
+      error_message = "The September bucket policy is ${local.compact_publication_policy_bytes} bytes. S3 allows at most 20 KiB."
+    }
     precondition {
       condition = var.silver_protection == null ? true : length(toset([
         var.silver_protection.publisher_role_arn,

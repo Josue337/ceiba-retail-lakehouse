@@ -96,9 +96,11 @@ independiente.
 
    Bronze necesita el script y ZIP. Silver necesita el script, ZIP y
    `release.json`. Gold necesita script, ZIP, wheels ZIP y `release.json`.
-   Terraform empaqueta ambas Lambdas a partir del ZIP local y su SHA-256
-   revisado. Confirmar que el SDK Python 3.11 de Lambda soporta
-   `IfNoneMatch` en `PutObject` y verificar cuotas antes de activar.
+   Terraform publica ambas Lambdas a partir del ZIP local y su SHA-256
+   revisado. El ZIP incluye el SDK fijado en `uv.lock` y admite
+   `--wheelhouse` para reconstrucción sin red. Verificar `PutObject.IfNoneMatch`
+   y los dos handlers en Python 3.11 con el ZIP extraído y un intérprete
+   aislado. Ambas funciones usan el pool regional sin reserva dedicada.
 3. Conservar las variables operativas y preparar un archivo separado de
    activación. Configurar `september_workflow` con revisión común,
    `artifact_path`, `artifact_sha256`, los dos ARN de rol de distinto
@@ -321,3 +323,64 @@ El árbol quedó local sobre `ae2a660c69885fb758a40db6ad5aebf4ba989447`
 en `feat/d23-final-integration`, sin commit, merge ni push. Durante
 D23.5.2 no se realizaron operaciones remotas, no se accedió al lote 03
 original y no se modificaron el estado ni los tfvars operativos.
+
+## Preparación D23.5.3.A/B.1
+
+- `silver_candidate_revision` permite preparar el release nuevo con el
+  job activo y sus VersionId y SHA-256 actuales. Incluir la revisión
+  oficial anterior en `silver_retained_revisions` para seguir protegiendo
+  sus objetos y su cuarentena después de cambiar de release. Gold conserva
+  la revisión anterior con `gold_candidate_revision` al cambiar `gold_bundle`.
+- El plan real de preprotección Silver/Gold actualiza ocho políticas en
+  el sitio. Mantiene la API, OIDC, referencias de secretos, jobs y sellos
+  G1. Preprotección usa `september_workflow=null` y
+  `gold_monthly_aggregates_enabled=false`. El plan definitivo necesita
+  las versiones S3 verificadas y dos principales IAM independientes.
+- La política se compacta uniendo únicamente denegaciones con predicados
+  idénticos y quitando recursos ya cubiertos por el mismo predicado. El
+  JSON UTF-8 baja de 23.254 a 22.528 bytes con G1 y llega a 22.761 bytes
+  con dos sellos G2 sintéticos. Terraform bloquea el plan si supera
+  20 KiB. D23.5.3.A/B.2 verificó los prefijos y resolvió este límite con
+  la extensión explícita de las guardas de artefactos.
+- La serialización de Landing usa la reserva condicional, los leases y
+  `IfNoneMatch: *`. Glue conserva una ejecución concurrente por job.
+  Los controles de publicación rechazan un segundo propietario o una
+  identidad incompatible y verifican fencing antes de confirmar.
+- Josué ejecuta la preprotección y configura el futuro rol de operador
+  con confianza exclusiva en el principal de operación aprobado. El
+  aprobador independiente usa otro principal y asume el rol que publica
+  los cuatro gates create-only. Ninguno necesita asumir el rol del otro.
+  El rol de Step Functions invoca las Lambdas y los jobs acotados. La
+  política de bucket exige el principal aprobador para escribir los gates.
+- Publicar el código solo con autorización independiente y comprobar
+  los SHA-256 y VersionId devueltos. La cuarentena requiere otra decisión
+  Silver. El documento debe coincidir con `EMPTY_QUARANTINE`, incluyendo
+  `keys: []`. Si hay descartes pendientes, detener la aprobación. El
+  documento vacío no habilita ninguna exclusión ni autoriza una ejecución.
+
+## Protección por prefijo D23.5.3.A/B.2
+
+`release_only_prefixes` acepta prefijos exactos de revisión Silver y Gold
+que contienen artefactos incluidos en la configuración de protección.
+Incluir cada prefijo únicamente después de cotejar todas las versiones,
+marcadores de borrado y cargas multipart con el inventario permitido.
+Mantener temporales, eventos Spark, publicaciones, CURRENT y aprobaciones
+en sus rutas separadas. Reservar cada prefijo aprobado para código y
+metadatos inmutables de su revisión.
+
+El candidato incluye cuatro prefijos Silver y tres Gold. El listado S3
+encontró 18 versiones correspondientes a los archivos esperados y los
+dos prefijos candidatos vacíos. Las denegaciones adicionales exigen el
+publicador existente y `If-None-Match: *` para PUT y deniegan borrado de
+objetos y versiones de cualquier llave dentro de los siete prefijos.
+Los permisos de los publicadores siguen limitados a llaves concretas.
+Leer y verificar versiones anteriores, repuntar el job a un release
+previo y publicar aprobaciones en sus propias rutas conserva el alcance
+anterior.
+
+El JSON UTF-8 ocupa 15.094 bytes con G1 y 15.327 con los sellos G2
+sintéticos. El plan real de preprotección conserva los recursos activos
+y actualiza tres políticas Silver, cuatro Gold y una política de bucket.
+El plan definitivo requiere los recibos versionados y los dos principales
+IAM confirmados. Antes de aplicar, regenerar la preprotección con el
+estado vigente y obtener autorización para el plan revisado.

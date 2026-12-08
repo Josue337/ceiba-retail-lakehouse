@@ -31,6 +31,20 @@ variable "gold_protection" {
   default = null
 }
 
+variable "release_only_prefixes" {
+  description = "Exact revision directories verified to contain only immutable Silver or Gold release artifacts."
+  type        = set(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition = alltrue([for prefix in var.release_only_prefixes :
+      can(regex("^artifacts/(silver|gold)/[0-9a-f]{40}/$", prefix))
+    ])
+    error_message = "Use only exact artifacts/silver/<Git SHA>/ or artifacts/gold/<Git SHA>/ release prefixes."
+  }
+}
+
 variable "athena_sealed_paths" {
   description = "Exact, verified publication prefixes sealed before catalog registration."
   type        = set(string)

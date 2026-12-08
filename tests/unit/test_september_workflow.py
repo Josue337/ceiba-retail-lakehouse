@@ -9,6 +9,7 @@ import pytest
 from orchestration import control, landing
 from pipelines.ingestion.incremental_publication import Destination
 from pipelines.ingestion.incremental_source import (
+    IngestionError,
     canonical_json,
     digest,
     september_authorization,
@@ -152,6 +153,28 @@ def test_intake_rejects_before_landing(intake, problem):
             now=NOW,
         )
     assert table.history == [] and not s3.puts
+
+
+def test_concurrent_intake_publishes_once(intake):
+    s3, table, destination, approved = intake
+    request = {"authorization": put_gate(s3, "start", approved)}
+
+    def execute():
+        return landing.ingest(s3, table, destination, REV, RUN, request, now=NOW)
+
+    def win_first_claim(_item, _values):
+        table.before_put = None
+        execute()
+
+    table.before_put = win_first_claim
+    with pytest.raises(IngestionError, match="CLAIM_RACED"):
+        execute()
+
+    assert sum(s3.puts.values()) == 8
+    assert s3.puts[LANDING_KEY] == 1
+    assert sum(item["status"] == "PUBLISHED" for item in table.history) == 1
+    execute()
+    assert sum(s3.puts.values()) == 8
 
 
 @pytest.fixture

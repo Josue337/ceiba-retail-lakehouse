@@ -10,7 +10,8 @@ module "storage" {
   name_prefix = local.name_prefix
   account_id  = data.aws_caller_identity.current.account_id
 
-  athena_sealed_paths = var.athena_sealed_paths
+  athena_sealed_paths   = var.athena_sealed_paths
+  release_only_prefixes = var.release_only_prefixes
 
   september_protection = !local.september_enabled ? null : {
     gates       = values(local.september_gates)

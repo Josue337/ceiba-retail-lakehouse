@@ -11,13 +11,14 @@ locals {
   silver_active_root        = "artifacts/silver/${local.silver_active_revision}"
   silver_inventory_key      = "bronze/manifests/historical/d64dd604578f68270a2915bb394eb43659e8d2d89b2363e9b4a92306a1bf5ff5.json"
   silver_release_filenames  = ["ceiba_silver_job.py", "ceiba_silver_lib.zip", "release.json"]
+  silver_operator_revisions = distinct(concat([local.silver_release_revision], local.silver_recovery_active ? [local.silver_active_revision] : []))
   silver_operator_artifacts = [
-    for name in local.silver_release_filenames :
-    "artifacts/silver/${local.silver_release_revision}/${name}"
+    for entry in setproduct(local.silver_operator_revisions, local.silver_release_filenames) :
+    "artifacts/silver/${entry[0]}/${entry[1]}"
   ]
-  silver_known_revisions = distinct(compact([
+  silver_known_revisions = distinct(concat(compact([
     local.silver_legacy_revision, local.silver_bootstrap_revision, local.silver_active_revision, local.silver_release_revision,
-  ]))
+  ]), sort(tolist(var.silver_retained_revisions))))
   silver_protected_artifacts = concat(
     flatten([for revision in local.silver_known_revisions : [
       for name in local.silver_release_filenames : "artifacts/silver/${revision}/${name}"
@@ -37,9 +38,9 @@ locals {
     for revision, quarantine in local.silver_quarantine :
     revision => [local.silver_inventory_key, quarantine, local.silver_input_manifest]
   }
-  silver_operator_inputs = concat(
-    local.silver_operator_artifacts, local.silver_sources[local.silver_release_revision],
-  )
+  silver_operator_sources   = distinct(flatten([for revision in local.silver_operator_revisions : local.silver_sources[revision]]))
+  silver_operator_inputs    = concat(local.silver_operator_artifacts, local.silver_operator_sources)
+  silver_operator_approvals = [for revision in local.silver_operator_revisions : local.silver_approval[revision]]
 
   silver_iam_role_prefix = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${local.name_prefix}-silver"
   silver_operator_role_arns = {
@@ -77,16 +78,14 @@ locals {
       version = local.silver_operator_inputs
     }
     approver = {
-      create  = [local.silver_approval[local.silver_release_revision]]
-      current = [local.silver_approval[local.silver_release_revision]]
-      version = concat([local.silver_approval[local.silver_release_revision]], local.silver_sources[local.silver_release_revision])
+      create  = local.silver_operator_approvals
+      current = local.silver_operator_approvals
+      version = concat(local.silver_operator_approvals, local.silver_operator_sources)
     }
     invoker = {
       create  = []
       current = local.silver_operator_artifacts
-      version = concat(local.silver_operator_inputs, [
-        local.silver_approval[local.silver_release_revision], "${local.publication_runs.silver}/_published.json",
-      ])
+      version = concat(local.silver_operator_inputs, local.silver_operator_approvals, ["${local.publication_runs.silver}/_published.json"])
     }
   }
 }
