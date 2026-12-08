@@ -2,7 +2,10 @@
 
 import re
 
+from pipelines.bronze.incremental_manifest import validate_sha256
+
 REQUIRED_BATCHES = frozenset({"historical", "01", "02"})
+SEPTEMBER_BATCHES = REQUIRED_BATCHES | {"03"}
 
 
 def validate_reference(reference, fields, prefix):
@@ -41,23 +44,31 @@ def validate_silver_input(manifest):
     if not isinstance(manifest, dict):
         raise ValueError("Invalid Silver input manifest")
 
-    if set(manifest) != {
+    fields = {
         "schema_version",
         "stage",
         "sources",
         "quarantine_authorization",
-    }:
-        raise ValueError("Invalid Silver input fields")
-
-    if manifest["schema_version"] != "1.0.0":
+    }
+    version = manifest.get("schema_version")
+    if version == "1.0.0":
+        batches = REQUIRED_BATCHES
+    elif version == "2.0.0":
+        batches = SEPTEMBER_BATCHES
+        fields.add("september_approval_sha256")
+    else:
         raise ValueError("Unsupported manifest version")
+    if set(manifest) != fields:
+        raise ValueError("Invalid Silver input fields")
+    if version == "2.0.0":
+        validate_sha256(manifest["september_approval_sha256"])
 
     if manifest["stage"] != "silver-input":
         raise ValueError("Invalid manifest stage")
 
     sources = manifest["sources"]
 
-    if not isinstance(sources, dict) or set(sources) != REQUIRED_BATCHES:
+    if not isinstance(sources, dict) or set(sources) != batches:
         raise ValueError("Invalid Silver source batches")
 
     for reference in sources.values():
@@ -79,14 +90,14 @@ def validate_silver_input(manifest):
         for reference in sources.values()
     }
 
-    if len(references) != len(REQUIRED_BATCHES):
+    if len(references) != len(batches):
         raise ValueError("Repeated Bronze reference")
 
     historical = sources["historical"]["manifest_key"]
     if not historical.startswith("bronze/manifests/historical/"):
         raise ValueError("Invalid historical Bronze inventory key")
 
-    for batch in ("01", "02"):
+    for batch in sorted(batches - {"historical"}):
         key = sources[batch]["manifest_key"]
         if not re.fullmatch(
             rf"bronze/incremental/lote={batch}/runs/[0-9a-f]{{32}}/_published\.json",

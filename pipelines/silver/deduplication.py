@@ -14,7 +14,29 @@ from pipelines.silver.contracts import (
 from pipelines.silver.validation import validate_structure
 
 
-def deduplicate(df, table):
+def close_historical_schedules(prepared, keys):
+    """An explicit end date may close an otherwise identical open schedule."""
+    clocks = ("hora_apertura", "hora_cierre", "es_24h")
+    closures = prepared.filter(
+        (F.col("_lote") == "03") & F.col("vigente_hasta").isNotNull()
+    ).select(*keys, *clocks)
+    historical = prepared.filter(
+        (F.col("_lote") == "historical") & F.col("vigente_hasta").isNull()
+    )
+    condition = F.lit(True)
+    for name in (*keys, *clocks):
+        condition &= F.col(f"old.{name}").eqNullSafe(F.col(f"new.{name}"))
+    left = historical.alias("old")
+    right = closures.alias("new")
+    superseded = left.join(right, condition, "left_semi")
+    remaining_open = left.join(right, condition, "left_anti")
+    other_rows = prepared.filter(
+        (F.col("_lote") != "historical") | F.col("vigente_hasta").isNotNull()
+    )
+    return other_rows.unionByName(remaining_open), superseded
+
+
+def deduplicate(df, table, *, september_masters=False):
     """Return clean rows, conflicts, duplicates and superseded rows."""
     if table in CHILD_TABLES:
         raise ValueError("Invoice children require parent-aware processing")
@@ -36,6 +58,14 @@ def deduplicate(df, table):
     )
 
     partition = Window.partitionBy(*keys)
+    priority_map = F.create_map(
+        *[
+            expression
+            for batch, priority in BRONZE_BATCH_PRIORITY.items()
+            for expression in (F.lit(batch), F.lit(priority))
+        ]
+    )
+    batch_priority = F.element_at(priority_map, F.col("_lote"))
 
     if version:
         prepared = prepared.withColumn(
@@ -46,6 +76,14 @@ def deduplicate(df, table):
         superseded = prepared.filter(F.col(version) < F.col("_silver_latest"))
 
         candidates = prepared.filter(F.col(version) == F.col("_silver_latest"))
+    elif september_masters and table == "caja":
+        prepared = prepared.withColumn(
+            "_silver_latest", F.max(batch_priority).over(partition)
+        )
+        candidates = prepared.filter(batch_priority == F.col("_silver_latest"))
+        superseded = prepared.filter(batch_priority < F.col("_silver_latest"))
+    elif september_masters and table == "horario_tienda":
+        candidates, superseded = close_historical_schedules(prepared, keys)
     else:
         candidates = prepared
         superseded = prepared.limit(0)
@@ -67,19 +105,6 @@ def deduplicate(df, table):
         conflict_keys,
         keys,
         "left_anti",
-    )
-
-    priority_map = F.create_map(
-        *[
-            expression
-            for batch, priority in BRONZE_BATCH_PRIORITY.items()
-            for expression in (F.lit(batch), F.lit(priority))
-        ]
-    )
-
-    batch_priority = F.element_at(
-        priority_map,
-        F.col("_lote"),
     )
 
     order = partition.orderBy(

@@ -14,6 +14,7 @@ FILES = (
     "pipelines/bronze/historical_schema.json",
     "pipelines/bronze/lote_01.py",
     "pipelines/bronze/lote_02.py",
+    "pipelines/bronze/lote_03.py",
     "pipelines/bronze/incremental_manifest.py",
     "pipelines/bronze/incremental_reader.py",
     "pipelines/bronze/incremental_transform.py",
@@ -23,7 +24,9 @@ FILES = (
     "pipelines/bronze/incremental_job.py",
     "pipelines/ingestion/__init__.py",
     "pipelines/ingestion/incremental_source.py",
+    "pipelines/ingestion/september_contract.py",
     "pipelines/ingestion/schemas/incremental_landing_contract.json",
+    "pipelines/ingestion/schemas/september_landing_contract.json",
 )
 
 ENTRY = (

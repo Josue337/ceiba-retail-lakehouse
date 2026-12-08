@@ -21,7 +21,9 @@ from pipelines.ingestion.incremental_source import (
     IngestionError,
     canonical_json,
     digest,
+    verify_september_authorization,
 )
+from pipelines.ingestion.september_contract import SEPTEMBER, SEPTEMBER_VERSION
 from pipelines.ingestion.upload_landing import checksum_base64
 
 LEASE_SECONDS = 120
@@ -308,11 +310,21 @@ class LandingObjects:
         raise IngestionError("S3_RETRY_EXHAUSTED")
 
 
-def manifest_bytes(batch: Batch, ingested_at: str, references: list[dict]) -> bytes:
+def manifest_bytes(
+    batch: Batch, ingested_at: str, references: list[dict], *, approval_sha256=None
+) -> bytes:
+    september_fields = {}
+    if batch.batch_id == SEPTEMBER:
+        verify_september_authorization(batch.identity(), approval_sha256)
+        september_fields = {
+            "schema_version": SEPTEMBER_VERSION,
+            "authorization_sha256": approval_sha256,
+        }
     return canonical_json(
         {
             **batch.report(),
             "schema_version": "1.0.0",
+            **september_fields,
             "stage": "landing",
             "status": "PUBLISHED",
             "ingested_at": ingested_at,
@@ -343,7 +355,11 @@ def failure_status(error: Exception) -> tuple[str, str]:
     raise TypeError("Unsupported failure category")
 
 
-def publish(batch: Batch, destination: Destination, s3, table) -> dict:
+def publish(
+    batch: Batch, destination: Destination, s3, table, *, approval_sha256=None
+) -> dict:
+    if batch.batch_id == SEPTEMBER:
+        verify_september_authorization(batch.identity(), approval_sha256)
     objects = LandingObjects(s3, destination)
     objects.verify_versioning()
     control = BatchControl(table, batch, destination)
@@ -374,7 +390,9 @@ def publish(batch: Batch, destination: Destination, s3, table) -> dict:
                 {**source.metadata(), "s3_key": key, "version_id": version}
             )
 
-        body = manifest_bytes(batch, item["ingested_at"], references)
+        body = manifest_bytes(
+            batch, item["ingested_at"], references, approval_sha256=approval_sha256
+        )
         key = f"artifacts/manifests/incremental/lote={batch.number}/_published.json"
         sha256 = digest(body)
         if already_published and (

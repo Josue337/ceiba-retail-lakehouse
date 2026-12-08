@@ -10,6 +10,16 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
+from pipelines.ingestion.september_contract import (
+    MAX_SOURCE_BYTES,
+    SEPTEMBER,
+    SEPTEMBER_CONTRACT,
+    SEPTEMBER_VERSION,
+    convert_rows,
+    regional_rows,
+    validate_profile,
+)
+
 BATCHES = ("lote_01", "lote_02")
 CONTRACT = Path(__file__).with_name("schemas") / "incremental_landing_contract.json"
 BRONZE_SCHEMA = Path(__file__).parents[1] / "bronze" / "historical_schema.json"
@@ -41,12 +51,13 @@ class Source:
     sha256: str
     records: int
     nested_records: dict[str, int]
+    encoding: str = "UTF-8"
 
     def metadata(self) -> dict:
         metadata = {
             "name": self.name,
             "format": self.format,
-            "encoding": "UTF-8",
+            "encoding": self.encoding,
             "size_bytes": len(self.content),
             "records": self.records,
             "sha256": self.sha256,
@@ -64,13 +75,14 @@ class Batch:
     contract_version: str
     contract_sha256: str
     files: tuple[Source, ...]
+    regional_profile: dict | None = None
 
     @property
     def number(self) -> str:
         return self.batch_id.removeprefix("lote_")
 
     def identity(self) -> dict:
-        return {
+        identity = {
             "batch_id": self.batch_id,
             "source_period": self.source_period,
             "contract_version": self.contract_version,
@@ -80,6 +92,9 @@ class Batch:
                 for source in sorted(self.files, key=lambda source: source.name)
             ],
         }
+        if self.regional_profile is not None:
+            identity["regional_profile"] = self.regional_profile
+        return identity
 
     @property
     def sha256(self) -> str:
@@ -97,10 +112,11 @@ class Batch:
         }
 
 
-def open_batch(root: Path, batch_id: str) -> int:
+def open_batch(root: Path, batch_id: str, *, allow_september=False) -> int:
     """Open directory descriptors without following symlinks in any component."""
     path = root.absolute() / "lotes" / batch_id
-    if any(part.lower() in {"..", "lote_03"} for part in path.parts):
+    allowed_path = path.parts if not allow_september else path.parts[:-1]
+    if any(part.lower() in {"..", SEPTEMBER} for part in allowed_path):
         raise IngestionError("UNAUTHORIZED_PATH")
 
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -116,13 +132,17 @@ def open_batch(root: Path, batch_id: str) -> int:
         raise IngestionError("INVALID_BATCH_DIRECTORY") from None
 
 
-def read_source(directory: int, name: str, size: int) -> bytes:
+def read_source(directory: int, name: str, size: int | None) -> bytes:
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     try:
         with os.fdopen(os.open(name, flags, dir_fd=directory), "rb") as stream:
             before = os.fstat(stream.fileno())
             if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
                 raise IngestionError("INVALID_FILE_TYPE", name)
+            if size is None:
+                size = before.st_size
+                if not 0 < size <= MAX_SOURCE_BYTES:
+                    raise IngestionError("INVALID_SOURCE_SIZE", name)
             if before.st_size != size:
                 raise IngestionError("SIZE_MISMATCH", name)
             content = stream.read(size + 1)
@@ -289,4 +309,79 @@ def inspect_batch(root: Path, batch_id: str) -> Batch:
         contract["version"],
         digest(canonical_json(effective_contract)),
         sources,
+    )
+
+
+def september_effective_contract(schema):
+    tables = {spec["table"] for spec in SEPTEMBER_CONTRACT["files"].values()}
+    return {
+        "landing": SEPTEMBER_CONTRACT,
+        "source_schema": {table: schema[table] for table in tables},
+    }
+
+
+def september_authorization(identity):
+    return {
+        "stage": "landing-batch-authorization",
+        "schema_version": "1.0.0",
+        **identity,
+    }
+
+
+def verify_september_authorization(identity, approved_sha256):
+    if (
+        not isinstance(approved_sha256, str)
+        or digest(canonical_json(september_authorization(identity))) != approved_sha256
+    ):
+        raise IngestionError("SEPTEMBER_AUTHORIZATION_MISMATCH")
+
+
+def capture_september(root, profile, *, enabled=False):
+    """Capture candidate metadata; this operation has no publication authority."""
+    if not enabled:
+        raise IngestionError("SEPTEMBER_DISABLED")
+    validate_profile(profile)
+    schema = json.loads(BRONZE_SCHEMA.read_bytes())
+    contract = september_effective_contract(schema)
+    expected = SEPTEMBER_CONTRACT["files"]
+    directory = open_batch(root, SEPTEMBER, allow_september=True)
+    sources = []
+    try:
+        if set(os.listdir(directory)) != expected.keys():
+            raise IngestionError("UNEXPECTED_FILE_SET")
+        for name in sorted(expected):
+            content = read_source(directory, name, None)
+            spec = expected[name]
+            try:
+                rows = regional_rows(content, name, profile)
+                count = sum(
+                    1
+                    for _ in convert_rows(
+                        rows, spec, schema[spec["table"]]["fields"], profile
+                    )
+                )
+            except ValueError as error:
+                raise IngestionError(str(error), name) from None
+            sources.append(
+                Source(
+                    name,
+                    "csv",
+                    content,
+                    digest(content),
+                    count,
+                    {},
+                    profile["encoding"],
+                )
+            )
+        if set(os.listdir(directory)) != expected.keys():
+            raise IngestionError("UNEXPECTED_FILE_SET")
+    finally:
+        os.close(directory)
+    return Batch(
+        SEPTEMBER,
+        SEPTEMBER_CONTRACT["source_period"],
+        SEPTEMBER_VERSION,
+        digest(canonical_json(contract)),
+        tuple(sources),
+        profile,
     )

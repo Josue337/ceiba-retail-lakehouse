@@ -10,7 +10,7 @@ from tarfile import open as open_tar
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from build_bronze_incremental_glue_bundle import ROOT
-from build_silver_release import git
+from build_silver_release import SEPTEMBER_FILES, git
 
 WHEEL_TAGS = {
     "psycopg": "py3-none-any.whl",
@@ -63,6 +63,7 @@ def build(revision, wheelhouse, destination):
             add(archive, name, data, ZIP_STORED)
 
     library = root / "ceiba_gold_lib.zip"
+    september_parser = git("ls-tree", "--name-only", revision, "--", SEPTEMBER_FILES[0])
     payload = git(
         "archive",
         "--format=tar",
@@ -75,6 +76,7 @@ def build(revision, wheelhouse, destination):
         "pipelines/ingestion/__init__.py",
         "pipelines/ingestion/incremental_source.py",
         "pipelines/ingestion/schemas",
+        *september_parser.decode("ascii").splitlines(),
     )
     with open_tar(fileobj=BytesIO(payload)) as tar, ZipFile(library, "w") as archive:
         for entry in sorted(tar, key=lambda item: item.name):

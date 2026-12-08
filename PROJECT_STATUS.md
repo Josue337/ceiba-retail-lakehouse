@@ -111,6 +111,18 @@ been verified and remains pending.
 [Evidencia sanitizada](docs/evidence/d23-4-2-api-activation.json) ·
 [Activación y recuperación](docs/architecture/d23-4-1-vercel-oidc.md).
 
+## D23.5.1 — Compatibilidad local del lote 03
+
+El contrato regional versionado incorpora siete fuentes en Landing y Bronze.
+Silver admite una entrada aprobada con histórico y lotes 01 a 03 y conserva
+17 tablas. Gold conserva el modelo dimensional de 12 tablas e interpreta
+los timestamps de septiembre desde UTC.
+
+La habilitación de septiembre queda pendiente de la sustentación y de la
+confirmación del perfil regional y la semántica de `VR_BRUTO`. La revisión
+local presenta los contratos y los permisos e interfaces para la intervención
+posterior de IAM y Step Functions. [Contrato y procedimiento](docs/architecture/d23-5-1-september-batch.md).
+
 ## Pending decisions
 
 - AWS deployment region selected: us-east-2.

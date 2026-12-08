@@ -6,7 +6,7 @@ from pipelines.silver.materialization import verify_staging
 from pipelines.silver.validation import normalize_ingestion
 
 
-def read_parquet_table(spark, paths, table, expected_rows):
+def read_parquet_table(spark, paths, table, expected_rows, *, allow_empty=False):
     if not paths or len(paths) != len(set(paths)):
         raise ValueError("Invalid Parquet input paths")
 
@@ -15,7 +15,7 @@ def read_parquet_table(spark, paths, table, expected_rows):
     ):
         raise ValueError("Invalid Parquet input path")
 
-    if type(expected_rows) is not int or expected_rows <= 0:
+    if type(expected_rows) is not int or expected_rows < (0 if allow_empty else 1):
         raise ValueError("Invalid expected row count")
 
     if spark.conf.get("spark.sql.session.timeZone") != "UTC":
@@ -69,6 +69,7 @@ def read_materialized_batch(
             paths,
             table,
             report["rows"],
+            allow_empty=materialization["batch_id"] == "lote_03",
         )
 
     verify_staging(s3, bucket, owner, materialization)

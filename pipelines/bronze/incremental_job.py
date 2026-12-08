@@ -12,6 +12,8 @@ from pipelines.bronze.incremental_manifest import (
     batch_number,
     expected_bronze_counts,
     load_contract,
+    load_september_contract,
+    validate_sha256,
     validate_version_id,
 )
 from pipelines.bronze.incremental_reader import (
@@ -29,6 +31,7 @@ from pipelines.ingestion.incremental_source import (
     canonical_json,
     digest,
 )
+from pipelines.ingestion.september_contract import SEPTEMBER, SEPTEMBER_VERSION
 
 
 def parse_args(argv=None):
@@ -39,11 +42,12 @@ def parse_args(argv=None):
     parser.add_argument(
         "--batch-id",
         required=True,
-        choices=["lote_01", "lote_02"],
+        choices=["lote_01", "lote_02", SEPTEMBER],
     )
     parser.add_argument("--manifest-key", required=True)
     parser.add_argument("--manifest-version-id", required=True)
     parser.add_argument("--manifest-sha256", required=True)
+    parser.add_argument("--september-approval-sha256")
     parser.add_argument("--control-table", required=True)
     parser.add_argument("--etl-control-table", required=True)
 
@@ -51,6 +55,13 @@ def parse_args(argv=None):
 
     if args.control_table == args.etl_control_table:
         parser.error("Landing and ETL control tables must be different")
+    if args.batch_id == SEPTEMBER:
+        try:
+            validate_sha256(args.september_approval_sha256)
+        except ValueError:
+            parser.error("September requires an authorized SHA-256")
+    elif args.september_approval_sha256 is not None:
+        parser.error("Unexpected September approval")
 
     return args
 
@@ -111,11 +122,13 @@ def verify_published(s3, reference, owner, item, expected):
         raise ValueError("Noncanonical Bronze manifest")
 
     execution_id = manifest.get("execution_id")
+    september = reference.batch_id == SEPTEMBER
 
     prefix = output_prefix(
         reference.batch_id,
         execution_id,
         "cliente",
+        allow_september=september,
     )
 
     expected_key = prefix.removesuffix("fuente=cliente/") + "_published.json"
@@ -124,7 +137,11 @@ def verify_published(s3, reference, owner, item, expected):
         raise ValueError("Unexpected Bronze manifest key")
 
     if (
-        manifest.get("schema_version") != "1.0.0"
+        manifest.get("schema_version") != (SEPTEMBER_VERSION if september else "1.0.0")
+        or (
+            september
+            and manifest.get("authorization_sha256") != reference.approval_sha256
+        )
         or manifest.get("landing_manifest_key") != reference.manifest_key
         or manifest.get("landing_manifest_version_id") != reference.manifest_version_id
         or manifest["batch_id"] != reference.batch_id
@@ -154,6 +171,7 @@ def verify_published(s3, reference, owner, item, expected):
             reference.batch_id,
             execution_id,
             report["table"],
+            allow_september=september,
         )
 
         if uri != base + prefix:
@@ -189,7 +207,12 @@ def run(spark, s3, landing_table, etl_table, reference):
 
     owner = landing["destination_owner"]
 
-    contract, _ = load_contract()
+    september = reference.batch_id == SEPTEMBER
+    contract, _ = (
+        load_september_contract()
+        if reference.batch_id == SEPTEMBER
+        else load_contract()
+    )
     expected = expected_bronze_counts(manifest, contract)
 
     versioning = s3.get_bucket_versioning(
@@ -224,7 +247,12 @@ def run(spark, s3, landing_table, etl_table, reference):
 
         renew()
 
-        tables = transform_verified_batch(spark, verified, sources)
+        if september:
+            tables = transform_verified_batch(
+                spark, verified, sources, approval_sha256=reference.approval_sha256
+            )
+        else:
+            tables = transform_verified_batch(spark, verified, sources)
 
         reports = write_batch(
             spark,
@@ -245,7 +273,7 @@ def run(spark, s3, landing_table, etl_table, reference):
 
         renew()
 
-        number = batch_number(reference.batch_id)
+        number = batch_number(reference.batch_id, allow_september=september)
 
         key = f"bronze/incremental/lote={number}/runs/{control.owner}/_published.json"
 
@@ -263,6 +291,9 @@ def run(spark, s3, landing_table, etl_table, reference):
             "tables": reports,
             "total_rows": sum(counts.values()),
         }
+        if september:
+            publication["schema_version"] = SEPTEMBER_VERSION
+            publication["authorization_sha256"] = reference.approval_sha256
 
         metadata = publish_manifest(
             s3,
@@ -306,6 +337,7 @@ def main():
         manifest_key=args.manifest_key,
         manifest_version_id=args.manifest_version_id,
         manifest_sha256=args.manifest_sha256,
+        approval_sha256=args.september_approval_sha256,
     )
 
     s3 = boto3.client("s3", region_name="us-east-2")

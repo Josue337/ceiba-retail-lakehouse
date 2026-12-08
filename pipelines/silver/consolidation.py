@@ -1,13 +1,11 @@
 """Consolidate historical and incremental Bronze candidates."""
 
-from pyspark.sql import functions as F
-
 from pipelines.silver.child_deduplication import (
     deduplicate_children_by_batch,
 )
 from pipelines.silver.contracts import (
     CONTRACTS,
-    INCREMENTAL_TABLES,
+    INCREMENTAL_TABLES_BY_BATCH,
 )
 from pipelines.silver.deduplication import deduplicate
 from pipelines.silver.family_quality import (
@@ -33,31 +31,24 @@ def validate_sources(tables, expected, label):
         raise ValueError(f"Incomplete or unexpected sources: {label}")
 
 
-def normalize_batch(df, table, batch):
-    df = normalize_ingestion(df, table)
-
-    if df.filter(F.col("_lote") != batch).limit(1).count():
-        raise ValueError(f"Unexpected batch provenance: {table}")
-
-    return df
-
-
-def consolidate_operational(historical, lote_01, lote_02):
+def consolidate_operational(historical, lote_01, lote_02, *, lote_03=None):
     validate_sources(historical, CONTRACTS, "historical")
-    validate_sources(lote_01, INCREMENTAL_TABLES, "01")
-    validate_sources(lote_02, INCREMENTAL_TABLES, "02")
+    batches = {"01": lote_01, "02": lote_02}
+    if lote_03 is not None:
+        batches["03"] = lote_03
+    for batch, sources in batches.items():
+        validate_sources(sources, INCREMENTAL_TABLES_BY_BATCH[batch], batch)
 
     combined = {}
 
     for table in sorted(CONTRACTS):
-        df = normalize_batch(historical[table], table, "historical")
+        df = normalize_ingestion(historical[table], table, source_batch="historical")
 
-        if table in INCREMENTAL_TABLES:
-            for batch, sources in (
-                ("01", lote_01),
-                ("02", lote_02),
-            ):
-                incremental = normalize_batch(sources[table], table, batch)
+        for batch, sources in batches.items():
+            if table in sources:
+                incremental = normalize_ingestion(
+                    sources[table], table, source_batch=batch
+                )
 
                 df = df.unionByName(incremental)
 
@@ -66,14 +57,19 @@ def consolidate_operational(historical, lote_01, lote_02):
     return combined
 
 
-def analyze_consolidated(combined, *, retain_family_frame=None):
+def analyze_consolidated(
+    combined, *, september_masters=False, retain_family_frame=None
+):
     validate_sources(combined, CONTRACTS, "consolidated")
 
     clean = {}
     audit = {}
 
-    for table in sorted(set(CONTRACTS) - FAMILY_TABLES):
-        result = deduplicate(combined[table], table)
+    masters = set(CONTRACTS) - FAMILY_TABLES - {"tienda"}
+    for table in ("tienda", *sorted(masters)):
+        result = deduplicate(
+            combined[table], table, september_masters=september_masters
+        )
 
         clean[table] = result["clean"]
 
@@ -138,13 +134,20 @@ def analyze_consolidated(combined, *, retain_family_frame=None):
     }
 
 
-def consolidate(historical, lote_01, lote_02, catalogs, *, retain_family_frame=None):
+def consolidate(
+    historical, lote_01, lote_02, catalogs, *, lote_03=None, retain_family_frame=None
+):
     validate_sources(catalogs, CATALOG_TABLES, "catalogs")
 
-    combined = consolidate_operational(historical, lote_01, lote_02)
+    combined = consolidate_operational(historical, lote_01, lote_02, lote_03=lote_03)
 
-    result = analyze_consolidated(combined, retain_family_frame=retain_family_frame)
+    result = analyze_consolidated(
+        combined,
+        september_masters=lote_03 is not None,
+        retain_family_frame=retain_family_frame,
+    )
 
     result["catalogs_pending_normalization"] = catalogs
+    result["september_included"] = lote_03 is not None
 
     return result

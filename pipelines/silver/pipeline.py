@@ -1,5 +1,6 @@
 """Coordinate Silver candidate preparation and diagnostics."""
 
+from pipelines.bronze.incremental_manifest import validate_sha256
 from pipelines.silver.catalogs import normalize_catalogs
 from pipelines.silver.consolidation import consolidate
 from pipelines.silver.cross_batch import (
@@ -17,12 +18,15 @@ from pipelines.silver.parquet_reader import (
 )
 
 
-def prepare_candidates(historical, lote_01, lote_02, *, retain_family_frame=None):
+def prepare_candidates(
+    historical, lote_01, lote_02, *, lote_03=None, retain_family_frame=None
+):
     result = consolidate(
         historical["operational"],
         lote_01,
         lote_02,
         historical["catalogs"],
+        lote_03=lote_03,
         retain_family_frame=retain_family_frame,
     )
 
@@ -56,6 +60,7 @@ def prepare_from_bronze(
     historical_inventory,
     *,
     expected_references=None,
+    september_approval_sha256=None,
     execution_id=None,
     retain_family_frame=None,
 ):
@@ -65,8 +70,14 @@ def prepare_from_bronze(
     if spark.conf.get("spark.sql.ansi.enabled") != "true":
         raise ValueError("Spark ANSI mode is required")
 
+    numbers = ("01", "02")
+    if september_approval_sha256 is not None:
+        validate_sha256(september_approval_sha256)
+        numbers += ("03",)
+        if expected_references is None:
+            raise ValueError("September requires exact Bronze references")
     if expected_references is not None:
-        if set(expected_references) != {"01", "02"}:
+        if set(expected_references) != set(numbers):
             raise ValueError("Incomplete incremental Bronze references")
 
         if execution_id is None:
@@ -77,16 +88,17 @@ def prepare_from_bronze(
     batches = {}
     materializations = {}
 
-    for batch_id in ("lote_01", "lote_02"):
+    for number in numbers:
+        batch_id = f"lote_{number}"
         options = {}
 
         if expected_references is not None:
-            number = batch_id.removeprefix("lote_")
-
             options = {
                 "execution_id": execution_id,
                 "expected_reference": expected_references[number],
             }
+        if number == "03":
+            options["september_approval_sha256"] = september_approval_sha256
 
         staged = materialize_batch(
             s3,
@@ -111,6 +123,7 @@ def prepare_from_bronze(
         historical,
         batches["lote_01"],
         batches["lote_02"],
+        lote_03=batches.get("lote_03"),
         retain_family_frame=retain_family_frame,
     )
 

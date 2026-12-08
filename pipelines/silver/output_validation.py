@@ -9,6 +9,7 @@ from pipelines.silver.contracts import (
     business_key,
 )
 from pipelines.silver.publication import validate_family_candidates
+from pipelines.silver.september_quality import validate_september_outputs
 from pipelines.silver.validation import normalize_ingestion
 
 
@@ -72,6 +73,9 @@ def validate_operational_outputs(silver):
 
     if set(catalogs) != CATALOG_TABLES:
         raise ValueError("Incomplete Silver catalogs")
+
+    if silver.get("september_included"):
+        validate_september_outputs(validated, catalogs)
 
     return {
         "operational": validated,

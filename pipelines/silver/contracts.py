@@ -3,6 +3,8 @@
 import json
 from importlib.resources import files
 
+from pipelines.ingestion.september_contract import SEPTEMBER, SEPTEMBER_TABLES
+
 VERSION = "1.0.0"
 
 BUSINESS_TIMEZONE = "America/Bogota"
@@ -19,6 +21,7 @@ BRONZE_BATCH_PRIORITY = {
     "historical": 0,
     "01": 1,
     "02": 2,
+    "03": 3,
 }
 
 
@@ -30,6 +33,11 @@ INCREMENTAL_TABLES = frozenset(
         "pago_factura",
     }
 )
+INCREMENTAL_TABLES_BY_BATCH = {
+    "01": INCREMENTAL_TABLES,
+    "02": INCREMENTAL_TABLES,
+    "03": SEPTEMBER_TABLES,
+}
 
 CONTRACTS = json.loads(
     files("pipelines.bronze")
@@ -75,9 +83,9 @@ def validate_table(table):
         raise ValueError(f"Unsupported Silver table: {table}")
 
 
-def validate_batch(batch):
+def validate_batch(batch, *, allow_september=False):
     """Restrict processing to authorized batches."""
-    if batch not in ALLOWED_BATCHES:
+    if batch not in ALLOWED_BATCHES and not (allow_september and batch == SEPTEMBER):
         raise ValueError("Unsupported Silver batch")
 
 

@@ -23,7 +23,9 @@ class BronzeControl:
     """Coordinate incremental Bronze batch executions."""
 
     def __init__(self, table, reference, batch_sha256, destination_owner):
-        batch_number(reference.batch_id)
+        self.number = batch_number(
+            reference.batch_id, allow_september=reference.approval_sha256 is not None
+        )
         validate_sha256(batch_sha256)
 
         self.table = table
@@ -165,9 +167,8 @@ class BronzeControl:
         validate_sha256(manifest["manifest_sha256"])
         validate_version_id(manifest["manifest_version_id"])
 
-        number = batch_number(self.key["batch_id"])
         expected_key = (
-            f"bronze/incremental/lote={number}/runs/{self.owner}/_published.json"
+            f"bronze/incremental/lote={self.number}/runs/{self.owner}/_published.json"
         )
 
         if manifest["manifest_key"] != expected_key:

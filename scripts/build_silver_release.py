@@ -10,6 +10,11 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from build_bronze_incremental_glue_bundle import ROOT, sha256
 
+SEPTEMBER_FILES = (
+    "pipelines/ingestion/september_contract.py",
+    "pipelines/ingestion/schemas/september_landing_contract.json",
+)
+
 
 def git(*args):
     return subprocess.check_output(("git", "-C", str(ROOT), *args))
@@ -26,6 +31,7 @@ def build(revision, destination):
     root.mkdir(parents=True, exist_ok=False)
 
     library = root / "ceiba_silver_lib.zip"
+    september_files = git("ls-tree", "--name-only", revision, "--", *SEPTEMBER_FILES)
     archive = git(
         "archive",
         "--format=tar",
@@ -38,6 +44,7 @@ def build(revision, destination):
         "pipelines/ingestion/incremental_source.py",
         "pipelines/ingestion/schemas/landing_contract.json",
         "pipelines/ingestion/schemas/incremental_landing_contract.json",
+        *september_files.decode("ascii").splitlines(),
     )
     with open_tar(fileobj=BytesIO(archive)) as source, ZipFile(library, "w") as package:
         for member in sorted(source, key=lambda member: member.name):

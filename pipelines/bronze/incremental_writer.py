@@ -3,6 +3,7 @@
 import re
 
 from pipelines.bronze.incremental_manifest import batch_number
+from pipelines.ingestion.september_contract import SEPTEMBER, SEPTEMBER_TABLES
 
 EXPECTED_TABLES = frozenset(
     {
@@ -14,11 +15,11 @@ EXPECTED_TABLES = frozenset(
 )
 
 
-def output_prefix(batch_id, owner_token, table):
+def output_prefix(batch_id, owner_token, table, *, allow_september=False):
     """Build an isolated output prefix for one execution."""
-    number = batch_number(batch_id)
+    number = batch_number(batch_id, allow_september=allow_september)
 
-    if table not in EXPECTED_TABLES:
+    if table not in batch_tables(batch_id):
         raise ValueError("Unexpected Bronze table")
 
     if not isinstance(owner_token, str) or not re.fullmatch(
@@ -27,6 +28,10 @@ def output_prefix(batch_id, owner_token, table):
         raise ValueError("Invalid execution identifier")
 
     return f"bronze/incremental/lote={number}/runs/{owner_token}/fuente={table}/"
+
+
+def batch_tables(batch_id):
+    return SEPTEMBER_TABLES if batch_id == SEPTEMBER else EXPECTED_TABLES
 
 
 def parquet_inventory(s3, bucket, owner, prefix):
@@ -97,7 +102,7 @@ def write_table(
     expected_count,
 ):
     """Write one table and reconcile its physical output."""
-    prefix = output_prefix(batch_id, owner_token, table)
+    prefix = output_prefix(batch_id, owner_token, table, allow_september=True)
     uri = f"s3://{bucket}/{prefix}"
 
     existing = s3.list_objects_v2(
@@ -168,18 +173,19 @@ def write_batch(
     expected_counts,
     before_table,
 ):
-    """Write all four incremental tables."""
-    batch_number(batch_id)
+    """Write exactly the tables declared for this verified batch."""
+    batch_number(batch_id, allow_september=True)
+    expected_tables = batch_tables(batch_id)
 
-    if set(tables) != EXPECTED_TABLES:
+    if set(tables) != expected_tables:
         raise ValueError("Unexpected Bronze table inventory")
 
-    if set(expected_counts) != EXPECTED_TABLES:
+    if set(expected_counts) != expected_tables:
         raise ValueError("Unexpected Bronze count inventory")
 
     reports = []
 
-    for table in sorted(EXPECTED_TABLES):
+    for table in sorted(expected_tables):
         before_table()
 
         report = write_table(

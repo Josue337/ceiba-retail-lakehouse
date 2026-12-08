@@ -23,13 +23,13 @@ def require_reference(df, reference, keys, name):
 def build_invoice_fact(invoices, secret, timestamp_basis):
     customer_hash = customer_hash_function(secret)
 
+    utc_to_local = F.from_utc_timestamp(F.col("fecha_hora"), "America/Bogota")
     if timestamp_basis == "utc":
-        local_time = F.from_utc_timestamp(
-            F.col("fecha_hora"),
-            "America/Bogota",
-        )
+        local_time = utc_to_local
     elif timestamp_basis == "bogota_wall_clock":
-        local_time = F.col("fecha_hora")
+        local_time = F.when(F.col("_lote") == "03", utc_to_local).otherwise(
+            F.col("fecha_hora")
+        )
     else:
         raise ValueError("Unapproved invoice timestamp basis")
 

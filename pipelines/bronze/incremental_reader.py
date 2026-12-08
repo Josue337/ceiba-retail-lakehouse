@@ -7,12 +7,14 @@ from pipelines.bronze.incremental_manifest import (
     batch_number,
     expected_manifest_key,
     load_contract,
+    load_september_contract,
     parse_manifest,
     validate_manifest,
     validate_sha256,
     validate_version_id,
     verify_checksum,
 )
+from pipelines.ingestion.september_contract import SEPTEMBER
 
 MAX_MANIFEST_BYTES = 1024 * 1024
 
@@ -26,11 +28,19 @@ class LandingReference:
     manifest_key: str
     manifest_version_id: str
     manifest_sha256: str
+    approval_sha256: str | None = None
 
     def __post_init__(self):
-        number = batch_number(self.batch_id)
+        september = self.batch_id == SEPTEMBER
+        if september or self.approval_sha256 is not None:
+            validate_sha256(self.approval_sha256)
+            if not september:
+                raise ValueError("Unexpected September authorization")
+        number = batch_number(self.batch_id, allow_september=september)
 
-        if self.manifest_key != expected_manifest_key(number):
+        if self.manifest_key != expected_manifest_key(
+            number, allow_september=september
+        ):
             raise ValueError("Unexpected manifest key")
 
         if not isinstance(self.bucket, str) or not re.fullmatch(
@@ -153,13 +163,18 @@ def read_published_manifest(s3, table, reference):
         reference.manifest_sha256,
     )
 
-    contract, contract_sha256 = load_contract()
+    contract, contract_sha256 = (
+        load_september_contract()
+        if reference.batch_id == SEPTEMBER
+        else load_contract()
+    )
 
     validate_manifest(
         manifest,
         reference.batch_id,
         contract,
         contract_sha256,
+        approval_sha256=reference.approval_sha256,
     )
 
     if manifest["batch_sha256"] != control["batch_sha256"]:

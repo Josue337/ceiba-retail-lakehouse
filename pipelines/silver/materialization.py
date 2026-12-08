@@ -14,8 +14,8 @@ from pipelines.silver.bronze_reader import (
 MAX_COPY_BYTES = 5_000_000_000
 
 
-def staging_prefix(batch_id, execution_id):
-    number = batch_number(batch_id)
+def staging_prefix(batch_id, execution_id, *, allow_september=False):
+    number = batch_number(batch_id, allow_september=allow_september)
 
     if not isinstance(execution_id, str) or not re.fullmatch(
         r"[0-9a-f]{32}", execution_id
@@ -161,17 +161,24 @@ def materialize_batch(
     owner,
     execution_id=None,
     expected_reference=None,
+    *,
+    september_approval_sha256=None,
 ):
     if execution_id is None:
         execution_id = uuid4().hex
 
-    prefix = staging_prefix(batch_id, execution_id)
+    prefix = staging_prefix(
+        batch_id, execution_id, allow_september=september_approval_sha256 is not None
+    )
 
     if expected_reference is None:
         publication = read_bronze_publication(
             s3, control_table, batch_id, bucket, owner
         )
     else:
+        options = {}
+        if september_approval_sha256 is not None:
+            options["september_approval_sha256"] = september_approval_sha256
         publication = read_bronze_publication(
             s3,
             control_table,
@@ -179,6 +186,7 @@ def materialize_batch(
             bucket,
             owner,
             expected_reference=expected_reference,
+            **options,
         )
 
     require_empty_prefix(s3, bucket, owner, prefix)

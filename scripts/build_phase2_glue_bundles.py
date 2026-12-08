@@ -18,7 +18,10 @@ def build(destination):
     package = ROOT / "pipelines"
     paths = {package / "__init__.py", package / "ingestion" / "__init__.py"}
     paths.update((package / "ingestion" / "schemas").glob("*.json"))
-    paths.add(package / "ingestion" / "incremental_source.py")
+    paths.update(
+        package / "ingestion" / name
+        for name in ("incremental_source.py", "september_contract.py")
+    )
     for name in DEPENDENCY_ROOTS:
         paths.update((package / name).glob("*.py"))
         paths.update((package / name).glob("*.json"))

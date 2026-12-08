@@ -74,7 +74,14 @@ def run_silver(spark, s3, bronze_control, config, control, inputs):
             config.bucket,
             config.bucket_owner,
             paths,
-            expected_references={batch: sources[batch] for batch in ("01", "02")},
+            expected_references={
+                batch: reference
+                for batch, reference in sources.items()
+                if batch != "historical"
+            },
+            september_approval_sha256=inputs["input_manifest"].get(
+                "september_approval_sha256"
+            ),
             execution_id=control.owner,
             retain_family_frame=lambda frame: retain_family_frame(resources, frame),
         )
@@ -106,6 +113,10 @@ def run_silver(spark, s3, bronze_control, config, control, inputs):
             "tables": tables,
             "total_rows": sum(table["rows"] for table in tables),
         }
+        if "03" in sources:
+            manifest["september_approval_sha256"] = inputs["input_manifest"][
+                "september_approval_sha256"
+            ]
         renew()
         reference = put_manifest(
             s3,

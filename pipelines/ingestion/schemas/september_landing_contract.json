@@ -1,0 +1,218 @@
+{
+  "version": "2.0.0",
+  "batch_id": "lote_03",
+  "source_period": "2026-09",
+  "delimiter": ";",
+  "business_timezone": "America/Bogota",
+  "files": {
+    "CLIENTES_SEP2026.csv": {
+      "table": "cliente",
+      "format": "csv",
+      "headers": [
+        "TIPO_DOCUMENTO",
+        "NUMERO_DOCUMENTO",
+        "NOMBRES",
+        "APELLIDOS",
+        "RAZON_SOCIAL",
+        "EMAIL",
+        "CELULAR",
+        "FECHA_NACIMIENTO",
+        "GENERO",
+        "COD_MUNICIPIO_DANE",
+        "AUTORIZA_DATOS",
+        "FECHA_REGISTRO",
+        "UPDATED_AT"
+      ],
+      "columns": {
+        "TIPO_DOCUMENTO": "tipo_documento",
+        "NUMERO_DOCUMENTO": "numero_documento",
+        "NOMBRES": "nombres",
+        "APELLIDOS": "apellidos",
+        "RAZON_SOCIAL": "razon_social",
+        "EMAIL": "email",
+        "CELULAR": "celular",
+        "FECHA_NACIMIENTO": "fecha_nacimiento",
+        "GENERO": "genero",
+        "COD_MUNICIPIO_DANE": "cod_municipio_dane",
+        "AUTORIZA_DATOS": "autoriza_datos",
+        "FECHA_REGISTRO": "fecha_registro",
+        "UPDATED_AT": "updated_at"
+      }
+    },
+    "DETALLE_SEP2026.csv": {
+      "table": "detalle_factura",
+      "format": "csv",
+      "headers": [
+        "TIENDA",
+        "PREFIJO",
+        "NRO_FACTURA",
+        "LINEA",
+        "SKU",
+        "CANTIDAD",
+        "PRECIO_UNITARIO",
+        "DESCUENTO",
+        "IVA",
+        "TOTAL"
+      ],
+      "columns": {
+        "TIENDA": "cod_tienda",
+        "PREFIJO": "prefijo",
+        "NRO_FACTURA": "numero",
+        "LINEA": "linea",
+        "SKU": "sku",
+        "CANTIDAD": "cantidad",
+        "PRECIO_UNITARIO": "precio_unitario",
+        "DESCUENTO": "descuento_linea",
+        "IVA": "iva_linea",
+        "TOTAL": "total_linea"
+      }
+    },
+    "NOVEDADES_CAJAS_SEP2026.csv": {
+      "table": "caja",
+      "format": "csv",
+      "headers": [
+        "COD_TIENDA",
+        "NUM_CAJA",
+        "TIPO",
+        "SERIAL_EQUIPO",
+        "ACTIVA"
+      ],
+      "columns": {
+        "COD_TIENDA": "cod_tienda",
+        "NUM_CAJA": "num_caja",
+        "TIPO": "tipo",
+        "SERIAL_EQUIPO": "serial_equipo",
+        "ACTIVA": "activa"
+      }
+    },
+    "NOVEDADES_HORARIOS_SEP2026.csv": {
+      "table": "horario_tienda",
+      "format": "csv",
+      "headers": [
+        "COD_TIENDA",
+        "DIA_SEMANA",
+        "VIGENTE_DESDE",
+        "HORA_APERTURA",
+        "HORA_CIERRE",
+        "ES_24H",
+        "VIGENTE_HASTA"
+      ],
+      "columns": {
+        "COD_TIENDA": "cod_tienda",
+        "DIA_SEMANA": "dia_semana",
+        "VIGENTE_DESDE": "vigente_desde",
+        "HORA_APERTURA": "hora_apertura",
+        "HORA_CIERRE": "hora_cierre",
+        "ES_24H": "es_24h",
+        "VIGENTE_HASTA": "vigente_hasta"
+      }
+    },
+    "NOVEDADES_TIENDAS_SEP2026.csv": {
+      "table": "tienda",
+      "format": "csv",
+      "headers": [
+        "COD_TIENDA",
+        "NOMBRE",
+        "FORMATO",
+        "COD_ZONA",
+        "COD_MUNICIPIO_DANE",
+        "DIRECCION",
+        "BARRIO",
+        "LATITUD",
+        "LONGITUD",
+        "AREA_VENTA_M2",
+        "ESTADO",
+        "FECHA_APERTURA",
+        "FECHA_CIERRE",
+        "TELEFONO",
+        "UPDATED_AT"
+      ],
+      "columns": {
+        "COD_TIENDA": "cod_tienda",
+        "NOMBRE": "nombre",
+        "FORMATO": "formato",
+        "COD_ZONA": "cod_zona",
+        "COD_MUNICIPIO_DANE": "cod_municipio_dane",
+        "DIRECCION": "direccion",
+        "BARRIO": "barrio",
+        "LATITUD": "latitud",
+        "LONGITUD": "longitud",
+        "AREA_VENTA_M2": "area_venta_m2",
+        "ESTADO": "estado",
+        "FECHA_APERTURA": "fecha_apertura",
+        "FECHA_CIERRE": "fecha_cierre",
+        "TELEFONO": "telefono",
+        "UPDATED_AT": "updated_at"
+      }
+    },
+    "PAGOS_SEP2026.csv": {
+      "table": "pago_factura",
+      "format": "csv",
+      "headers": [
+        "TIENDA",
+        "PREFIJO",
+        "NRO_FACTURA",
+        "SECUENCIA",
+        "MEDIO_PAGO",
+        "VALOR",
+        "FRANQUICIA",
+        "CUOTAS",
+        "AUTORIZACION"
+      ],
+      "columns": {
+        "TIENDA": "cod_tienda",
+        "PREFIJO": "prefijo",
+        "NRO_FACTURA": "numero",
+        "SECUENCIA": "secuencia",
+        "MEDIO_PAGO": "cod_medio_pago",
+        "VALOR": "valor",
+        "FRANQUICIA": "franquicia",
+        "CUOTAS": "cuotas",
+        "AUTORIZACION": "num_autorizacion"
+      }
+    },
+    "VENTAS_SEP2026.csv": {
+      "table": "factura",
+      "format": "csv",
+      "headers": [
+        "TIENDA",
+        "PREFIJO",
+        "NRO_FACTURA",
+        "CUFE",
+        "FECHA",
+        "HORA",
+        "CAJA",
+        "CANAL",
+        "TIPO_DOC_CLIENTE",
+        "DOC_CLIENTE",
+        "VR_BRUTO",
+        "VR_DESCUENTO",
+        "VR_IVA",
+        "VR_TOTAL",
+        "ESTADO",
+        "FECHA_MODIFICACION"
+      ],
+      "columns": {
+        "TIENDA": "cod_tienda",
+        "PREFIJO": "prefijo",
+        "NRO_FACTURA": "numero",
+        "CUFE": "cufe",
+        "CAJA": "num_caja",
+        "CANAL": "cod_canal",
+        "TIPO_DOC_CLIENTE": "cliente_tipo_doc",
+        "DOC_CLIENTE": "cliente_num_doc",
+        "VR_BRUTO": "subtotal",
+        "VR_DESCUENTO": "descuento",
+        "VR_IVA": "iva",
+        "VR_TOTAL": "total",
+        "ESTADO": "estado",
+        "FECHA_MODIFICACION": "updated_at"
+      },
+      "combined_timestamp": {
+        "target": "fecha_hora",
+        "date": "FECHA",
+        "time": "HORA"
+      }
+    }
+  }
+}

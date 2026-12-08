@@ -3,6 +3,7 @@
 from pyspark.sql import functions as F
 
 from pipelines.silver.contracts import (
+    BRONZE_BATCH_PRIORITY,
     INVOICE_KEY,
     business_key,
 )
@@ -65,9 +66,16 @@ def compare_children(headers, children, table):
         .fillna({"child_count": 0})
         .withColumn(
             "batch_order",
-            F.when(F.col("_lote") == "historical", 0)
-            .when(F.col("_lote") == "01", 1)
-            .when(F.col("_lote") == "02", 2),
+            F.element_at(
+                F.create_map(
+                    *(
+                        expression
+                        for batch, priority in BRONZE_BATCH_PRIORITY.items()
+                        for expression in (F.lit(batch), F.lit(priority))
+                    )
+                ),
+                F.col("_lote"),
+            ),
         )
     )
 

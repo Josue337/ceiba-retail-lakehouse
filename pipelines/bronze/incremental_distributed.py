@@ -11,6 +11,7 @@ from pipelines.bronze.incremental_manifest import (
     batch_number,
     expected_bronze_counts,
     load_contract,
+    load_september_contract,
     validate_manifest,
     verify_checksum,
 )
@@ -26,10 +27,12 @@ from pipelines.bronze.lote_02 import (
     flatten_client,
     flatten_invoice,
 )
+from pipelines.bronze.lote_03 import transform_september
 from pipelines.ingestion.incremental_source import (
     csv_count,
     jsonl_counts,
 )
+from pipelines.ingestion.september_contract import SEPTEMBER
 
 INPUT_PARTITIONS = 4
 
@@ -140,7 +143,7 @@ def read_august_bytes(spark, sources, specs):
 
 def validate_source_bytes(sources, manifest):
     """Reject missing, unexpected or modified source content."""
-    number = batch_number(manifest["batch_id"])
+    number = batch_number(manifest["batch_id"], allow_september=True)
 
     if set(sources) != EXPECTED_FILES[number]:
         raise ValueError("Unexpected source inventory")
@@ -157,23 +160,29 @@ def validate_source_bytes(sources, manifest):
         verify_checksum(content, entry["sha256"])
 
 
-def transform_verified_batch(spark, manifest, sources):
+def transform_verified_batch(spark, manifest, sources, *, approval_sha256=None):
     """Transform verified Landing bytes into reconciled Bronze tables."""
     batch_id = manifest["batch_id"]
-    number = batch_number(batch_id)
+    number = batch_number(batch_id, allow_september=approval_sha256 is not None)
 
-    contract, contract_sha256 = load_contract()
+    contract, contract_sha256 = (
+        load_september_contract() if batch_id == SEPTEMBER else load_contract()
+    )
 
     validate_manifest(
         manifest,
         batch_id,
         contract,
         contract_sha256,
+        approval_sha256=approval_sha256,
     )
 
     validate_source_bytes(sources, manifest)
 
     configure_spark(spark)
+
+    if batch_id == SEPTEMBER:
+        return transform_september(spark, sources, manifest, distribute_rows)
 
     specs = contract["batches"][batch_id]["files"]
 

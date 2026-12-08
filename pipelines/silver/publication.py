@@ -5,10 +5,15 @@ from operator import or_
 
 from pyspark.sql import functions as F
 
-from pipelines.silver.contracts import FAMILY_TABLES, INVOICE_KEY, business_key
+from pipelines.silver.contracts import (
+    BRONZE_BATCH_PRIORITY,
+    FAMILY_TABLES,
+    INVOICE_KEY,
+    business_key,
+)
 from pipelines.silver.reconciliation import reconcile_invoice_batches
 
-ALLOWED_SOURCE_BATCHES = ("historical", "01", "02")
+ALLOWED_SOURCE_BATCHES = tuple(BRONZE_BATCH_PRIORITY)
 
 
 def require_empty(frame, message):
@@ -37,12 +42,13 @@ def validate_business_keys(frame, table):
     )
 
 
-def validate_source_batches(frame, table):
+def validate_source_batches(frame, table, *, include_september=False):
     """Reject unauthorized source batches."""
+    allowed = (
+        ALLOWED_SOURCE_BATCHES if include_september else ("historical", "01", "02")
+    )
     require_empty(
-        frame.filter(
-            F.col("_lote").isNull() | ~F.col("_lote").isin(*ALLOWED_SOURCE_BATCHES)
-        ),
+        frame.filter(F.col("_lote").isNull() | ~F.col("_lote").isin(*allowed)),
         f"Unauthorized source batch: {table}",
     )
 
@@ -63,7 +69,9 @@ def validate_family_candidates(silver):
 
     for table, frame in tables.items():
         validate_business_keys(frame, table)
-        validate_source_batches(frame, table)
+        validate_source_batches(
+            frame, table, include_september=silver.get("september_included", False)
+        )
 
     invoices = tables["factura"]
 

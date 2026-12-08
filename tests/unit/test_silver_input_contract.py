@@ -74,7 +74,7 @@ def test_wrong_stage(manifest):
 
 
 def test_wrong_schema_version(manifest):
-    manifest["schema_version"] = "2.0.0"
+    manifest["schema_version"] = "3.0.0"
 
     with pytest.raises(ValueError, match="version"):
         validate_silver_input(manifest)

@@ -7,10 +7,20 @@ from importlib.resources import files
 from zoneinfo import ZoneInfo
 
 from pipelines.ingestion.incremental_source import (
+    IngestionError,
     canonical_json,
     digest,
     reject_constant,
+    september_effective_contract,
     unique_pairs,
+    verify_september_authorization,
+)
+from pipelines.ingestion.september_contract import (
+    MAX_SOURCE_BYTES,
+    SEPTEMBER,
+    SEPTEMBER_CONTRACT,
+    SEPTEMBER_VERSION,
+    validate_profile,
 )
 
 ALLOWED_BATCHES = frozenset({"01", "02"})
@@ -32,33 +42,36 @@ EXPECTED_FILES = {
             "ventas.jsonl",
         }
     ),
+    "03": frozenset(SEPTEMBER_CONTRACT["files"]),
 }
 
 
-def validate_batch_id(batch_id: str) -> None:
+def validate_batch_id(batch_id: str, *, allow_september=False) -> None:
     """Validate an internal Bronze partition identifier."""
-    if batch_id not in ALLOWED_BATCHES:
+    if batch_id not in ALLOWED_BATCHES and not (allow_september and batch_id == "03"):
         raise ValueError("Unsupported incremental batch")
 
 
-def batch_number(batch_id: str) -> str:
+def batch_number(batch_id: str, *, allow_september=False) -> str:
     """Convert an official batch identifier to its partition value."""
-    if batch_id not in OFFICIAL_BATCHES:
+    if batch_id not in OFFICIAL_BATCHES and not (
+        allow_september and batch_id == SEPTEMBER
+    ):
         raise ValueError("Unsupported official batch")
 
     return batch_id.removeprefix("lote_")
 
 
-def expected_manifest_key(batch_id: str) -> str:
+def expected_manifest_key(batch_id: str, *, allow_september=False) -> str:
     """Return the agreed Landing manifest location."""
-    validate_batch_id(batch_id)
+    validate_batch_id(batch_id, allow_september=allow_september)
 
     return f"artifacts/manifests/incremental/lote={batch_id}/_published.json"
 
 
-def expected_source_key(batch_id: str, filename: str) -> str:
+def expected_source_key(batch_id: str, filename: str, *, allow_september=False) -> str:
     """Return an authorized source object key."""
-    number = batch_number(batch_id)
+    number = batch_number(batch_id, allow_september=allow_september)
 
     if filename not in EXPECTED_FILES[number]:
         raise ValueError("Unexpected source file")
@@ -119,6 +132,19 @@ def load_contract() -> tuple[dict, str]:
     return contract, digest(canonical_json(effective_contract))
 
 
+def load_september_contract() -> tuple[dict, str]:
+    """Bind the September mapping and inventory to the operational schema."""
+    schema = json.loads(
+        files("pipelines.bronze")
+        .joinpath("historical_schema.json")
+        .read_text(encoding="utf-8")
+    )
+    return {
+        "version": SEPTEMBER_VERSION,
+        "batches": {SEPTEMBER: SEPTEMBER_CONTRACT},
+    }, digest(canonical_json(september_effective_contract(schema)))
+
+
 def parse_manifest(content: bytes, expected_sha256: str) -> dict:
     """Verify manifest bytes and reject invalid JSON."""
     verify_checksum(content, expected_sha256)
@@ -142,8 +168,7 @@ def parse_manifest(content: bytes, expected_sha256: str) -> dict:
     return manifest
 
 
-def calculate_batch_sha256(manifest: dict) -> str:
-    """Calculate the official identity of an incremental batch."""
+def batch_identity(manifest: dict) -> dict:
     identity = {
         "batch_id": manifest["batch_id"],
         "source_period": manifest["source_period"],
@@ -162,7 +187,14 @@ def calculate_batch_sha256(manifest: dict) -> str:
         ],
     }
 
-    return digest(canonical_json(identity))
+    if manifest["batch_id"] == SEPTEMBER:
+        identity["regional_profile"] = manifest["regional_profile"]
+    return identity
+
+
+def calculate_batch_sha256(manifest: dict) -> str:
+    """Calculate the official identity of an incremental batch."""
+    return digest(canonical_json(batch_identity(manifest)))
 
 
 MANIFEST_FIELDS = frozenset(
@@ -246,10 +278,11 @@ def validate_file_entry(entry, batch_id, name, spec, encoding):
 
     expected_values = {
         "name": name,
-        "s3_key": expected_source_key(batch_id, name),
+        "s3_key": expected_source_key(
+            batch_id, name, allow_september=batch_id == SEPTEMBER
+        ),
         "format": spec["format"],
         "encoding": encoding,
-        "sha256": spec["sha256"],
     }
 
     for field, expected in expected_values.items():
@@ -258,6 +291,17 @@ def validate_file_entry(entry, batch_id, name, spec, encoding):
 
     validate_version_id(entry["version_id"])
     validate_sha256(entry["sha256"])
+    if batch_id == SEPTEMBER:
+        if (
+            type(entry["size_bytes"]) is not int
+            or not 0 < entry["size_bytes"] <= MAX_SOURCE_BYTES
+            or type(entry["records"]) is not int
+            or not 0 <= entry["records"] < entry["size_bytes"]
+        ):
+            raise ValueError("Invalid September source size or count")
+        return
+    if entry["sha256"] != spec["sha256"]:
+        raise ValueError("Source metadata mismatch: sha256")
     validate_integer(entry["size_bytes"], spec["size_bytes"])
     validate_integer(entry["records"], spec["records"])
 
@@ -273,15 +317,22 @@ def validate_file_entry(entry, batch_id, name, spec, encoding):
         )
 
 
-def validate_manifest(manifest, batch_id, contract, contract_sha256):
+def validate_manifest(
+    manifest, batch_id, contract, contract_sha256, *, approval_sha256=None
+):
     """Validate the complete manifest against the effective contract."""
-    batch_number(batch_id)
-    require_fields(manifest, MANIFEST_FIELDS)
+    september = batch_id == SEPTEMBER
+    batch_number(batch_id, allow_september=approval_sha256 is not None)
+    fields = MANIFEST_FIELDS
+    if september:
+        validate_sha256(approval_sha256)
+        fields |= {"regional_profile", "authorization_sha256"}
+    require_fields(manifest, fields)
 
     spec = contract["batches"][batch_id]
 
     expected_values = {
-        "schema_version": CONTRACT_VERSION,
+        "schema_version": contract["version"],
         "contract_version": contract["version"],
         "contract_sha256": contract_sha256,
         "batch_id": batch_id,
@@ -297,6 +348,12 @@ def validate_manifest(manifest, batch_id, contract, contract_sha256):
     validate_sha256(manifest["contract_sha256"])
     validate_sha256(manifest["batch_sha256"])
     validate_ingestion_time(manifest)
+    if september:
+        if manifest["authorization_sha256"] != approval_sha256:
+            raise ValueError("September authorization reference mismatch")
+        encoding = validate_profile(manifest["regional_profile"])["encoding"]
+    else:
+        encoding = contract["encoding"]
 
     entries = manifest["files"]
     expected_names = sorted(spec["files"])
@@ -313,7 +370,7 @@ def validate_manifest(manifest, batch_id, contract, contract_sha256):
             batch_id,
             name,
             spec["files"][name],
-            contract["encoding"],
+            encoding,
         )
 
     totals = manifest["totals"]
@@ -333,13 +390,18 @@ def validate_manifest(manifest, batch_id, contract, contract_sha256):
     if calculate_batch_sha256(manifest) != manifest["batch_sha256"]:
         raise ValueError("Batch identity mismatch")
 
+    if september:
+        try:
+            verify_september_authorization(batch_identity(manifest), approval_sha256)
+        except IngestionError:
+            raise ValueError("September batch authorization mismatch") from None
     return manifest
 
 
 def expected_bronze_counts(manifest, contract):
     """Calculate the expected row count for each Bronze table."""
     batch_id = manifest["batch_id"]
-    batch_number(batch_id)
+    batch_number(batch_id, allow_september=SEPTEMBER in contract["batches"])
 
     specs = contract["batches"][batch_id]["files"]
     counts = {}

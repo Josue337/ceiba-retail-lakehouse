@@ -138,6 +138,7 @@ def test_bronze_batch_priority():
         "historical": 0,
         "01": 1,
         "02": 2,
+        "03": 3,
     }
 
 

@@ -4,18 +4,25 @@ import re
 
 from pipelines.bronze.incremental_manifest import (
     batch_number,
+    expected_bronze_counts,
     expected_manifest_key,
     load_contract,
+    load_september_contract,
     parse_manifest,
     require_fields,
+    validate_manifest,
     validate_sha256,
     validate_version_id,
 )
-from pipelines.bronze.incremental_reader import read_versioned_object
+from pipelines.bronze.incremental_reader import (
+    MAX_MANIFEST_BYTES,
+    read_versioned_object,
+)
 from pipelines.bronze.incremental_writer import (
     output_prefix,
     parquet_inventory,
 )
+from pipelines.ingestion.september_contract import SEPTEMBER, SEPTEMBER_VERSION
 from pipelines.silver.contracts import (
     CONTRACTS,
     METADATA_COLUMNS,
@@ -70,7 +77,7 @@ def expected_counts(batch_id):
 
 def read_bronze_control(table, batch_id, bucket, owner):
     """Read the published Bronze control item consistently."""
-    number = batch_number(batch_id)
+    number = batch_number(batch_id, allow_september=True)
 
     if not re.fullmatch(r"[0-9]{12}", owner):
         raise ValueError("Invalid destination owner")
@@ -89,7 +96,7 @@ def read_bronze_control(table, batch_id, bucket, owner):
         "status": "PUBLISHED",
         "destination_bucket": bucket,
         "destination_owner": owner,
-        "landing_manifest_key": expected_manifest_key(number),
+        "landing_manifest_key": expected_manifest_key(number, allow_september=True),
     }
 
     for field, value in expected.items():
@@ -226,8 +233,17 @@ def read_bronze_publication(
     bucket,
     owner,
     expected_reference=None,
+    *,
+    september_approval_sha256=None,
 ):
     """Verify a complete incremental Bronze publication."""
+    september = batch_id == SEPTEMBER
+    if september:
+        if september_approval_sha256 is None:
+            raise ValueError("September batch authorization is required")
+        validate_sha256(september_approval_sha256)
+        if expected_reference is None:
+            raise ValueError("September requires an exact Bronze reference")
     item = read_bronze_control(table, batch_id, bucket, owner)
 
     if expected_reference is not None:
@@ -260,10 +276,13 @@ def read_bronze_publication(
 
     manifest = parse_manifest(content, item["manifest_sha256"])
 
-    require_fields(manifest, MANIFEST_FIELDS)
+    fields = (
+        MANIFEST_FIELDS | {"authorization_sha256"} if september else MANIFEST_FIELDS
+    )
+    require_fields(manifest, fields)
 
     expected = {
-        "schema_version": "1.0.0",
+        "schema_version": SEPTEMBER_VERSION if september else "1.0.0",
         "batch_id": batch_id,
         "stage": "bronze",
         "status": "PUBLISHED",
@@ -272,6 +291,8 @@ def read_bronze_publication(
         "landing_manifest_version_id": (item["landing_manifest_version_id"]),
         "landing_manifest_sha256": (item["landing_manifest_sha256"]),
     }
+    if september:
+        expected["authorization_sha256"] = september_approval_sha256
 
     for field, value in expected.items():
         if manifest[field] != value:
@@ -279,14 +300,40 @@ def read_bronze_publication(
 
     execution_id = manifest["execution_id"]
 
-    prefix = output_prefix(batch_id, execution_id, "cliente")
+    prefix = output_prefix(batch_id, execution_id, "cliente", allow_september=september)
 
     key = prefix.removesuffix("fuente=cliente/") + "_published.json"
 
     if item["manifest_key"] != key:
         raise ValueError("Bronze execution identity mismatch")
 
-    counts = expected_counts(batch_id)
+    if september:
+        landing_body = read_versioned_object(
+            s3,
+            bucket=bucket,
+            owner=owner,
+            key=item["landing_manifest_key"],
+            version_id=item["landing_manifest_version_id"],
+            sha256=item["landing_manifest_sha256"],
+            max_bytes=MAX_MANIFEST_BYTES,
+        )
+        landing = parse_manifest(landing_body, item["landing_manifest_sha256"])
+        contract, contract_sha256 = load_september_contract()
+        validate_manifest(
+            landing,
+            batch_id,
+            contract,
+            contract_sha256,
+            approval_sha256=september_approval_sha256,
+        )
+        if (
+            manifest["batch_sha256"] != landing["batch_sha256"]
+            or manifest["ingested_at"] != landing["ingested_at"]
+        ):
+            raise ValueError("Bronze and Landing batch identity mismatch")
+        counts = expected_bronze_counts(landing, contract)
+    else:
+        counts = expected_counts(batch_id)
     reports = manifest["tables"]
 
     if not isinstance(reports, list) or len(reports) != len(counts):
@@ -312,7 +359,7 @@ def read_bronze_publication(
         if type(report["rows"]) is not int or report["rows"] != counts[name]:
             raise ValueError("Bronze table count mismatch")
 
-        prefix = output_prefix(batch_id, execution_id, name)
+        prefix = output_prefix(batch_id, execution_id, name, allow_september=september)
 
         if report["parquet_uri"] != f"s3://{bucket}/{prefix}":
             raise ValueError("Unexpected Bronze Parquet URI")
