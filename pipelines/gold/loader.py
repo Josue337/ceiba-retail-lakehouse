@@ -2,7 +2,20 @@
 
 from datetime import UTC, datetime, time
 
-from psycopg import sql
+WAREHOUSE_MODEL_VERSION = "optimized-v1"
+
+TOTAL_COLUMNS = {
+    "fact_factura": ("subtotal", "descuento", "iva", "total"),
+    "fact_ventas": (
+        "cantidad",
+        "precio_unitario",
+        "descuento_linea",
+        "iva_linea",
+        "total_linea",
+    ),
+    "fact_pagos": ("valor",),
+    "fact_metas": ("meta_venta",),
+}
 
 TABLE_COLUMNS = {
     "dim_fecha": (
@@ -125,6 +138,8 @@ TABLE_COLUMNS = {
 
 
 def staging_identifier(table):
+    from psycopg import sql
+
     if table not in TABLE_COLUMNS:
         raise ValueError("Unexpected staging table")
 
@@ -132,6 +147,8 @@ def staging_identifier(table):
 
 
 def clear_staging(cursor):
+    from psycopg import sql
+
     for table in TABLE_COLUMNS:
         cursor.execute(sql.SQL("DELETE FROM {}").format(staging_identifier(table)))
 
@@ -154,6 +171,8 @@ def normalize_value(column, value):
 def copy_dataframe(cursor, table, dataframe, *, target=None):
     if target is None:
         target = staging_identifier(table)
+    from psycopg import sql
+
     columns = TABLE_COLUMNS[table]
 
     if len(dataframe.columns) != len(columns) or set(dataframe.columns) != set(columns):

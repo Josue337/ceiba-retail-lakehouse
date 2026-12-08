@@ -44,3 +44,14 @@ variable "athena_sealed_paths" {
     error_message = "Seal only an exact Silver run or an exact Gold data prefix."
   }
 }
+
+variable "september_protection" {
+  description = "Optional write-once workflow gates, reception and Landing keys."
+  type = object({
+    gates       = list(string)
+    gate_writer = string
+    reception   = list(string)
+    intake_keys = list(string)
+  })
+  default = null
+}

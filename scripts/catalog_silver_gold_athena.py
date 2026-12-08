@@ -11,7 +11,6 @@ import boto3
 
 from pipelines.common.control_store import ControlStore
 from pipelines.common.glue_runtime import RuntimeConfig
-from pipelines.gold.backfill import backfill_key, validate_backfill
 from pipelines.gold.distributed_execution import read_silver, require_versioned_bucket
 from pipelines.gold.materialization import (
     PHYSICAL_VERSION,
@@ -89,6 +88,8 @@ def build_plan(
     _, original = read_gold(s3, config, gold_store, gold_ref)
     gold = original
     if original["schema_version"] != PHYSICAL_VERSION:
+        from pipelines.gold.backfill import backfill_key, validate_backfill
+
         if supplemental is None or supplemental["manifest_key"] != backfill_key(
             original
         ):
@@ -204,6 +205,25 @@ def matches_definition(actual, expected):
     )
 
 
+def verify_catalog(glue, owner, plan, *, ready_required=True):
+    """Verify the exact catalog definitions and optionally require readiness."""
+    name = plan["database"]
+    common = {"CatalogId": owner}
+    if ready_required and glue.get_database(**common, Name=name)["Database"][
+        "Parameters"
+    ] != {"ceiba_publication": plan["digest"], "ceiba_status": "ready"}:
+        raise ValueError("Catalog publication status differs")
+    existing = {}
+    for page in glue.get_paginator("get_tables").paginate(**common, DatabaseName=name):
+        for table in page["TableList"]:
+            existing[table["Name"]] = table
+    if existing.keys() != plan["tables"].keys() or any(
+        not matches_definition(existing[key], desired)
+        for key, desired in plan["tables"].items()
+    ):
+        raise ValueError("Incomplete or conflicting Glue tables")
+
+
 def publish_catalog(glue, owner, plan, verify):
     name = plan["database"]
     params = {"ceiba_publication": plan["digest"], "ceiba_status": "staging"}
@@ -224,15 +244,7 @@ def publish_catalog(glue, owner, plan, verify):
         except glue.exceptions.AlreadyExistsException:
             pass
 
-    existing = {}
-    for page in glue.get_paginator("get_tables").paginate(**common, DatabaseName=name):
-        for table in page["TableList"]:
-            existing[table["Name"]] = table
-    if existing.keys() != plan["tables"].keys() or any(
-        not matches_definition(existing[key], desired)
-        for key, desired in plan["tables"].items()
-    ):
-        raise ValueError("Incomplete or conflicting Glue tables")
+    verify_catalog(glue, owner, plan, ready_required=False)
     verify()
     ready = {**params, "ceiba_status": "ready"}
     if actual != ready:

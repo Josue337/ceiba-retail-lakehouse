@@ -12,6 +12,13 @@ module "storage" {
 
   athena_sealed_paths = var.athena_sealed_paths
 
+  september_protection = !local.september_enabled ? null : {
+    gates       = values(local.september_gates)
+    gate_writer = "arn:aws:iam::${local.september_account}:role/${local.september_name}-approver"
+    reception   = local.september_reception
+    intake_keys = local.september_landing_objects
+  }
+
   gold_protection = var.gold_operations_enabled ? {
     artifact_keys      = local.gold_artifacts
     approval_keys      = local.gold_approval_keys
@@ -88,12 +95,15 @@ module "glue" {
       "--warehouse_secret_id"             = module.security.neon_dw_secret_arn
       "--warehouse_secret_version_id"     = job.warehouse_secret_version_id
       "--timestamp_basis"                 = job.timestamp_basis
-      "--input_manifest_key"              = local.d22_release.silver.manifest_key
-      "--input_manifest_version_id"       = local.d22_release.silver.manifest_version_id
-      "--input_manifest_sha256"           = local.d22_release.silver.manifest_sha256
       "--additional-python-modules"       = "s3://${module.storage.bucket_name}/${dirname(job.script_key)}/ceiba_gold.gluewheels.zip"
       "--python-modules-installer-option" = "--no-index"
-      }, stage == "silver" && local.silver_active_legacy ? {
+      }, stage == "gold" && !local.september_enabled ? {
+      "--input_manifest_key"        = local.d22_release.silver.manifest_key
+      "--input_manifest_version_id" = local.d22_release.silver.manifest_version_id
+      "--input_manifest_sha256"     = local.d22_release.silver.manifest_sha256
+      } : {}, stage == "gold" && local.september_enabled ? {
+      "--customer-driver-env-vars" = local.september_gold_env
+      } : {}, stage == "silver" && local.silver_active_legacy ? {
       "--additional-python-modules"       = "s3://${module.storage.bucket_name}/${dirname(job.script_key)}/${local.silver_legacy_sdk}"
       "--python-modules-installer-option" = "--no-index"
       } : {}, stage == "silver" && local.silver_recovery_active ? {

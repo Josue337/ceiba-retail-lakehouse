@@ -2,14 +2,13 @@
 
 from psycopg import sql
 
-from pipelines.gold.loader import TABLE_COLUMNS, copy_dataframe
+from pipelines.gold.loader import TABLE_COLUMNS, TOTAL_COLUMNS, copy_dataframe
+from pipelines.gold.loader import WAREHOUSE_MODEL_VERSION as WAREHOUSE_MODEL_VERSION
 from pipelines.gold.warehouse import (
     DIRECT_DIMENSIONS,
     RELATIONAL_INSERTS,
     validate_warehouse_counts,
 )
-
-WAREHOUSE_MODEL_VERSION = "optimized-v1"
 
 KEYS = {
     "dim_fecha": ("fecha_id",),
@@ -24,19 +23,6 @@ KEYS = {
     "fact_ventas": ("factura_id", "linea"),
     "fact_pagos": ("factura_id", "secuencia"),
     "fact_metas": ("tienda_id", "mes"),
-}
-
-TOTAL_COLUMNS = {
-    "fact_factura": ("subtotal", "descuento", "iva", "total"),
-    "fact_ventas": (
-        "cantidad",
-        "precio_unitario",
-        "descuento_linea",
-        "iva_linea",
-        "total_linea",
-    ),
-    "fact_pagos": ("valor",),
-    "fact_metas": ("meta_venta",),
 }
 
 REQUIRED_NONEMPTY = {

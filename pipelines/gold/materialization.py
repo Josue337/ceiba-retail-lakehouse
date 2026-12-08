@@ -7,8 +7,7 @@ from tempfile import TemporaryFile
 
 from pipelines.bronze.incremental_manifest import validate_version_id
 from pipelines.common.publication_identity import require_hex
-from pipelines.gold.differential import TOTAL_COLUMNS, snapshot_tables
-from pipelines.gold.loader import TABLE_COLUMNS
+from pipelines.gold.loader import TABLE_COLUMNS, TOTAL_COLUMNS
 from pipelines.silver.materialization import (
     MAX_COPY_BYTES,
     require_empty_prefix,
@@ -149,6 +148,8 @@ def promote_object(s3, config, source, key):
 
 def materialize(spark, s3, config, gold, binding, renew, *, uri=None):
     """Return the re-read frames and inventory consumed by the DW publisher."""
+    from pipelines.gold.differential import snapshot_tables
+
     tables = snapshot_tables(gold)
     if uri is None:
 

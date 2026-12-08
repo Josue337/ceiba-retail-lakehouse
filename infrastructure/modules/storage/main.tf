@@ -218,6 +218,56 @@ data "aws_iam_policy_document" "lakehouse" {
     }
   }
 
+  dynamic "statement" {
+    for_each = var.september_protection == null ? [] : [var.september_protection]
+    content {
+      sid       = "IndependentlyAuthorizeSeptemberWorkflow"
+      effect    = "Deny"
+      actions   = ["s3:PutObject"]
+      resources = [for key in statement.value.gates : "${aws_s3_bucket.lakehouse.arn}/${key}"]
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+      condition {
+        test     = "ArnNotEquals"
+        variable = "aws:PrincipalArn"
+        values   = [statement.value.gate_writer]
+      }
+    }
+  }
+
+  dynamic "statement" {
+    for_each = var.september_protection == null ? {} : {
+      RequireSeptemberCreateOnly = {
+        actions = ["s3:PutObject"]
+        guard   = true
+      }
+      PreserveSeptemberVersions = {
+        actions = ["s3:DeleteObject", "s3:DeleteObjectVersion"]
+        guard   = false
+      }
+    }
+    content {
+      sid       = statement.key
+      effect    = "Deny"
+      actions   = statement.value.actions
+      resources = [for key in concat(var.september_protection.gates, var.september_protection.reception, var.september_protection.intake_keys) : "${aws_s3_bucket.lakehouse.arn}/${key}"]
+      principals {
+        type        = "*"
+        identifiers = ["*"]
+      }
+      dynamic "condition" {
+        for_each = statement.value.guard ? [1] : []
+        content {
+          test     = "StringNotEquals"
+          variable = "s3:if-none-match"
+          values   = ["*"]
+        }
+      }
+    }
+  }
+
 }
 
 resource "aws_s3_bucket_policy" "lakehouse" {

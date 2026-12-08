@@ -10,7 +10,6 @@ from pipelines.common.publication_identity import (
     require_hex,
 )
 from pipelines.common.versioned_output import put_manifest
-from pipelines.gold.execution import publish_gold
 from pipelines.gold.hmac_secret import read_hmac_secret
 from pipelines.gold.materialization import (
     PHYSICAL_VERSION,
@@ -148,6 +147,8 @@ def run_gold(
     backfill=None,
     monthly_aggregates_version=None,
 ):
+    from pipelines.gold.execution import publish_gold
+
     if control.store.table_name != config.control_table:
         raise ValueError("Gold control table differs from runtime")
     options = control.identity["gold"]

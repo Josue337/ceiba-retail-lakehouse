@@ -218,9 +218,10 @@ class BatchControl:
 
 
 class LandingObjects:
-    def __init__(self, s3, destination: Destination):
+    def __init__(self, s3, destination: Destination, *, scoped_lookup=False):
         self.s3 = s3
         self.destination = destination.s3_args()
+        self.scoped_lookup = scoped_lookup
 
     def verify_versioning(self) -> None:
         try:
@@ -238,6 +239,14 @@ class LandingObjects:
         except ClientError as error:
             if error_code(error) in {"404", "NotFound", "NoSuchKey"}:
                 return None
+            if self.scoped_lookup and error_code(error) in {"403", "AccessDenied"}:
+                # A role with prefix-limited ListBucket can distinguish an absent
+                # key without granting it an unscoped HEAD existence check.
+                page = self.s3.list_objects_v2(
+                    **self.destination, Prefix=key, MaxKeys=1
+                )
+                if all(entry["Key"] != key for entry in page.get("Contents", [])):
+                    return None
             raise
 
         version = result.get("VersionId")
@@ -356,11 +365,17 @@ def failure_status(error: Exception) -> tuple[str, str]:
 
 
 def publish(
-    batch: Batch, destination: Destination, s3, table, *, approval_sha256=None
+    batch: Batch,
+    destination: Destination,
+    s3,
+    table,
+    *,
+    approval_sha256=None,
+    scoped_lookup=False,
 ) -> dict:
     if batch.batch_id == SEPTEMBER:
         verify_september_authorization(batch.identity(), approval_sha256)
-    objects = LandingObjects(s3, destination)
+    objects = LandingObjects(s3, destination, scoped_lookup=scoped_lookup)
     objects.verify_versioning()
     control = BatchControl(table, batch, destination)
     item = control.claim()

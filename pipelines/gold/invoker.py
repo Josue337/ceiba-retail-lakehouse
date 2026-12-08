@@ -5,7 +5,7 @@ import time
 
 from pipelines.bronze.incremental_manifest import validate_version_id
 from pipelines.common.publication_identity import build_identity, require_hex
-from pipelines.gold.differential import WAREHOUSE_MODEL_VERSION
+from pipelines.gold.loader import WAREHOUSE_MODEL_VERSION
 from pipelines.silver.input_loader import read_reference
 
 EXTRA_ARGUMENTS = (

@@ -1,6 +1,6 @@
 # Project Status
 
-Last update: 2026-12-07
+Last update: 2026-12-08
 
 ## Current phase
 
@@ -170,8 +170,19 @@ la latencia HTTP de D23.4.3. El lote 03 original sigue reservado.
 
 El diagnóstico final del 8 de diciembre corrigió los fixtures locales de
 Terraform y una aserción de argumentos Bronze de D23.5.1. Pasaron los
-92 casos afectados y 15 planes Terraform con AWS simulado. D23.5.2 sigue
-pendiente. [Clasificación y evidencia](docs/architecture/d23-5-1-1-gold-monthly.md#diagnóstico-final-del-8-de-diciembre).
+92 casos afectados y 15 planes Terraform con AWS simulado.
+[Clasificación y evidencia](docs/architecture/d23-5-1-1-gold-monthly.md#diagnóstico-final-del-8-de-diciembre).
+
+## D23.5.2 — Orquestación local de septiembre
+
+La máquina Standard, las dos Lambdas y los permisos incrementales están
+implementados localmente y deshabilitados por defecto. El flujo requiere
+aprobaciones independientes, verifica las publicaciones y espera el recibo
+Gold y el catálogo sellado. Pasaron 244 pruebas dirigidas y 17 planes
+Terraform simulados. El lote 03 original sigue reservado y no se ha
+procesado. Quedan pendientes la aprobación de la configuración operativa,
+la publicación de artefactos y D23.5.3.
+[Contrato y runbook de sustentación](docs/architecture/d23-5-2-september-workflow.md).
 
 ## Pending decisions
 
