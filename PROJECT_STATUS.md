@@ -111,6 +111,37 @@ been verified and remains pending.
 [Evidencia sanitizada](docs/evidence/d23-4-2-api-activation.json) ·
 [Activación y recuperación](docs/architecture/d23-4-1-vercel-oidc.md).
 
+## D23.4.3 — Optimización local de Productos y Pagos
+
+- Migración 015 aplicada al benchmark local `ceiba-dw-perf` en PostgreSQL
+  17.12, con 2 CPU, 2 GiB y red deshabilitada. Se respaldaron las funciones
+  previas y se detuvo la instancia PostgreSQL 18 auxiliar.
+- Regresiones comercial, financiera y de permisos aprobadas, incluidos
+  ocho escenarios de equivalencia JSONB. El refresco del dashboard pasó
+  su prueba de concurrencia.
+- La aceptación de rendimiento sigue abierta. En tres rondas de 015,
+  Productos registró medianas de 11,702 s individual y 11,733 s
+  concurrente, por encima de los umbrales de 5 s y 8 s. Pagos registró
+  medianas de 4,912 s y 4,888 s.
+- El prototipo original diario por tienda pasó rendimiento y regresiones,
+  pero ocupa 522,539 MiB en la auditoría y su integración no está
+  autorizada. Josué fijó 100 MiB adicionales por candidato.
+- La repetición independiente de 015 confirmó que Productos supera
+  ambos umbrales. El frontend limita la concurrencia y carga Productos
+  bajo demanda. Chromium pasó las pruebas con respuestas simuladas y
+  con PostgreSQL real.
+- El candidato mensual exacto ocupa 4,539 MiB y completó Productos y
+  Pagos en un máximo de 3,382 s para el rango de meses completos probado.
+  Las variantes diarias rebasaron 100 MiB.
+- La migración independiente 016 y su interfaz SQL están preparadas para
+  revisión. En la prueba sintética, ambas generaciones reconciliaron con
+  los hechos, los lectores conservaron instantáneas coherentes y la
+  reversión restauró los hashes de 015. En HTTP local, la pareja sin
+  filtros con 016 tardó como máximo 4,714 s. D23.4.3 sigue abierta hasta
+  validar con Josué la integración Gold y la latencia HTTP oficial.
+
+[Reproducción y propuesta para Josué](docs/architecture/d23-4-3-query-optimization.md).
+
 ## Pending decisions
 
 - AWS deployment region selected: us-east-2.
