@@ -19,17 +19,74 @@ export function describeQueryError(error: unknown) {
   return "El servicio de datos está temporalmente indisponible.";
 }
 
+type DashboardRequest = {
+  consumers: number;
+  run: () => void;
+  result: Promise<unknown>;
+};
+
+const pending = new Map<string, DashboardRequest>();
+const waiting: DashboardRequest[] = [];
+let running = 0;
+
+function startWaitingRequests() {
+  while (running < 2 && waiting.length > 0) {
+    waiting.shift()?.run();
+  }
+}
+
 export async function fetchDashboardData(path: string, signal: AbortSignal, filters?: SalesFilters) {
+  signal.throwIfAborted();
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters ?? {})) {
     if (value) params.set(key, value);
   }
+  params.sort();
   const query = params.toString();
+  const url = `${path}${query ? "?" + query : ""}`;
+  let request = pending.get(url);
+  if (!request) {
+    const { promise, resolve, reject } = Promise.withResolvers<unknown>();
+    const entry: DashboardRequest = {
+      consumers: 0,
+      result: promise,
+      run() {
+        if (entry.consumers === 0) {
+          pending.delete(url);
+          reject(new DOMException("Consulta cancelada", "AbortError"));
+          return;
+        }
+        running++;
+        // Give a dispatched request time to finish before releasing its slot.
+        void readDashboardResponse(url).finally(() => {
+          pending.delete(url);
+          running--;
+          startWaitingRequests();
+        }).then(resolve, reject);
+      },
+    };
+    request = entry;
+    pending.set(url, entry);
+    if (path === "/api/sales/summary") waiting.unshift(entry);
+    else waiting.push(entry);
+  }
+  request.consumers++;
+  const release = () => { request.consumers--; };
+  signal.addEventListener("abort", release, { once: true });
+  startWaitingRequests();
+  try {
+    return await request.result;
+  } finally {
+    signal.removeEventListener("abort", release);
+    if (!signal.aborted) release();
+  }
+}
+
+async function readDashboardResponse(url: string) {
   let response: Response;
   try {
-    response = await fetch(`${path}${query ? "?" + query : ""}`, { signal, cache: "no-store" });
-  } catch (error) {
-    if (signal.aborted) throw error;
+    response = await fetch(url, { cache: "no-store" });
+  } catch {
     throw new DashboardApiError(503, "connectivity");
   }
   if (!response.ok) {

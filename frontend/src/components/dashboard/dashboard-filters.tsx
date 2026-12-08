@@ -142,6 +142,10 @@ export default function DashboardFilters({
         </button>
       </div>
 
+      {!filters.startDate && !filters.endDate && (
+        <p className="mt-2 text-sm opacity-70">Período: todo el historial disponible.</p>
+      )}
+
       {catalog.isPending && (
         <p role="status" className="mt-2 text-sm opacity-70">
           Consultando catálogo del Data Warehouse...

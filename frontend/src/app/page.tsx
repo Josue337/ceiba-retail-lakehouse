@@ -3,21 +3,22 @@
 import { describeQueryError } from "@/lib/dashboard-api";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { EChartsOption } from "echarts";
 import { DollarSign, Receipt, ShoppingCart, Target, Users } from "lucide-react";
 
 import AnalyticsChart from "@/components/dashboard/analytics-chart";
 import ChartPanel from "@/components/dashboard/chart-panel";
 import { useDashboard } from "@/components/layout/dashboard-provider";
-import { useCustomerAnalytics } from "@/hooks/use-customer-analytics";
+import { customerAnalyticsOptions } from "@/hooks/use-customer-analytics";
 import { useDashboardCatalog } from "@/hooks/use-dashboard-catalog";
-import { useGeographicAnalytics } from "@/hooks/use-geographic-analytics";
-import { usePaymentAnalytics } from "@/hooks/use-payment-analytics";
-import { useProductAnalytics } from "@/hooks/use-product-analytics";
+import { geographicAnalyticsOptions } from "@/hooks/use-geographic-analytics";
+import { paymentAnalyticsOptions } from "@/hooks/use-payment-analytics";
+import { productAnalyticsOptions } from "@/hooks/use-product-analytics";
 import { useSalesSummary } from "@/hooks/use-sales-summary";
-import { useTargetAnalytics } from "@/hooks/use-target-analytics";
-import { useTemporalAnalytics } from "@/hooks/use-temporal-analytics";
+import { targetAnalyticsOptions } from "@/hooks/use-target-analytics";
+import { temporalAnalyticsOptions } from "@/hooks/use-temporal-analytics";
 import { useTheme } from "@/hooks/use-theme";
 import { aggregateMunicipalities, hasCoordinates } from "@/lib/geographic-analytics";
 
@@ -50,7 +51,7 @@ type QueryStatus = {
 };
 
 function OverviewPanel({
-  title, description, href, query, empty, emptyMessage, wide, children,
+  title, description, href, query, empty, emptyMessage, wide, children, panel, enabled = true, onDemand,
 }: {
   title: string;
   description: string;
@@ -59,16 +60,24 @@ function OverviewPanel({
   empty: boolean;
   emptyMessage: string;
   wide?: boolean;
+  panel?: string;
+  enabled?: boolean;
+  onDemand?: () => void;
   children: ReactNode;
 }) {
   return (
     <ChartPanel
       title={title}
       description={description}
+      panelKey={panel}
       className={wide ? "overview-panel overview-panel--wide" : "overview-panel"}
     >
-      {query.isPending ? (
-        <p className="overview-state" role="status">Consultando datos…</p>
+      {!enabled && query.isPending ? (
+        <div className="overview-state overview-placeholder">
+          {onDemand && <button type="button" className="report-reset" onClick={onDemand}>Consultar productos</button>}
+        </div>
+      ) : query.isPending ? (
+        <p className="overview-state overview-placeholder" role="status">Consultando datos…</p>
       ) : query.isError ? (
         <div className="overview-state">
           <p role="alert">{describeQueryError(query.error)}</p>
@@ -96,14 +105,40 @@ export default function OverviewPage() {
   const { colors } = useTheme();
   const catalog = useDashboardCatalog();
   const summary = useSalesSummary(filters);
-  const temporal = useTemporalAnalytics(filters);
-  const geography = useGeographicAnalytics(filters);
-  const customers = useCustomerAnalytics(filters);
-  const products = useProductAnalytics(filters);
-  const payments = usePaymentAnalytics(filters);
-  const targets = useTargetAnalytics(filters);
+  const [visible, setVisible] = useState<ReadonlySet<string>>(() => new Set());
+  const [productsRequested, setProductsRequested] = useState(false);
+  const observePanels = useCallback((grid: HTMLDivElement | null) => {
+    if (!grid) return;
+    const observer = new IntersectionObserver((entries) => {
+      setVisible((previous) => {
+        const next = new Set(previous);
+        for (const entry of entries) {
+          const key = (entry.target as HTMLElement).dataset.reportPanel;
+          if (!key) continue;
+          if (entry.isIntersecting) next.add(key);
+          else next.delete(key);
+        }
+        return next;
+      });
+    });
+    for (const panel of grid.querySelectorAll("[data-report-panel]")) observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
+  const invalidRange = Boolean(filters.startDate && filters.endDate && filters.startDate > filters.endDate);
+  const ready = !invalidRange && summary.isFetched;
+  const temporalEnabled = ready && visible.has("temporal");
+  const geographyEnabled = ready && ["city", "store", "map"].some((panel) => visible.has(panel));
+  const customersEnabled = ready && visible.has("customers");
+  const productsEnabled = ready && productsRequested && visible.has("products");
+  const paymentsEnabled = ready && visible.has("payments");
+  const temporal = useQuery({ ...temporalAnalyticsOptions(filters), enabled: temporalEnabled });
+  const geography = useQuery({ ...geographicAnalyticsOptions(filters), enabled: geographyEnabled });
+  const customers = useQuery({ ...customerAnalyticsOptions(filters), enabled: customersEnabled });
+  const products = useQuery({ ...productAnalyticsOptions(filters), enabled: productsEnabled });
+  const payments = useQuery({ ...paymentAnalyticsOptions(filters), enabled: paymentsEnabled });
+  const targets = useQuery({ ...targetAnalyticsOptions(filters), enabled: ready });
 
-  if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
+  if (invalidRange) {
     return <p role="alert" className="report-panel">Corrige el rango de fechas para consultar el tablero.</p>;
   }
 
@@ -255,13 +290,13 @@ export default function OverviewPage() {
       )}
       {indicators?.invoiceCount === 0 && <p>No hay facturas aprobadas para los filtros seleccionados.</p>}
 
-      <div className="overview-grid">
+      <div className="overview-grid" ref={observePanels}>
         <OverviewPanel title="Evolución de ventas · COP" description={sameMonth ? "Ventas por día" : "Ventas por mes"}
-          wide href="/ventas" query={temporal} empty={!trend.length} emptyMessage="Sin ventas en el período.">
+          wide panel="temporal" enabled={temporalEnabled} href="/ventas" query={temporal} empty={!trend.length} emptyMessage="Sin ventas en el período.">
           <AnalyticsChart option={salesTrend} height={170} />
         </OverviewPanel>
         <OverviewPanel title="Ventas por ciudad · COP" description={citySelection ? "Cinco municipios · selecciona para filtrar" : "Cinco municipios por ventas"}
-          href="/tiendas" query={geography} empty={!cityRanking.length} emptyMessage="Sin ventas por municipio.">
+          panel="city" enabled={geographyEnabled} href="/tiendas" query={geography} empty={!cityRanking.length} emptyMessage="Sin ventas por municipio.">
           <AnalyticsChart height={170} option={ranking(
             cityRanking.map(({ city, department, municipalityCode }) => [city ?? municipalityCode, department].filter(Boolean).join(" · ")),
             cityRanking.map(({ sales }) => sales), "Ventas", colors.green, citySelection
@@ -271,7 +306,7 @@ export default function OverviewPage() {
           } : undefined} />
         </OverviewPanel>
         <OverviewPanel title="Ventas por tienda · COP" description={storeSelection ? "Cinco tiendas · selecciona para filtrar" : "Cinco tiendas por ventas"}
-          href="/tiendas" query={geography} empty={!storeRanking.length} emptyMessage="Sin ventas por tienda.">
+          panel="store" enabled={geographyEnabled} href="/tiendas" query={geography} empty={!storeRanking.length} emptyMessage="Sin ventas por tienda.">
           <AnalyticsChart height={170} option={ranking(
             storeRanking.map(({ storeName, storeId }) => `${storeName} (${storeId})`),
             storeRanking.map(({ sales }) => sales), "Ventas", colors.blue, storeSelection
@@ -281,6 +316,7 @@ export default function OverviewPage() {
           } : undefined} />
         </OverviewPanel>
         <OverviewPanel title="Productos más vendidos · COP" description="Cinco productos por importe de ventas"
+          panel="products" enabled={productsEnabled} onDemand={() => setProductsRequested(true)}
           href="/productos" query={products} empty={!productRanking.length} emptyMessage="Sin ventas de productos.">
           <AnalyticsChart height={170} option={ranking(
             productRanking.map(({ productName, sku }) => `${productName} (${sku})`),
@@ -288,14 +324,14 @@ export default function OverviewPage() {
           )} />
         </OverviewPanel>
         <OverviewPanel title="Medios de pago · COP" description="Distribución del importe registrado"
-          href="/pagos" query={payments} empty={!paymentMethods.some(({ amount }) => amount !== 0)} emptyMessage="Sin importes de pago para distribuir.">
+          panel="payments" enabled={paymentsEnabled} href="/pagos" query={payments} empty={!paymentMethods.some(({ amount }) => amount !== 0)} emptyMessage="Sin importes de pago para distribuir.">
           <AnalyticsChart height={170} option={hasNegativePayment ? ranking(
             paymentMethods.map(({ name, code }) => `${name} (${code})`),
             paymentMethods.map(({ amount }) => amount), "Importe", colors.green
           ) : paymentDistribution} />
         </OverviewPanel>
         <OverviewPanel title="Frecuencia de compra" description="Clientes identificados por número de facturas"
-          href="/clientes" query={customers} empty={!frequency.some(({ customerCount }) => customerCount > 0)} emptyMessage="Sin compras con cliente identificado.">
+          panel="customers" enabled={customersEnabled} href="/clientes" query={customers} empty={!frequency.some(({ customerCount }) => customerCount > 0)} emptyMessage="Sin compras con cliente identificado.">
           <AnalyticsChart option={customerFrequency} height={170} />
         </OverviewPanel>
         <OverviewPanel title="Cumplimiento mensual" description="Meses completos con metas comparables"
@@ -303,7 +339,7 @@ export default function OverviewPage() {
           <AnalyticsChart option={targetTrend} height={170} />
         </OverviewPanel>
         <OverviewPanel title="Mapa de ventas por municipio" description="Ubicaciones disponibles en el catálogo geográfico"
-          wide href="/tiendas" query={geography} empty={!hasMap} emptyMessage="Sin municipios con coordenadas válidas para estos filtros.">
+          wide panel="map" enabled={geographyEnabled} href="/tiendas" query={geography} empty={!hasMap} emptyMessage="Sin municipios con coordenadas válidas para estos filtros.">
           <GeographicMap municipalities={municipalities} />
         </OverviewPanel>
       </div>

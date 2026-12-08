@@ -8,6 +8,7 @@ interface ChartPanelProps {
   description?: string;
   children: ReactNode;
   className?: string;
+  panelKey?: string;
 }
 
 export default function ChartPanel({
@@ -15,11 +16,13 @@ export default function ChartPanel({
   description,
   children,
   className = "",
+  panelKey,
 }: ChartPanelProps) {
   const { colors } = useTheme();
 
   return (
     <section
+      data-report-panel={panelKey}
       className={`report-panel ${className}`}
       style={{
         backgroundColor: colors.panel,

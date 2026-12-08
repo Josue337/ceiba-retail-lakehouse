@@ -1,0 +1,1237 @@
+{
+  "base_commit": "2aab01da8d5a47a50fe81264df42a9085280240f",
+  "migration_sha256": "f896693f0ac75c23cc2be6ae88e7e011a553e61504c20f8d18467fadd26d77fe",
+  "postgresql_17_container": {
+    "verified": true,
+    "name": "ceiba-dw-perf",
+    "version": "17.12",
+    "cpu_limit": 2,
+    "memory_bytes": 2147483648,
+    "network": "none",
+    "database": "ceiba_dw_benchmark",
+    "invoices": 730000,
+    "sales_lines": 2665000,
+    "payments": 760000,
+    "work_mem": "4MB",
+    "jit": "on",
+    "workers_per_gather": 2,
+    "installed_before_015_sha256": "00e743b081aa7a58be50cd6817a7e8f77d99adee52c7e7f2d5d76b6660fa767a",
+    "function_definition_md5": {
+      "installed_before_015": {
+        "product": "3d18c04be620ffc2ee1ff583deb48a2d",
+        "payment": "4cc36fef41ab9899bbf79a73e226da77"
+      },
+      "benchmark_reference": {
+        "product": "e39ffb1bd87959f7fb68bdc5462ea811",
+        "payment": "dce10ca83212b599986b6b1e1324c6a6"
+      },
+      "015": {
+        "product": "1b3c26feda33a51cb02c51e8eafd1990",
+        "payment": "99a34bf327ef2259c83fb5a7b95bfec3"
+      }
+    },
+    "migration_regression": "passed",
+    "migration_comparison_samples": [
+      {
+        "run": 1,
+        "mode": "individual",
+        "schema": "benchmark_reference",
+        "endpoint": "product",
+        "execution_ms": 46855.729,
+        "psql_ms": 46863.407,
+        "temp_read": 338671,
+        "temp_written": 215015
+      },
+      {
+        "run": 1,
+        "mode": "individual",
+        "schema": "benchmark_reference",
+        "endpoint": "payment",
+        "execution_ms": 9158.79,
+        "psql_ms": 9159.946,
+        "temp_read": 55860,
+        "temp_written": 44352
+      },
+      {
+        "run": 1,
+        "mode": "concurrent",
+        "schema": "benchmark_reference",
+        "endpoint": "product",
+        "execution_ms": 50584.206,
+        "psql_ms": 50585.992,
+        "temp_read": 338671,
+        "temp_written": 215015
+      },
+      {
+        "run": 1,
+        "mode": "concurrent",
+        "schema": "benchmark_reference",
+        "endpoint": "payment",
+        "execution_ms": 11479.708,
+        "psql_ms": 11481.116,
+        "temp_read": 55860,
+        "temp_written": 44352
+      },
+      {
+        "run": 1,
+        "mode": "individual",
+        "schema": "dw",
+        "endpoint": "product",
+        "execution_ms": 11701.736,
+        "psql_ms": 11703.536,
+        "temp_read": 67385,
+        "temp_written": 67464
+      },
+      {
+        "run": 1,
+        "mode": "individual",
+        "schema": "dw",
+        "endpoint": "payment",
+        "execution_ms": 4911.937,
+        "psql_ms": 4913.042,
+        "temp_read": 33288,
+        "temp_written": 35605
+      },
+      {
+        "run": 1,
+        "mode": "concurrent",
+        "schema": "dw",
+        "endpoint": "product",
+        "execution_ms": 11733.202,
+        "psql_ms": 11734.256,
+        "temp_read": 67385,
+        "temp_written": 67464
+      },
+      {
+        "run": 1,
+        "mode": "concurrent",
+        "schema": "dw",
+        "endpoint": "payment",
+        "execution_ms": 4877.186,
+        "psql_ms": 4878.449,
+        "temp_read": 33288,
+        "temp_written": 35605
+      },
+      {
+        "run": 2,
+        "mode": "individual",
+        "schema": "dw",
+        "endpoint": "product",
+        "execution_ms": 11260.642,
+        "psql_ms": 11262.003,
+        "temp_read": 67385,
+        "temp_written": 67464
+      },
+      {
+        "run": 2,
+        "mode": "individual",
+        "schema": "dw",
+        "endpoint": "payment",
+        "execution_ms": 4514.54,
+        "psql_ms": 4515.929,
+        "temp_read": 33288,
+        "temp_written": 35605
+      },
+      {
+        "run": 2,
+        "mode": "concurrent",
+        "schema": "dw",
+        "endpoint": "product",
+        "execution_ms": 11718.312,
+        "psql_ms": 11719.347,
+        "temp_read": 67385,
+        "temp_written": 67464
+      },
+      {
+        "run": 2,
+        "mode": "concurrent",
+        "schema": "dw",
+        "endpoint": "payment",
+        "execution_ms": 4888.17,
+        "psql_ms": 4889.111,
+        "temp_read": 33288,
+        "temp_written": 35605
+      },
+      {
+        "run": 2,
+        "mode": "individual",
+        "schema": "benchmark_reference",
+        "endpoint": "product",
+        "execution_ms": 46235.154,
+        "psql_ms": 46236.464,
+        "temp_read": 338671,
+        "temp_written": 215015
+      },
+      {
+        "run": 2,
+        "mode": "individual",
+        "schema": "benchmark_reference",
+        "endpoint": "payment",
+        "execution_ms": 8732.747,
+        "psql_ms": 8733.775,
+        "temp_read": 55860,
+        "temp_written": 44352
+      },
+      {
+        "run": 2,
+        "mode": "concurrent",
+        "schema": "benchmark_reference",
+        "endpoint": "product",
+        "execution_ms": 47391.938,
+        "psql_ms": 47393.325,
+        "temp_read": 338670,
+        "temp_written": 215014
+      },
+      {
+        "run": 2,
+        "mode": "concurrent",
+        "schema": "benchmark_reference",
+        "endpoint": "payment",
+        "execution_ms": 9715.571,
+        "psql_ms": 9716.916,
+        "temp_read": 55860,
+        "temp_written": 44352
+      },
+      {
+        "run": 3,
+        "mode": "individual",
+        "schema": "benchmark_reference",
+        "endpoint": "product",
+        "execution_ms": 47061.701,
+        "psql_ms": 47063.225,
+        "temp_read": 338671,
+        "temp_written": 215015
+      },
+      {
+        "run": 3,
+        "mode": "individual",
+        "schema": "benchmark_reference",
+        "endpoint": "payment",
+        "execution_ms": 8847.863,
+        "psql_ms": 8849.188,
+        "temp_read": 55860,
+        "temp_written": 44352
+      },
+      {
+        "run": 3,
+        "mode": "concurrent",
+        "schema": "benchmark_reference",
+        "endpoint": "product",
+        "execution_ms": 47555.735,
+        "psql_ms": 47557.461,
+        "temp_read": 338670,
+        "temp_written": 215014
+      },
+      {
+        "run": 3,
+        "mode": "concurrent",
+        "schema": "benchmark_reference",
+        "endpoint": "payment",
+        "execution_ms": 9825.932,
+        "psql_ms": 9827.606,
+        "temp_read": 55860,
+        "temp_written": 44352
+      },
+      {
+        "run": 3,
+        "mode": "individual",
+        "schema": "dw",
+        "endpoint": "product",
+        "execution_ms": 12577.211,
+        "psql_ms": 12578.851,
+        "temp_read": 67385,
+        "temp_written": 67464
+      },
+      {
+        "run": 3,
+        "mode": "individual",
+        "schema": "dw",
+        "endpoint": "payment",
+        "execution_ms": 4959.639,
+        "psql_ms": 4960.826,
+        "temp_read": 33288,
+        "temp_written": 35605
+      },
+      {
+        "run": 3,
+        "mode": "concurrent",
+        "schema": "dw",
+        "endpoint": "product",
+        "execution_ms": 13606.625,
+        "psql_ms": 13607.645,
+        "temp_read": 67385,
+        "temp_written": 67464
+      },
+      {
+        "run": 3,
+        "mode": "concurrent",
+        "schema": "dw",
+        "endpoint": "payment",
+        "execution_ms": 5859.102,
+        "psql_ms": 5861.006,
+        "temp_read": 33288,
+        "temp_written": 35605
+      }
+    ],
+    "product_015_acceptance": {
+      "individual_limit_ms_exclusive": 5000,
+      "concurrent_limit_ms_exclusive": 8000,
+      "passed": false
+    },
+    "cgroup_cpu_max": "200000 100000",
+    "cgroup_memory_max": 2147483648,
+    "products_015_nested_plan": {
+      "external_sort_kb_by_invoice": 56848,
+      "external_sort_kb_by_product": 77496,
+      "temp_read": 67385,
+      "temp_written": 67464
+    },
+    "product_rollup": {
+      "schema": "benchmark_product_rollup",
+      "function_definition_md5": {
+        "product": "ec6d6c7c0a0546c73b27354ad31d7adf",
+        "payment": "3b46044a0abefffe84db951d69cd95da"
+      },
+      "build_wall_ms": 40362,
+      "relation_bytes_including_index": 547807232,
+      "rows_by_grain": {
+        "product": 2638350,
+        "category": 2183213,
+        "brand": 2582043,
+        "total": 45144
+      },
+      "regression": "passed",
+      "individual_limit_ms_exclusive": 5000,
+      "concurrent_limit_ms_exclusive": 8000,
+      "passed_local_benchmark": true,
+      "samples": [
+        {
+          "run": 1,
+          "mode": "individual",
+          "schema": "dw",
+          "endpoint": "product",
+          "execution_ms": 11151.717,
+          "psql_ms": 11154.274,
+          "temp_read": 67385,
+          "temp_written": 67464
+        },
+        {
+          "run": 1,
+          "mode": "individual",
+          "schema": "dw",
+          "endpoint": "payment",
+          "execution_ms": 4285.438,
+          "psql_ms": 4286.502,
+          "temp_read": 33288,
+          "temp_written": 35605
+        },
+        {
+          "run": 1,
+          "mode": "concurrent",
+          "schema": "dw",
+          "endpoint": "product",
+          "execution_ms": 11719.287,
+          "psql_ms": 11720.288,
+          "temp_read": 67385,
+          "temp_written": 67464
+        },
+        {
+          "run": 1,
+          "mode": "concurrent",
+          "schema": "dw",
+          "endpoint": "payment",
+          "execution_ms": 5141.271,
+          "psql_ms": 5142.485,
+          "temp_read": 33288,
+          "temp_written": 35605
+        },
+        {
+          "run": 1,
+          "mode": "individual",
+          "schema": "benchmark_product_rollup",
+          "endpoint": "product",
+          "execution_ms": 2215.763,
+          "psql_ms": 2216.692,
+          "temp_read": 0,
+          "temp_written": 0
+        },
+        {
+          "run": 1,
+          "mode": "individual",
+          "schema": "benchmark_product_rollup",
+          "endpoint": "payment",
+          "execution_ms": 4200.411,
+          "psql_ms": 4201.404,
+          "temp_read": 33288,
+          "temp_written": 35605
+        },
+        {
+          "run": 1,
+          "mode": "concurrent",
+          "schema": "benchmark_product_rollup",
+          "endpoint": "product",
+          "execution_ms": 3188.197,
+          "psql_ms": 3189.267,
+          "temp_read": 0,
+          "temp_written": 0
+        },
+        {
+          "run": 1,
+          "mode": "concurrent",
+          "schema": "benchmark_product_rollup",
+          "endpoint": "payment",
+          "execution_ms": 5987.366,
+          "psql_ms": 5988.405,
+          "temp_read": 33288,
+          "temp_written": 35605
+        },
+        {
+          "run": 2,
+          "mode": "individual",
+          "schema": "benchmark_product_rollup",
+          "endpoint": "product",
+          "execution_ms": 2128.327,
+          "psql_ms": 2129.76,
+          "temp_read": 0,
+          "temp_written": 0
+        },
+        {
+          "run": 2,
+          "mode": "individual",
+          "schema": "benchmark_product_rollup",
+          "endpoint": "payment",
+          "execution_ms": 4446.078,
+          "psql_ms": 4447.475,
+          "temp_read": 33288,
+          "temp_written": 35605
+        },
+        {
+          "run": 2,
+          "mode": "concurrent",
+          "schema": "benchmark_product_rollup",
+          "endpoint": "product",
+          "execution_ms": 3063.666,
+          "psql_ms": 3064.67,
+          "temp_read": 0,
+          "temp_written": 0
+        },
+        {
+          "run": 2,
+          "mode": "concurrent",
+          "schema": "benchmark_product_rollup",
+          "endpoint": "payment",
+          "execution_ms": 6199.175,
+          "psql_ms": 6200.173,
+          "temp_read": 33288,
+          "temp_written": 35605
+        },
+        {
+          "run": 2,
+          "mode": "individual",
+          "schema": "dw",
+          "endpoint": "product",
+          "execution_ms": 11103.276,
+          "psql_ms": 11104.327,
+          "temp_read": 67385,
+          "temp_written": 67464
+        },
+        {
+          "run": 2,
+          "mode": "individual",
+          "schema": "dw",
+          "endpoint": "payment",
+          "execution_ms": 4223.108,
+          "psql_ms": 4224.32,
+          "temp_read": 33288,
+          "temp_written": 35605
+        },
+        {
+          "run": 2,
+          "mode": "concurrent",
+          "schema": "dw",
+          "endpoint": "product",
+          "execution_ms": 11332.515,
+          "psql_ms": 11333.636,
+          "temp_read": 67385,
+          "temp_written": 67464
+        },
+        {
+          "run": 2,
+          "mode": "concurrent",
+          "schema": "dw",
+          "endpoint": "payment",
+          "execution_ms": 4566.132,
+          "psql_ms": 4567.35,
+          "temp_read": 33288,
+          "temp_written": 35605
+        },
+        {
+          "run": 3,
+          "mode": "individual",
+          "schema": "dw",
+          "endpoint": "product",
+          "execution_ms": 11084.697,
+          "psql_ms": 11085.763,
+          "temp_read": 67385,
+          "temp_written": 67464
+        },
+        {
+          "run": 3,
+          "mode": "individual",
+          "schema": "dw",
+          "endpoint": "payment",
+          "execution_ms": 4084.412,
+          "psql_ms": 4085.446,
+          "temp_read": 33288,
+          "temp_written": 35605
+        },
+        {
+          "run": 3,
+          "mode": "concurrent",
+          "schema": "dw",
+          "endpoint": "product",
+          "execution_ms": 11489.729,
+          "psql_ms": 11490.741,
+          "temp_read": 67385,
+          "temp_written": 67464
+        },
+        {
+          "run": 3,
+          "mode": "concurrent",
+          "schema": "dw",
+          "endpoint": "payment",
+          "execution_ms": 4691.151,
+          "psql_ms": 4692.083,
+          "temp_read": 33288,
+          "temp_written": 35605
+        },
+        {
+          "run": 3,
+          "mode": "individual",
+          "schema": "benchmark_product_rollup",
+          "endpoint": "product",
+          "execution_ms": 2156.239,
+          "psql_ms": 2157.235,
+          "temp_read": 0,
+          "temp_written": 0
+        },
+        {
+          "run": 3,
+          "mode": "individual",
+          "schema": "benchmark_product_rollup",
+          "endpoint": "payment",
+          "execution_ms": 4241.449,
+          "psql_ms": 4242.483,
+          "temp_read": 33288,
+          "temp_written": 35605
+        },
+        {
+          "run": 3,
+          "mode": "concurrent",
+          "schema": "benchmark_product_rollup",
+          "endpoint": "product",
+          "execution_ms": 3126.941,
+          "psql_ms": 3128.053,
+          "temp_read": 0,
+          "temp_written": 0
+        },
+        {
+          "run": 3,
+          "mode": "concurrent",
+          "schema": "benchmark_product_rollup",
+          "endpoint": "payment",
+          "execution_ms": 6161.864,
+          "psql_ms": 6162.982,
+          "temp_read": 33288,
+          "temp_written": 35605
+        }
+      ]
+    }
+  },
+  "supplementary_environment": {
+    "version": "PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, 64-bit",
+    "work_mem": "4MB",
+    "jit": "on",
+    "workers_per_gather": "2",
+    "database": "ceiba_dw_benchmark",
+    "synthetic_records": 4290642,
+    "invoices": 730000,
+    "sales_lines": 2665000,
+    "payments": 760000,
+    "role": "ceiba_api via SET ROLE",
+    "storage": "standard schema; local Unix socket",
+    "docker_cpu_memory_limits_applied": false,
+    "auxiliary_instance_running": false
+  },
+  "original_samples": [
+    {
+      "run": 1,
+      "mode": "individual",
+      "schema": "benchmark_reference",
+      "endpoint": "product",
+      "execution_ms": 26036.579,
+      "wall_ms": 26040.6,
+      "temp_read": 363179,
+      "temp_written": 234372
+    },
+    {
+      "run": 1,
+      "mode": "individual",
+      "schema": "benchmark_reference",
+      "endpoint": "payment",
+      "execution_ms": 6865.144,
+      "wall_ms": 6867.7,
+      "temp_read": 64422,
+      "temp_written": 50713
+    },
+    {
+      "run": 1,
+      "mode": "concurrent",
+      "schema": "benchmark_reference",
+      "endpoint": "payment",
+      "execution_ms": 7738.781,
+      "wall_ms": 7740.6,
+      "temp_read": 64422,
+      "temp_written": 50713
+    },
+    {
+      "run": 1,
+      "mode": "concurrent",
+      "schema": "benchmark_reference",
+      "endpoint": "product",
+      "execution_ms": 26973.648,
+      "wall_ms": 26975.6,
+      "temp_read": 363179,
+      "temp_written": 234372
+    },
+    {
+      "run": 2,
+      "mode": "individual",
+      "schema": "benchmark_reference",
+      "endpoint": "product",
+      "execution_ms": 26223.131,
+      "wall_ms": 26225.3,
+      "temp_read": 363179,
+      "temp_written": 234372
+    },
+    {
+      "run": 2,
+      "mode": "individual",
+      "schema": "benchmark_reference",
+      "endpoint": "payment",
+      "execution_ms": 6946.293,
+      "wall_ms": 6948.2,
+      "temp_read": 64422,
+      "temp_written": 50713
+    },
+    {
+      "run": 2,
+      "mode": "concurrent",
+      "schema": "benchmark_reference",
+      "endpoint": "payment",
+      "execution_ms": 7897.873,
+      "wall_ms": 7899.6,
+      "temp_read": 64422,
+      "temp_written": 50713
+    },
+    {
+      "run": 2,
+      "mode": "concurrent",
+      "schema": "benchmark_reference",
+      "endpoint": "product",
+      "execution_ms": 27426.237,
+      "wall_ms": 27428.9,
+      "temp_read": 363179,
+      "temp_written": 234372
+    },
+    {
+      "run": 3,
+      "mode": "individual",
+      "schema": "benchmark_reference",
+      "endpoint": "product",
+      "execution_ms": 28038.181,
+      "wall_ms": 28042.0,
+      "temp_read": 363179,
+      "temp_written": 234372
+    },
+    {
+      "run": 3,
+      "mode": "individual",
+      "schema": "benchmark_reference",
+      "endpoint": "payment",
+      "execution_ms": 8289.152,
+      "wall_ms": 8291.5,
+      "temp_read": 64422,
+      "temp_written": 50713
+    },
+    {
+      "run": 3,
+      "mode": "concurrent",
+      "schema": "benchmark_reference",
+      "endpoint": "payment",
+      "execution_ms": 8532.889,
+      "wall_ms": 8534.8,
+      "temp_read": 64422,
+      "temp_written": 50713
+    },
+    {
+      "run": 3,
+      "mode": "concurrent",
+      "schema": "benchmark_reference",
+      "endpoint": "product",
+      "execution_ms": 30851.235,
+      "wall_ms": 30853.4,
+      "temp_read": 363179,
+      "temp_written": 234372
+    }
+  ],
+  "first_proposal_v11_p1_samples": [
+    {
+      "run": 1,
+      "mode": "individual",
+      "schema": "dw",
+      "endpoint": "product",
+      "execution_ms": 9564.638,
+      "wall_ms": 9566.3,
+      "temp_read": 129240,
+      "temp_written": 99888
+    },
+    {
+      "run": 1,
+      "mode": "individual",
+      "schema": "dw",
+      "endpoint": "payment",
+      "execution_ms": 4538.178,
+      "wall_ms": 4539.7,
+      "temp_read": 41951,
+      "temp_written": 44832
+    },
+    {
+      "run": 1,
+      "mode": "concurrent",
+      "schema": "dw",
+      "endpoint": "payment",
+      "execution_ms": 5106.734,
+      "wall_ms": 5108.4,
+      "temp_read": 41951,
+      "temp_written": 44832
+    },
+    {
+      "run": 1,
+      "mode": "concurrent",
+      "schema": "dw",
+      "endpoint": "product",
+      "execution_ms": 10008.336,
+      "wall_ms": 10009.9,
+      "temp_read": 129238,
+      "temp_written": 99886
+    },
+    {
+      "run": 2,
+      "mode": "individual",
+      "schema": "dw",
+      "endpoint": "product",
+      "execution_ms": 11017.146,
+      "wall_ms": 11019.2,
+      "temp_read": 129240,
+      "temp_written": 99888
+    },
+    {
+      "run": 2,
+      "mode": "individual",
+      "schema": "dw",
+      "endpoint": "payment",
+      "execution_ms": 5248.096,
+      "wall_ms": 5250.3,
+      "temp_read": 41951,
+      "temp_written": 44832
+    },
+    {
+      "run": 2,
+      "mode": "concurrent",
+      "schema": "dw",
+      "endpoint": "payment",
+      "execution_ms": 5240.281,
+      "wall_ms": 5242.3,
+      "temp_read": 41951,
+      "temp_written": 44832
+    },
+    {
+      "run": 2,
+      "mode": "concurrent",
+      "schema": "dw",
+      "endpoint": "product",
+      "execution_ms": 10210.098,
+      "wall_ms": 10212.0,
+      "temp_read": 129239,
+      "temp_written": 99887
+    },
+    {
+      "run": 3,
+      "mode": "individual",
+      "schema": "dw",
+      "endpoint": "product",
+      "execution_ms": 9788.676,
+      "wall_ms": 9790.8,
+      "temp_read": 129240,
+      "temp_written": 99888
+    },
+    {
+      "run": 3,
+      "mode": "individual",
+      "schema": "dw",
+      "endpoint": "payment",
+      "execution_ms": 4582.996,
+      "wall_ms": 4584.8,
+      "temp_read": 41951,
+      "temp_written": 44832
+    },
+    {
+      "run": 3,
+      "mode": "concurrent",
+      "schema": "dw",
+      "endpoint": "payment",
+      "execution_ms": 5159.212,
+      "wall_ms": 5161.1,
+      "temp_read": 41951,
+      "temp_written": 44832
+    },
+    {
+      "run": 3,
+      "mode": "concurrent",
+      "schema": "dw",
+      "endpoint": "product",
+      "execution_ms": 10075.351,
+      "wall_ms": 10077.2,
+      "temp_read": 129239,
+      "temp_written": 99887
+    }
+  ],
+  "final_015_v6_p3_samples": [
+    {
+      "run": 1,
+      "mode": "individual",
+      "schema": "dw",
+      "endpoint": "product",
+      "execution_ms": 8946.198,
+      "wall_ms": 8948.2,
+      "temp_read": 83616,
+      "temp_written": 83700
+    },
+    {
+      "run": 1,
+      "mode": "individual",
+      "schema": "dw",
+      "endpoint": "payment",
+      "execution_ms": 4092.352,
+      "wall_ms": 4094.2,
+      "temp_read": 36686,
+      "temp_written": 42475
+    },
+    {
+      "run": 1,
+      "mode": "concurrent",
+      "schema": "dw",
+      "endpoint": "product",
+      "execution_ms": 9421.285,
+      "wall_ms": 9422.8,
+      "temp_read": 83616,
+      "temp_written": 83700
+    },
+    {
+      "run": 1,
+      "mode": "concurrent",
+      "schema": "dw",
+      "endpoint": "payment",
+      "execution_ms": 4651.149,
+      "wall_ms": 4652.8,
+      "temp_read": 36686,
+      "temp_written": 42475
+    },
+    {
+      "run": 2,
+      "mode": "individual",
+      "schema": "dw",
+      "endpoint": "product",
+      "execution_ms": 9044.068,
+      "wall_ms": 9046.2,
+      "temp_read": 83616,
+      "temp_written": 83700
+    },
+    {
+      "run": 2,
+      "mode": "individual",
+      "schema": "dw",
+      "endpoint": "payment",
+      "execution_ms": 4076.482,
+      "wall_ms": 4078.6,
+      "temp_read": 36686,
+      "temp_written": 42475
+    },
+    {
+      "run": 2,
+      "mode": "concurrent",
+      "schema": "dw",
+      "endpoint": "product",
+      "execution_ms": 9361.034,
+      "wall_ms": 9362.8,
+      "temp_read": 83615,
+      "temp_written": 83699
+    },
+    {
+      "run": 2,
+      "mode": "concurrent",
+      "schema": "dw",
+      "endpoint": "payment",
+      "execution_ms": 4730.461,
+      "wall_ms": 4732.3,
+      "temp_read": 36686,
+      "temp_written": 42475
+    },
+    {
+      "run": 3,
+      "mode": "individual",
+      "schema": "dw",
+      "endpoint": "product",
+      "execution_ms": 8929.28,
+      "wall_ms": 8931.0,
+      "temp_read": 83616,
+      "temp_written": 83700
+    },
+    {
+      "run": 3,
+      "mode": "individual",
+      "schema": "dw",
+      "endpoint": "payment",
+      "execution_ms": 4159.848,
+      "wall_ms": 4161.6,
+      "temp_read": 36686,
+      "temp_written": 42475
+    },
+    {
+      "run": 3,
+      "mode": "concurrent",
+      "schema": "dw",
+      "endpoint": "product",
+      "execution_ms": 9307.727,
+      "wall_ms": 9309.2,
+      "temp_read": 83615,
+      "temp_written": 83699
+    },
+    {
+      "run": 3,
+      "mode": "concurrent",
+      "schema": "dw",
+      "endpoint": "payment",
+      "execution_ms": 4752.88,
+      "wall_ms": 4754.6,
+      "temp_read": 36686,
+      "temp_written": 42475
+    }
+  ],
+  "individual_exploratory_samples": [
+    {
+      "schema": "dw",
+      "endpoint": "product",
+      "mem": "4MB",
+      "jit": "on",
+      "mode": "individual",
+      "execution_ms": 9388.491,
+      "temp_read": 129240,
+      "temp_written": 99888
+    },
+    {
+      "schema": "benchmark_v4",
+      "endpoint": "product",
+      "mem": "4MB",
+      "jit": "on",
+      "mode": "individual",
+      "execution_ms": 12065.67,
+      "temp_read": 131750,
+      "temp_written": 117532
+    },
+    {
+      "schema": "benchmark_v5",
+      "endpoint": "product",
+      "mem": "4MB",
+      "jit": "on",
+      "mode": "individual",
+      "execution_ms": 8946.245,
+      "temp_read": 92016,
+      "temp_written": 83700
+    },
+    {
+      "schema": "dw",
+      "endpoint": "payment",
+      "mem": "4MB",
+      "jit": "on",
+      "mode": "individual",
+      "execution_ms": 4578.943,
+      "temp_read": 41951,
+      "temp_written": 44832
+    },
+    {
+      "schema": "benchmark_p2",
+      "endpoint": "payment",
+      "mem": "4MB",
+      "jit": "on",
+      "mode": "individual",
+      "execution_ms": 4298.299,
+      "temp_read": 41951,
+      "temp_written": 44832
+    },
+    {
+      "schema": "dw",
+      "endpoint": "product",
+      "mem": "4MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 9323.365,
+      "temp_read": 129240,
+      "temp_written": 99888
+    },
+    {
+      "schema": "benchmark_v4",
+      "endpoint": "product",
+      "mem": "4MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 12001.367,
+      "temp_read": 131750,
+      "temp_written": 117532
+    },
+    {
+      "schema": "benchmark_v5",
+      "endpoint": "product",
+      "mem": "4MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 8854.462,
+      "temp_read": 92016,
+      "temp_written": 83700
+    },
+    {
+      "schema": "dw",
+      "endpoint": "payment",
+      "mem": "4MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 4549.973,
+      "temp_read": 41951,
+      "temp_written": 44832
+    },
+    {
+      "schema": "benchmark_p2",
+      "endpoint": "payment",
+      "mem": "4MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 4322.596,
+      "temp_read": 41951,
+      "temp_written": 44832
+    },
+    {
+      "schema": "dw",
+      "endpoint": "product",
+      "mem": "16MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 8866.645,
+      "temp_read": 91158,
+      "temp_written": 61702
+    },
+    {
+      "schema": "benchmark_v4",
+      "endpoint": "product",
+      "mem": "16MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 11364.25,
+      "temp_read": 92613,
+      "temp_written": 76056
+    },
+    {
+      "schema": "benchmark_v5",
+      "endpoint": "product",
+      "mem": "16MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 8615.974,
+      "temp_read": 66202,
+      "temp_written": 57822
+    },
+    {
+      "schema": "dw",
+      "endpoint": "payment",
+      "mem": "16MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 6342.018,
+      "temp_read": 33013,
+      "temp_written": 31362
+    },
+    {
+      "schema": "benchmark_p2",
+      "endpoint": "payment",
+      "mem": "16MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 5053.774,
+      "temp_read": 33013,
+      "temp_written": 31362
+    },
+    {
+      "schema": "benchmark_v5",
+      "endpoint": "product",
+      "mem": "4MB",
+      "jit": "on",
+      "mode": "individual",
+      "execution_ms": 8967.724,
+      "temp_read": 92016,
+      "temp_written": 83700
+    },
+    {
+      "schema": "benchmark_v6",
+      "endpoint": "product",
+      "mem": "4MB",
+      "jit": "on",
+      "mode": "individual",
+      "execution_ms": 8825.478,
+      "temp_read": 83616,
+      "temp_written": 83700
+    },
+    {
+      "schema": "benchmark_p2",
+      "endpoint": "payment",
+      "mem": "4MB",
+      "jit": "on",
+      "mode": "individual",
+      "execution_ms": 4346.585,
+      "temp_read": 41951,
+      "temp_written": 44832
+    },
+    {
+      "schema": "benchmark_p3",
+      "endpoint": "payment",
+      "mem": "4MB",
+      "jit": "on",
+      "mode": "individual",
+      "execution_ms": 4091.866,
+      "temp_read": 36686,
+      "temp_written": 42475
+    },
+    {
+      "schema": "benchmark_v5",
+      "endpoint": "product",
+      "mem": "32MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 8273.848,
+      "temp_read": 53491,
+      "temp_written": 45100
+    },
+    {
+      "schema": "benchmark_v6",
+      "endpoint": "product",
+      "mem": "32MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 8181.304,
+      "temp_read": 45091,
+      "temp_written": 45100
+    },
+    {
+      "schema": "benchmark_p2",
+      "endpoint": "payment",
+      "mem": "32MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 4748.329,
+      "temp_read": 23122,
+      "temp_written": 20234
+    },
+    {
+      "schema": "benchmark_p3",
+      "endpoint": "payment",
+      "mem": "32MB",
+      "jit": "off",
+      "mode": "individual",
+      "execution_ms": 4498.535,
+      "temp_read": 17306,
+      "temp_written": 17326
+    }
+  ],
+  "passed_sql_regression": [
+    "Equivalent JSON for all",
+    "Equivalent JSON for start",
+    "Equivalent JSON for end",
+    "Equivalent JSON for date",
+    "Equivalent JSON for city",
+    "Equivalent JSON for store/null city",
+    "Equivalent JSON for combined",
+    "Equivalent JSON for empty",
+    "Regression passed"
+  ],
+  "discarded_128mb_session": {
+    "settings": {
+      "version": "PostgreSQL 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, 64-bit",
+      "work_mem": "128MB",
+      "jit": "off",
+      "workers_per_gather": "2"
+    },
+    "samples": [
+      {
+        "run": 1,
+        "mode": "individual",
+        "schema": "dw",
+        "endpoint": "product",
+        "execution_ms": 8658.388,
+        "wall_ms": 8660.0,
+        "temp_read": 36690,
+        "temp_written": 36692
+      },
+      {
+        "run": 1,
+        "mode": "individual",
+        "schema": "dw",
+        "endpoint": "payment",
+        "execution_ms": 4635.551,
+        "wall_ms": 4637.3,
+        "temp_read": 1011,
+        "temp_written": 2095
+      },
+      {
+        "run": 1,
+        "mode": "concurrent",
+        "schema": "dw",
+        "endpoint": "product",
+        "execution_ms": 9419.884,
+        "wall_ms": 9421.8,
+        "temp_read": 36690,
+        "temp_written": 36692
+      },
+      {
+        "run": 1,
+        "mode": "concurrent",
+        "schema": "dw",
+        "endpoint": "payment",
+        "execution_ms": 5094.847,
+        "wall_ms": 5097.4,
+        "temp_read": 1011,
+        "temp_written": 2095
+      }
+    ]
+  },
+  "nested_plan_inspection": {
+    "product": {
+      "function_definition_md5": "1b3c26feda33a51cb02c51e8eafd1990",
+      "external_sort_kb_by_invoice": 67136,
+      "external_sort_kb_by_product": 108504
+    },
+    "payment": {
+      "function_definition_md5": "99a34bf327ef2259c83fb5a7b95bfec3",
+      "hash_aggregate_disk_kb_by_invoice_and_method": 62544,
+      "hash_aggregate_disk_kb_by_invoice": 27696
+    }
+  }
+}
