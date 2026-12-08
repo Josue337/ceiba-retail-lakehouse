@@ -12,6 +12,8 @@ const dir = path.join(__dirname, "..");
 const port = Number(process.env.CEIBA_TEST_PORT ?? 3477);
 const origin = `https://127.0.0.1:${port}`;
 const code = "c".repeat(64);
+const realUpstream = process.env.CEIBA_BROWSER_LOCAL_UPSTREAM;
+if (realUpstream) assert.match(realUpstream, /^http:\/\/127\.0\.0\.1:\d+$/);
 Object.assign(process.env, {
   NODE_ENV: "production",
   DASHBOARD_ORIGIN: origin,
@@ -38,6 +40,8 @@ fixtures["/sales/filters"].cities.push("Otra ciudad sintética");
 const requests = [];
 let summary = fixtures["/sales/summary"];
 let productsStatus = 200;
+let analyticalInFlight = 0;
+let peakAnalytical = 0;
 const originalFetch = global.fetch;
 global.fetch = async (input, init) => {
   const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url);
@@ -52,13 +56,23 @@ global.fetch = async (input, init) => {
     assert.equal(headers.get("cookie"), null);
   }
   requests.push({ route, search: Object.fromEntries(url.searchParams) });
-  await wait(180);
-  if (route === "/sales/products" && productsStatus !== 200) {
-    return Response.json({ error: "upstream private diagnostic" }, { status: productsStatus });
+  if (route !== "/health") peakAnalytical = Math.max(peakAnalytical, ++analyticalInFlight);
+  try {
+    if (realUpstream) {
+      const response = await originalFetch(realUpstream + route + url.search);
+      const bytes = await response.arrayBuffer();
+      return new Response(bytes, { status: response.status, headers: response.headers });
+    }
+    await wait(180);
+    if (route === "/sales/products" && productsStatus !== 200) {
+      return Response.json({ error: "upstream private diagnostic" }, { status: productsStatus });
+    }
+    const data = route === "/sales/summary" ? summary : fixtures[route];
+    assert.ok(data, route);
+    return Response.json(data);
+  } finally {
+    if (route !== "/health") analyticalInFlight--;
   }
-  const data = route === "/sales/summary" ? summary : fixtures[route];
-  assert.ok(data, route);
-  return Response.json(data);
 };
 
 async function run() {
@@ -120,13 +134,44 @@ async function run() {
     await page.getByLabel("Código de acceso").fill(code);
     await page.getByRole("button", { name: "Ingresar" }).click();
     await lookup("Consultando…").waitFor();
+    if (realUpstream) {
+      await salesCard().locator(".report-kpi-value").waitFor();
+      assert.equal(requests.some(({ route }) => route === "/sales/products"), false);
+      const productsLink = page.locator('a.overview-detail[href="/productos"]');
+      const full = page.waitForResponse((response) => response.url().endsWith("/api/sales/products"));
+      await productsLink.click();
+      await lookup("Cargando rendimiento de productos...").waitFor();
+      const fullResponse = await full;
+      assert.equal(fullResponse.status(), 200);
+      assert.ok((await fullResponse.json()).summary.invoiceCount > 0);
+      await lookup("Ventas por categoría").waitFor();
+      await page.getByLabel("Fecha inicial").fill("2025-01-01");
+      const filtered = page.waitForResponse((response) => response.url().includes("/api/sales/products?") &&
+        response.url().includes("endDate=2025-01-31"));
+      await page.getByLabel("Fecha final").fill("2025-01-31");
+      assert.equal((await filtered).status(), 200);
+      await lookup("Ventas por categoría").waitFor();
+      await page.getByRole("link", { name: "Volver al tablero" }).click();
+      assert.equal(await page.getByLabel("Fecha inicial").inputValue(), "2025-01-01");
+      assert.equal(await page.getByLabel("Fecha final").inputValue(), "2025-01-31");
+      await refresh().click();
+      await page.getByText(/Última actualización:/).waitFor();
+      assert.ok(peakAnalytical <= 2);
+      assert.deepEqual(pageErrors, []);
+      console.log("PASS PostgreSQL: acceso, KPI, Productos bajo demanda, rango explícito, navegación y refresco");
+      return;
+    }
     await salesCard().getByText(money(summary.totalSales), { exact: true }).waitFor();
     const cookie = (await context.cookies()).find(({ name }) => name === "__Host-ceiba-session");
     assert.ok(cookie?.secure && cookie.httpOnly && cookie.sameSite === "Strict");
     assert.equal(await page.evaluate(() => document.cookie.includes("ceiba-session")), false);
     assert.equal(await page.locator(".overview-kpis .report-kpi").count(), 5);
     assert.equal(await page.locator(".overview-grid .overview-detail").count(), 8);
+    assert.equal(requests.find(({ route }) => !["/health", "/sales/filters"].includes(route))?.route, "/sales/summary");
+    assert.equal(requests.some(({ route }) => route === "/sales/products"), false);
+    await page.getByText("Mapa de ventas por municipio", { exact: true }).scrollIntoViewIfNeeded();
     await page.locator(".leaflet-interactive").first().waitFor();
+    await page.evaluate(() => window.scrollTo(0, 0));
     console.log("PASS: acceso, sesión Secure/HttpOnly, carga inicial, cinco KPI, siete gráficas y mapa");
 
     for (const [label, width, height] of [["escritorio", 1440, 1000], ["tableta", 820, 1100], ["movil", 390, 844]]) {
@@ -150,10 +195,10 @@ async function run() {
     await page.waitForFunction(() => document.querySelector("select[aria-labelledby=report-filter-city]")?.value === "Ciudad sintética");
     await page.getByLabel("Fecha inicial").fill("2026-07-01");
     await page.getByLabel("Fecha final").fill("2026-07-31");
-    const filtered = page.waitForResponse((response) => response.url().includes("/api/sales/products") &&
-      response.url().includes("storeId=SYN-01"));
     await page.getByLabel("Tienda", { exact: true }).selectOption("SYN-01");
-    await filtered;
+    assert.equal(requests.some(({ route }) => route === "/sales/products"), false);
+    await page.setViewportSize({ width: 1440, height: 650 });
+    await page.evaluate(() => window.scrollTo(0, 0));
     await salesCard().getByText(money(summary.totalSales), { exact: true }).waitFor();
     await page.waitForFunction(() => document.querySelectorAll(".overview-state[role=status]").length === 0);
     const before = requests.length;
@@ -161,10 +206,13 @@ async function run() {
     await refresh().click();
     await lookup("Actualizando datos…").waitFor();
     await salesCard().getByText(money(247.91), { exact: true }).waitFor();
-    await page.getByText(/Última actualización completa/).waitFor();
+    await page.getByText(/Última actualización:/).waitFor();
     const refreshed = requests.slice(before);
-    assert.equal(refreshed.length, 9);
-    assert.equal(new Set(refreshed.map(({ route }) => route)).size, 9);
+    assert.ok(refreshed.some(({ route }) => route === "/sales/summary"));
+    assert.ok(refreshed.some(({ route }) => route === "/lakehouse/status"));
+    assert.ok(refreshed.every(({ route }) => !["/sales/products", "/sales/payments", "/sales/customers"].includes(route)));
+    assert.equal(new Set(refreshed.map(({ route }) => route)).size, refreshed.length);
+    assert.ok(peakAnalytical <= 2);
     for (const { route, search } of refreshed) {
       if (!["/sales/filters", "/lakehouse/status"].includes(route)) {
         assert.deepEqual(search, { startDate: "2026-07-01", endDate: "2026-07-31", city: "Ciudad sintética", storeId: "SYN-01" });
@@ -173,7 +221,7 @@ async function run() {
     assert.equal(await page.getByLabel("Ciudad", { exact: true }).inputValue(), "Ciudad sintética");
     assert.equal(await page.getByLabel("Tienda", { exact: true }).inputValue(), "SYN-01");
     if (evidence) await page.screenshot({ path: path.join(evidence, "actualizacion.png") });
-    console.log("PASS: filtro desde la gráfica, filtros combinados, nueve consultas sin duplicados y nuevo KPI");
+    console.log("PASS: filtro desde la gráfica, filtros combinados, consultas visibles sin duplicados y nuevo KPI");
 
     for (const [route, heading] of [
       ["ventas", "Ventas por día"], ["tiendas", "Detalle de establecimientos"],
@@ -194,13 +242,14 @@ async function run() {
 
     fixtures["/lakehouse/status"].latestPublication.executionId = "00000000-0000-4000-8000-000000000002";
     productsStatus = 404;
+    await page.getByLabel("Fecha final").fill("2026-07-30");
     summary = { totalSales: 0, invoiceCount: 0, averageTicket: 0, customerCount: 0 };
     await refresh().click();
     await lookup("No hay facturas aprobadas para los filtros seleccionados.").waitFor();
-    await lookup("Este endpoint todavía no está disponible.").waitFor();
-    await lookup("1 de 9 consultas fallaron. Puedes volver a actualizar.").waitFor();
     await lookup("Monitorización detectó un cambio de publicación Gold.").waitFor();
     const productPanel = page.locator(".overview-panel").filter({ hasText: "Productos más vendidos" });
+    await productPanel.getByRole("button", { name: "Consultar productos" }).click();
+    await lookup("Este endpoint todavía no está disponible.").waitFor();
     productsStatus = 403;
     await productPanel.getByRole("button", { name: "Reintentar" }).click();
     await lookup("La API rechazó la autorización del servidor.").waitFor();

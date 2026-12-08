@@ -33,7 +33,7 @@ export default function DashboardRefresh() {
     setUpdating(true);
     setFailures(0);
     try {
-      const result = await refreshDashboard(client, filters);
+      const result = await refreshDashboard(client);
       setFailures(result.failures);
       setPublicationChanged(result.publicationChanged);
       if (result.failures === 0) setLastSuccess(Date.now());
@@ -51,10 +51,14 @@ export default function DashboardRefresh() {
       </button>
       <div aria-live="polite">
         {!updating && backgroundFetching > 0 && <p>Actualizando consultas…</p>}
-        {!updating && failures > 0 && <p>{failures} de 9 consultas fallaron. Puedes volver a actualizar.</p>}
-        {lastSuccess && <p>Última actualización completa: {clock.format(lastSuccess)} (Bogotá)</p>}
+        {!updating && failures > 0 && (
+          <p>
+            {failures === 1 ? "Una consulta falló." : `${failures} consultas fallaron.`}
+            {" Puedes volver a actualizar."}
+          </p>
+        )}
+        {lastSuccess && <p>Última actualización: {clock.format(lastSuccess)} (Bogotá)</p>}
         {!updating && publicationChanged && <p>Monitorización detectó un cambio de publicación Gold.</p>}
-        {(lastSuccess || failures > 0) && <p>Cada informe se consulta por separado.</p>}
       </div>
     </div>
   );
