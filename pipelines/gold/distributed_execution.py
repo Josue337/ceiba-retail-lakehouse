@@ -146,6 +146,7 @@ def run_gold(
     control,
     *,
     backfill=None,
+    monthly_aggregates_version=None,
 ):
     if control.store.table_name != config.control_table:
         raise ValueError("Gold control table differs from runtime")
@@ -235,4 +236,5 @@ def run_gold(
         save,
         materialize=write,
         verify_output=verify_output,
+        monthly_aggregates_version=monthly_aggregates_version,
     )

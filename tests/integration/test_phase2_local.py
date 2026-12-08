@@ -41,7 +41,7 @@ ROUTES = (
 
 
 @pytest.fixture
-def warehouse():
+def warehouse(request):
     if not DSN:
         pytest.skip("Set CEIBA_TEST_POSTGRES_DSN for isolated PostgreSQL")
     settings = conninfo_to_dict(DSN)
@@ -50,6 +50,9 @@ def warehouse():
         host not in {"127.0.0.1", "::1"}
         and not host.startswith("/")
         or settings.get("hostaddr")
+        or settings.get("service")
+        or os.environ.get("PGHOSTADDR")
+        or os.environ.get("PGSERVICE")
         or "," in host
     ):
         pytest.fail("Use an explicit loopback address or local Unix socket")
@@ -59,7 +62,9 @@ def warehouse():
     dsn = make_conninfo(DSN, dbname=name)
     with psycopg.connect(dsn, autocommit=True) as connection:
         migrations = sorted((ROOT / "sql/migrations").glob("*.sql"))
-        for index, path in enumerate(migrations):
+        for index, path in enumerate(
+            migrations[: getattr(request, "param", len(migrations))]
+        ):
             connection.execute(path.read_text())
             if index == 0:
                 connection.execute(

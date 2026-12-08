@@ -2,6 +2,7 @@
 
 import re
 import sys
+from os import environ
 
 from pipelines.common.control_store import ControlStore
 from pipelines.common.glue_arguments import GLUE_ARGUMENTS, resolve_runtime
@@ -82,6 +83,7 @@ def execute(
     from pipelines.common.glue_job import run_glue
     from pipelines.gold.distributed_execution import run_gold
 
+    monthly_version = environ.get("CUSTOMER_CEIBA_GOLD_MONTHLY_AGGREGATES")
     return run_glue(
         config,
         lambda spark: run_gold(
@@ -93,6 +95,7 @@ def execute(
             silver_store,
             control,
             backfill=backfill,
+            monthly_aggregates_version=monthly_version,
         ),
     )
 

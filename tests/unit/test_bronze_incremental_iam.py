@@ -109,6 +109,7 @@ def policy(tmp_path_factory):
         f"statements = [{','.join(statements)}]\n}}\n"
         f"locals {{\n{block_body(root, 'locals')}\n}}\n"
         "locals { silver_release_jobs = {} }\n"
+        "locals { gold_release_jobs = {} }\n"
         'variable "project_name" { default = "synthetic" }\n'
         'variable "environment" { default = "test" }\n'
         'variable "phase2_glue_jobs" { default = {} }\n'
@@ -533,6 +534,7 @@ def glue_config():
         "aws_iam_role.silver_gold[name].arn": '"managed-publication-role"',
         "local.silver_gold_jobs": "{}",
         "local.silver_release_jobs": "{}",
+        "local.gold_release_jobs": "{}",
         "local.silver_gold_temp": "{}",
         "var.silver_gold_arguments": "{}",
         "var.silver_gold_control_enabled": "false",
@@ -603,7 +605,9 @@ def test_glue_protected_arguments(tmp_path):
     args = [value for item in application_args.items() for value in item]
     assert vars(parse_args(args)) == {
         name[2:].replace("-", "_"): value for name, value in application_args.items()
-    }
+    } | {"september_approval_sha256": None}
+    with pytest.raises(SystemExit):
+        parse_args([*args, "--september-approval-sha256", "b" * 64])
     for name in application_args:
         remaining = [
             value

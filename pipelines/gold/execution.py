@@ -20,6 +20,28 @@ from pipelines.silver.execution import (
 )
 
 
+def refresh_monthly(cursor, generation, fingerprint, *, advancing):
+    """Enforce the 016 result contract within the caller's Gold transaction."""
+    cursor.execute(
+        "SELECT dw_product_monthly.refresh_generation(%s::bigint, %s::text)",
+        (generation, fingerprint),
+    )
+    result = cursor.fetchone()[0]
+    statuses = ("incremental", "rebuilt") if advancing else ("already_current",)
+    if (
+        not isinstance(result, dict)
+        or result.get("status") not in statuses
+        or type(result.get("generation")) is not int
+        or result["generation"] != generation
+        or type(result.get("rows")) is not int
+        or result["rows"] < 0
+        or type(result.get("months_rebuilt")) is not int
+        or result["months_rebuilt"] < 0
+        or (not advancing and result["months_rebuilt"] != 0)
+    ):
+        raise ValueError("Unexpected monthly aggregate generation or refresh result")
+
+
 def read_pointer(cursor):
     cursor.execute("""
         SELECT generation, silver_generation, silver_fingerprint, source_fingerprint,
@@ -69,6 +91,7 @@ def publish_gold(
     *,
     materialize=None,
     verify_output=None,
+    monthly_aggregates_version=None,
 ):
     """Commit data and its recovery receipt together, then advance DynamoDB."""
     if control.stage != "gold":
@@ -80,22 +103,30 @@ def publish_gold(
 
     if (materialize is None) != (verify_output is None):
         raise ValueError("Gold materialization and verification must be paired")
+    if monthly_aggregates_version not in (None, "016"):
+        raise ValueError("Unsupported Gold monthly aggregate integration version")
+    monthly_enabled = monthly_aggregates_version is not None
 
     claim = control.claim()
     if claim["status"] == "ALREADY_PUBLISHED":
         record = claim["run"]
         with connection.transaction(), connection.cursor() as cursor:
+            if monthly_enabled:
+                cursor.execute("SET LOCAL lock_timeout = '10s'")
+                acquire_publication_lock(cursor)
             pointer = read_pointer(cursor)
-        if (
-            pointer is None
-            or pointer[0] != record["generation"]
-            or pointer[3] != control.fingerprint
-            or any(
-                pointer[5][field] != record["output_manifest"][field]
-                for field in ("manifest_key", "manifest_sha256")
-            )
-        ):
-            raise ValueError("PostgreSQL and DynamoDB current publications differ")
+            if (
+                pointer is None
+                or pointer[0] != record["generation"]
+                or pointer[3] != control.fingerprint
+                or any(
+                    pointer[5][field] != record["output_manifest"][field]
+                    for field in ("manifest_key", "manifest_sha256")
+                )
+            ):
+                raise ValueError("PostgreSQL and DynamoDB current publications differ")
+            if monthly_enabled:
+                refresh_monthly(cursor, pointer[0], pointer[3], advancing=False)
         if verify_output is not None:
             verify_output(pointer[5], pointer[6], record["output_manifest"])
         return claim
@@ -118,6 +149,10 @@ def publish_gold(
             if pointer[0] != generation:
                 raise ValueError("Gold recovery generation mismatch")
             receipt_owner, reference, body = pointer[4:]
+            if monthly_enabled:
+                refresh_monthly(
+                    cursor, generation, control.fingerprint, advancing=False
+                )
             status = "RECOVERED"
         else:
             if pointer is None:
@@ -127,6 +162,10 @@ def publish_gold(
                 if cursor.fetchone()[0]:
                     raise ValueError(
                         "Existing warehouse requires a reviewed pointer migration"
+                    )
+                if monthly_enabled:
+                    raise ValueError(
+                        "Initialize monthly aggregates on committed Gold first"
                     )
             elif pointer[3] != predecessor or pointer[0] != generation - 1:
                 raise ValueError("PostgreSQL and DynamoDB predecessors differ")
@@ -156,6 +195,9 @@ def publish_gold(
                     "silver_reference": silver_reference,
                     "equivalence": "business_keys",
                 }
+            if monthly_enabled:
+                # Reject an uninitialized or inconsistent predecessor before DW writes.
+                refresh_monthly(cursor, pointer[0], pointer[3], advancing=False)
             counts, changes = load_snapshot(cursor, gold)
             verify_source()
             receipt_owner = control.owner
@@ -183,6 +225,8 @@ def publish_gold(
                 verify_output(reference, body)
             record_publication(cursor, UUID(receipt_owner), control.fingerprint, counts)
             update_pointer(cursor, generation, silver, control, reference, body)
+            if monthly_enabled:
+                refresh_monthly(cursor, generation, control.fingerprint, advancing=True)
             status = "PUBLISHED"
         control.renew(token)
 
@@ -224,7 +268,15 @@ def local_receipt(destination, reference, body):
 
 
 def publish_local_gold(
-    spark, connection, silver_root, silver_store, control, secret, destination
+    spark,
+    connection,
+    silver_root,
+    silver_store,
+    control,
+    secret,
+    destination,
+    *,
+    monthly_aggregates_version=None,
 ):
     """Exercise the bridge against a local warehouse and synthetic Silver."""
     from pipelines.gold.pipeline import transform_gold
@@ -261,4 +313,5 @@ def publish_local_gold(
         ),
         verify,
         partial(local_receipt, destination),
+        monthly_aggregates_version=monthly_aggregates_version,
     )

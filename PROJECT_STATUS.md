@@ -154,6 +154,25 @@ confirmación del perfil regional y la semántica de `VR_BRUTO`. La revisión
 local presenta los contratos y los permisos e interfaces para la intervención
 posterior de IAM y Step Functions. [Contrato y procedimiento](docs/architecture/d23-5-1-september-batch.md).
 
+## D23.5.1.1 — Integración transaccional local de Gold y 016
+
+Gold refresca los agregados mensuales en la transacción que registra el
+recibo y CURRENT de PostgreSQL cuando se habilita la versión `016`.
+El laboratorio sintético validó claves sustitutas, conciliación Decimal,
+rollback conjunto, fencing y recuperación tras un COMMIT de resultado
+desconocido. Los dos casos de aprobación Gold corregidos pasaron.
+
+La mediana local pasó de 0,737 s con 015 a 0,787 s con la integración y
+90.112 bytes de almacenamiento auxiliar en la muestra de 12.000 facturas.
+Quedan pendientes la capacidad oficial, la autorización de activación y
+la latencia HTTP de D23.4.3. El lote 03 original sigue reservado.
+[Contrato, resultados y secuencia futura](docs/architecture/d23-5-1-1-gold-monthly.md).
+
+El diagnóstico final del 8 de diciembre corrigió los fixtures locales de
+Terraform y una aserción de argumentos Bronze de D23.5.1. Pasaron los
+92 casos afectados y 15 planes Terraform con AWS simulado. D23.5.2 sigue
+pendiente. [Clasificación y evidencia](docs/architecture/d23-5-1-1-gold-monthly.md#diagnóstico-final-del-8-de-diciembre).
+
 ## Pending decisions
 
 - AWS deployment region selected: us-east-2.

@@ -7,7 +7,7 @@ import pytest
 
 from pipelines.common.publication_identity import build_identity
 from pipelines.gold.glue_job import invoke, prepare_execution
-from pipelines.gold.invoker import verify_approval
+from pipelines.gold.invoker import verify_invocation
 from tests.unit.test_phase2_publication import CONFIG
 
 
@@ -40,11 +40,14 @@ def test_gold_invoker_requires_persisted_approval(monkeypatch, request_args):
     config, args = prepare_execution(["gold.py"], Mock(return_value=request_args))
     s3, ddb, secrets = Mock(), Mock(), Mock()
     approved = Mock(side_effect=ValueError("approval denied"))
-    monkeypatch.setattr("pipelines.gold.glue_job.verify_approval", approved)
+    connect = Mock()
+    monkeypatch.setattr("pipelines.gold.glue_job.verify_invocation", approved)
+    monkeypatch.setattr("pipelines.gold.glue_job.connect_warehouse", connect)
     with pytest.raises(ValueError, match="approval denied"):
         invoke(config, args, config.artifact_revision, s3, ddb, secrets)
     secrets.get_secret_value.assert_not_called()
     ddb.transact_get_items.assert_not_called()
+    connect.assert_not_called()
 
 
 def test_gold_approval_binds_warehouse_version_and_routes_controls(
@@ -79,12 +82,11 @@ def test_gold_approval_binds_warehouse_version_and_routes_controls(
     s3, ddb, secrets = Mock(), Mock(), Mock()
     read = Mock(return_value=approval)
     monkeypatch.setattr("pipelines.gold.invoker.read_reference", read)
-    assert (
-        verify_approval(s3, config, args, config.artifact_revision, clock=lambda: 100)
-        == identity
-    )
+    assert verify_invocation(
+        s3, config, args, config.artifact_revision, clock=lambda: 100
+    ) == (identity, None)
     with pytest.raises(ValueError, match="does not match"):
-        verify_approval(
+        verify_invocation(
             s3,
             config,
             {**args, "warehouse_secret_version_id": "x" * 32},
@@ -92,7 +94,8 @@ def test_gold_approval_binds_warehouse_version_and_routes_controls(
             clock=lambda: 100,
         )
     monkeypatch.setattr(
-        "pipelines.gold.glue_job.verify_approval", Mock(return_value=identity)
+        "pipelines.gold.glue_job.verify_invocation",
+        lambda *args: verify_invocation(*args, clock=lambda: 100),
     )
     secret = Mock(return_value={})
     monkeypatch.setattr("pipelines.gold.glue_job.read_secret", secret)
@@ -119,6 +122,7 @@ def test_gold_approval_binds_warehouse_version_and_routes_controls(
     assert control.store.table_name == "gold-control"
     assert control.store.pipeline_id == "ceiba-retail-gold"
     assert control.owner == config.execution_id
+    assert execute.call_args.kwargs == {"backfill": None}
 
 
 def test_gold_rejects_wrong_region_or_flag_duplicates(request_args):
