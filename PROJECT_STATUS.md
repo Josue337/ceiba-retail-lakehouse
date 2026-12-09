@@ -206,6 +206,35 @@ sin reemplazos ni bajas. Quedan pendientes la autorización de apply, la
 publicación de código y cuarentena y los dos ARN independientes.
 [Alcance y procedimiento](docs/architecture/d23-5-2-september-workflow.md#protección-por-prefijo-d2353ab2).
 
+## D23.5.3.B.5 — Activación IAM
+
+Se aplicó el plan IAM autorizado con tres altas y cuatro cambios en sitio,
+sin bajas ni reemplazos. Silver y Gold Approver confían en el rol de entrada
+de aprobación y reciben lectura versionada de sus manifiestos G1. Se
+cotejaron las cuatro confianzas y las tres políticas efectivas. Los dos
+punteros `CURRENT` siguen en G1 con la misma llave, versión y SHA-256. El
+flujo de septiembre y el flag mensual siguen deshabilitados. La aprobación
+operativa se separa por sesión AWS Login. Ambos integrantes conservan acceso
+al rol administrativo base, por lo que la separación no constituye
+aislamiento administrativo absoluto. La cuarentena vacía queda pendiente
+del visto bueno verificable de Juan y de autorización de publicación.
+
+## D23.5.3.D.1 — Plan oficial del workflow
+
+El plan completo propone 23 altas, 12 cambios en sitio, 0 bajas y
+0 reemplazos. Configura Step Functions Standard de inicio manual y fija
+la cuarentena oficial por llave, VersionId y SHA-256. Se cotejaron las
+tres fuentes previas, los nueve artefactos Glue y los dos punteros G1.
+La política S3 conserva las denegaciones y los dos sellos Athena en
+15.094 bytes. La Lambda de control solo recibe los campos de Bronze
+que consume y Terraform verifica el límite de 4 KiB. Pasaron cinco
+pruebas Terraform dirigidas y el ZIP se reprodujo byte a byte.
+
+El plan y la verificación posterior se guardaron fuera del repositorio.
+El despliegue requiere autorización explícita. Los agregados mensuales
+siguen deshabilitados hasta inicializar y conciliar G1 y confirmar la
+capacidad de Neon.
+
 ## Pending decisions
 
 - AWS deployment region selected: us-east-2.
@@ -1040,3 +1069,77 @@ eventos Spark privado.
 
 [Informe oficial](docs/architecture/d23-5-3-c4-monthly-017-neon.md) |
 [Evidencia consolidada](docs/evidence/d23-5-3-c4-monthly-017-neon.json).
+
+## D23.5.3.C.5 — Validacion local de integracion final
+
+Estado: PASS_LOCAL_WITH_DEPLOYMENT_PENDING.
+
+### Implementacion y publicaciones
+
+- D.3 desplegado previamente en AWS.
+- Migracion 017 instalada oficialmente en Neon.
+- Gold G1 y Silver G1 preservadas.
+- Monthly contiene 71.767 agregados.
+- Diez commits publicados en la rama de integracion.
+- Commit remoto verificado: 37ec494.
+- Rama main preservada.
+
+### Auditoria de preservacion
+
+- Landing y Bronze sin referencias detectadas al lote 03.
+- Controles DynamoDB consultados sin registros del lote 03.
+- Silver y Gold G1 verificados mediante manifiestos
+  versionados y SHA-256.
+- Auditoria complementaria: 31/31 controles aprobados.
+- Step Functions sin ejecuciones visibles.
+- Neon G1 y Monthly 017 preservados.
+- Alcance limitado a registros e historiales disponibles.
+
+### Correcciones locales
+
+- Recuperacion Landing mediante FAILED_RETRYABLE.
+- Transicion condicional protegida por propiedad y fencing.
+- Conservacion del ValueError original.
+- Tres pruebas sinteticas de regresion aprobadas.
+- Fixtures de aprobaciones negativas corregidos.
+
+### Validaciones locales finales
+
+- Pytest dirigido: 353 aprobadas, cero fallos.
+- Duracion: 34,92 segundos.
+- Once suites unitarias ejecutadas.
+- Terraform simulado: 5 aprobadas, cero fallos.
+- Terraform validate: PASS.
+- Ruff y formato de seis archivos Python: PASS.
+- Formato de siete archivos Terraform: PASS.
+- Git diff --check: PASS.
+
+Las pruebas Terraform se ejecutaron en copia temporal,
+con proveedor AWS simulado, sin estado real y sin
+autocarga de variables locales Silver.
+
+### Observaciones y restricciones
+
+- La correspondencia entre operational_identity_userids
+  de D.3 y las variables locales Silver no esta verificada.
+- silver-release.auto.tfvars.json permanece intacto y
+  debe excluirse de los commits.
+- Las correcciones Python locales requieren sincronizacion
+  posterior de los artefactos desplegados.
+- La advertencia expected_bucket_owner queda documentada.
+- La validacion HTTP obtuvo 36 respuestas satisfactorias
+  dentro de 15 segundos, con objetivos de referencia
+  5/8 segundos no cumplidos integralmente.
+- La validacion real OIDC y extremo a extremo sigue pendiente.
+- La suite completa del repositorio no ha sido certificada.
+
+### Siguiente intervencion
+
+Preparar integracion Git selectiva y verificar la
+configuracion efectiva antes de cualquier despliegue.
+
+El lote 03 original permanece reservado exclusivamente
+para la sustentacion. No se autoriza carga, procesamiento,
+ejecucion incremental ni publicacion G2.
+
+Fase B: no autorizada.
