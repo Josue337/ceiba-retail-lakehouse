@@ -1,0 +1,37 @@
+{
+  "protocol": "D23.5.3.C.10",
+  "status": "GO_READY_FOR_DEMO",
+  "timestamp": "2026-12-09T06:47:28.902836+00:00",
+  "verified_revision": "14be1d1e0b103b0fc009fd2075ac81a6c4c2d80e",
+  "preflight": "12/12",
+  "terraform_semantic_review": "15/15",
+  "catalog_unit_tests": "17/17",
+  "stable_catalog": {
+    "silver": 17,
+    "gold": 12
+  },
+  "security": {
+    "status": "PASS_WITH_OBSERVABILITY_LIMITATION",
+    "successful_sts_events": 21,
+    "protected_api_routes": 9
+  },
+  "monthly_integration": "PASS",
+  "deployed_gold_artifact": "PASS",
+  "business_reconciliation": {
+    "generation": 1,
+    "summary": "PASS",
+    "payments": "PASS"
+  },
+  "limitations": [
+    "API Gateway historical access and execution logs unavailable.",
+    "Individual benchmark requests cannot be correlated with STS sessions.",
+    "Historical Vercel response bodies unavailable.",
+    "Independent SQL reconciliation covered summary and payments, not every product KPI.",
+    "Effective-access audit was not exhaustive.",
+    "Stable catalog refresh is an operator step and is not atomic.",
+    "G2 runtime and dashboard refresh remain reserved for the live demonstration."
+  ],
+  "g2_runtime_validated": false,
+  "phase_b_authorized": false,
+  "lot03_upload_authorized": false
+}

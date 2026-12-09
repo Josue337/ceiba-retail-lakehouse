@@ -1246,3 +1246,34 @@ Operational variables for subsequent authorized plans:
 
 Use the enabled monthly configuration instead of the
 historical C6 variables. Keep all historical publication seals.
+
+## D23.5.3.C.10 - Final technical readiness
+
+Decision: GO_READY_FOR_DEMO.
+
+- Final infrastructure preflight: PASS, 12/12.
+- Monthly integration deployment: PASS.
+- Deployed Gold monthly contract: PASS.
+- Three deployed Gold modules match local source.
+- Independent API/SQL sales summary reconciliation: PASS.
+- Independent API/SQL payment reconciliation: PASS.
+- Official Silver and Gold G1 preserved.
+- Vercel benchmark evidence reviewed: PASS.
+- Dashboard publication-aware refresh reviewed in source.
+- Security: PASS_WITH_OBSERVABILITY_LIMITATION.
+- 21 successful STS events observed.
+- Nine commercial API routes protected by AWS_IAM.
+
+Limitations:
+
+- Historical API Gateway access logs unavailable.
+- Historical Vercel response bodies unavailable.
+- Product KPIs were not independently reconciled in full.
+- Effective access audit was not exhaustive.
+- Stable catalog refresh requires an operator step.
+- Multi-table stable catalog updates are not atomic.
+- G2 has not been executed.
+
+The original lot 03 remains reserved for the live
+demonstration. Execution requires explicit authorization
+and a fresh operational preflight.
