@@ -1143,3 +1143,75 @@ para la sustentacion. No se autoriza carga, procesamiento,
 ejecucion incremental ni publicacion G2.
 
 Fase B: no autorizada.
+
+## D23.5.3.C.6 — Sincronizacion definitiva AWS
+
+Estado: PASS_DEPLOYMENT_VERIFIED.
+
+### Resultados definitivos
+
+- Codigo fuente publicado: cca7ffc.
+- Pytest dirigido: 353/353.
+- Terraform simulado: 5/5.
+- Identidades operativas IAM: 2/2.
+- Fuentes del artefacto verificadas: 92.
+- Drift conciliado: 6/6 atributos.
+- Preflight de despliegue: 20/20.
+- Terraform apply: 0 creados, 2 actualizados, 0 destruidos.
+- Verificacion postdeployment: 37/37.
+- Lambda Control y Lambda Landing sincronizadas.
+
+### Artefacto desplegado
+
+SHA-256:
+
+`5954c88d162e25381abeab1b445c34380329c51738811a21e08dd812635522a5`
+
+Artefacto construido desde el commit:
+
+`cca7ffc6f36b543530d06b5e5cd4ecf20829ebe1`
+
+La revision operativa D.3 permanece preservada.
+
+### Preservacion operativa
+
+- Runtime, handler, arquitectura, memoria y timeout preservados.
+- Roles IAM y variables de entorno preservados.
+- Step Functions STANDARD activa, con definicion preservada.
+- Sin ejecuciones activas durante las verificaciones.
+- Silver G1 y Gold G1 preservadas.
+- Configuracion privada Silver intacta.
+- ZIP historico D.3 conservado para eventual recuperacion.
+- No se autoriza una reversion automatica.
+
+### Evidencias privadas
+
+Directorio de referencia:
+
+`~/.local/state/ceiba/d2353-workflow-sync-c6/`
+
+- artifact-verification.json
+- final-deployment-preflight.json
+- deployment-authorization.json
+- deployment-result.json
+- postdeployment-verification.json
+- infrastructure-closure.json
+
+Los archivos privados y planes Terraform no deben
+incorporarse al repositorio.
+
+### Actividades pendientes
+
+- Validacion real de Vercel OIDC y AWS STS.
+- Validacion integral de API Gateway y dashboard G1.
+- Evaluacion de objetivos de latencia HTTP.
+- Go/No-Go academico y operativo.
+- Preparacion y ensayo de sustentacion.
+
+La sincronizacion verificada no constituye una prueba
+funcional del workflow incremental.
+
+Fase B: no autorizada.
+
+El lote 03 original permanece reservado exclusivamente
+para la sustentacion.
