@@ -72,7 +72,8 @@ variable "gold_candidate_revision" {
 }
 
 locals {
-  d22_release = jsondecode(file("${path.module}/../docs/evidence/d22-release.json"))
+  d22_release          = jsondecode(file("${path.module}/../docs/evidence/d22-release.json"))
+  gold_g1_manifest_key = jsondecode(file("${path.module}/../docs/evidence/d22-gold-activation.json")).gold_publication.receipt.manifest_key
   gold_bundle = var.gold_bundle == null ? {
     artifact_revision = local.d22_release.artifact_revision
     artifacts = { for name, data in local.d22_release.artifacts : name => {
@@ -121,7 +122,13 @@ locals {
   }
   gold_operator_reads = {
     publisher = local.gold_artifacts
-    approver  = concat(local.gold_approval_keys, [local.d22_release.silver.manifest_key])
+    approver = concat(
+      local.gold_approval_keys,
+      [local.d22_release.silver.manifest_key, local.gold_g1_manifest_key],
+      local.september_enabled ? [
+        "${local.september_silver_run}/_published.json"
+      ] : []
+    )
     invoker = concat(local.gold_artifacts, local.gold_approval_keys, [
       local.d22_release.silver.manifest_key, "${local.publication_runs.gold}/_published.json",
     ])
@@ -150,6 +157,8 @@ data "aws_s3_object" "gold_release" {
 resource "aws_iam_role" "gold_operator" {
   for_each = var.gold_operations_enabled ? local.gold_operator_roles : {}
 
+  depends_on = [aws_iam_role_policy.operational_entry]
+
   name                 = "${local.gold_job_name}-${each.key}"
   max_session_duration = 3600
   assume_role_policy = jsonencode({
@@ -158,7 +167,7 @@ resource "aws_iam_role" "gold_operator" {
       Effect = "Allow"
       Action = "sts:AssumeRole"
       Principal = {
-        AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/managed/AccountFullAccessRole"
+        AWS = each.key == "approver" ? lookup(local.operational_entry_arns, "approver", local.operational_login_role_arn) : local.operational_login_role_arn
       }
     }]
   })

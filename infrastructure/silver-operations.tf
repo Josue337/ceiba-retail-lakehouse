@@ -80,7 +80,14 @@ locals {
     approver = {
       create  = local.silver_operator_approvals
       current = local.silver_operator_approvals
-      version = concat(local.silver_operator_approvals, local.silver_operator_sources)
+      version = distinct(concat(
+        local.silver_operator_approvals,
+        local.silver_operator_sources, [local.d22_release.silver.manifest_key],
+        local.september_enabled ? concat(
+          [for ref in values(var.september_workflow.prior_sources) : ref.manifest_key],
+          ["${local.september_bronze_run}/_published.json"]
+        ) : []
+      ))
     }
     invoker = {
       create  = []
@@ -93,6 +100,8 @@ locals {
 resource "aws_iam_role" "silver_operator" {
   for_each = var.silver_operations_enabled ? local.silver_operator_role_arns : {}
 
+  depends_on = [aws_iam_role_policy.operational_entry]
+
   name                 = "${local.name_prefix}-silver-${each.key}"
   max_session_duration = 3600
   assume_role_policy = jsonencode({
@@ -101,7 +110,7 @@ resource "aws_iam_role" "silver_operator" {
       Effect = "Allow"
       Action = "sts:AssumeRole"
       Principal = {
-        AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/managed/AccountFullAccessRole"
+        AWS = each.key == "approver" ? lookup(local.operational_entry_arns, "approver", local.operational_login_role_arn) : local.operational_login_role_arn
       }
     }]
   })

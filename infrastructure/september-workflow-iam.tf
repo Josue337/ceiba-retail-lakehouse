@@ -250,12 +250,24 @@ resource "aws_iam_role_policy_attachment" "september_jobs" {
 resource "aws_iam_role" "september_operator" {
   for_each = local.september_enabled ? toset(["operator", "approver"]) : toset([])
   name     = "${local.september_name}-${each.key}"
+
+  lifecycle {
+    precondition {
+      condition = var.operational_identity_userids == null ? true : (
+        var.september_workflow["${each.key}_arn"] ==
+        local.operational_entry_arns[each.key]
+      )
+      error_message = "The configured September principal must match its operational entry role."
+    }
+  }
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect    = "Allow"
-      Action    = "sts:AssumeRole"
-      Principal = { AWS = each.key == "operator" ? var.september_workflow.operator_arn : var.september_workflow.approver_arn }
+      Effect = "Allow"
+      Action = "sts:AssumeRole"
+      Principal = {
+        AWS = lookup(local.operational_entry_arns, each.key, var.september_workflow["${each.key}_arn"])
+      }
     }]
   })
 }
@@ -277,6 +289,29 @@ resource "aws_iam_role_policy" "september_operator" {
         Effect   = "Allow", Action = ["states:DescribeExecution", "states:GetExecutionHistory", "states:StopExecution"]
         Resource = "arn:aws:states:${var.aws_region}:${local.september_account}:execution:${local.september_name}:*"
       },
-    ] : statement if each.key == "operator"])
+      ] : statement if each.key == "operator"], [
+      for statement in [
+        {
+          Effect   = "Allow"
+          Action   = "s3:GetBucketVersioning"
+          Resource = local.lakehouse_arn
+        },
+        {
+          Effect = "Allow"
+          Action = "s3:GetObjectVersion"
+          Resource = [
+            for key in distinct(concat(
+              local.september_control_manifests,
+              values(local.september_gates),
+              [for ref in values(var.september_workflow.prior_sources) : ref.manifest_key]
+            )) : "${local.lakehouse_arn}/${key}"
+          ]
+        },
+        {
+          Effect   = "Allow"
+          Action   = ["states:DescribeExecution", "states:GetExecutionHistory"]
+          Resource = "arn:aws:states:${var.aws_region}:${local.september_account}:execution:${local.september_name}:*"
+        }
+    ] : statement if each.key == "approver"])
   })
 }
