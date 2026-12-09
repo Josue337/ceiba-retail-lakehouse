@@ -145,6 +145,17 @@ locals {
     quarantine       = var.september_workflow.quarantine
   }) : null
 
+  september_control_env = local.september_enabled ? jsonencode(merge(local.september_settings, {
+    # Bronze uses the batch control record instead of a Silver/Gold publication identity.
+    bronze = {
+      for key, value in local.september_job_config.bronze : key => value
+      if !contains(["execution", "predecessor", "revision"], key)
+    }
+  })) : ""
+  september_control_env_bytes = length(jsonencode({
+    WORKFLOW = base64gzip(local.september_control_env)
+  }))
+
   september_lambda_trust = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "lambda.amazonaws.com" } }]
@@ -172,7 +183,7 @@ resource "aws_lambda_function" "september" {
   handler                        = "orchestration.${each.key}.handler"
   filename                       = var.september_workflow.artifact_path
   source_code_hash               = try(filebase64sha256(var.september_workflow.artifact_path), null)
-  memory_size                    = each.key == "landing" ? 10240 : 1024
+  memory_size                    = each.key == "landing" ? 3008 : 1024
   timeout                        = each.key == "landing" ? 895 : 300
   reserved_concurrent_executions = -1
 
@@ -183,7 +194,7 @@ resource "aws_lambda_function" "september" {
       REVISION      = var.september_workflow.revision
       LANDING_TABLE = aws_dynamodb_table.batch_control.name
       } : {
-      WORKFLOW = jsonencode(local.september_settings)
+      WORKFLOW = base64gzip(local.september_control_env)
     }
   }
 
@@ -191,6 +202,10 @@ resource "aws_lambda_function" "september" {
     precondition {
       condition     = try(filesha256(var.september_workflow.artifact_path) == var.september_workflow.artifact_sha256, false)
       error_message = "Build and verify the September Lambda ZIP locally before deployment."
+    }
+    precondition {
+      condition     = each.key != "control" || local.september_control_env_bytes <= 3500
+      error_message = "The serialized September Lambda environment exceeds the 3500-byte planning budget."
     }
   }
   depends_on = [aws_iam_role_policy.september_landing, aws_iam_role_policy.september_control]

@@ -263,18 +263,27 @@ class LandingObjects:
     def put_or_verify(
         self,
         key: str,
-        content: bytes,
+        content: bytes | bytearray | None,
         sha256: str,
         content_type: str,
         *,
         verify_only: bool,
         before_write: Callable[[], None] | None = None,
+        size: int | None = None,
+        content_loader: Callable[[], bytes | bytearray] | None = None,
     ) -> str:
+        if content is not None:
+            expected_size = len(content)
+        elif size is not None and content_loader is not None:
+            expected_size = size
+        else:
+            raise IngestionError("MISSING_OBJECT_CONTENT")
         checksum = checksum_base64(sha256)
         written_version = None
+        payload = content
         for attempt in range(S3_ATTEMPTS):
             try:
-                found = self.head(key, len(content), checksum)
+                found = self.head(key, expected_size, checksum)
                 if found:
                     if written_version and found != written_version:
                         raise IngestionError("REMOTE_VERSION_CONFLICT")
@@ -284,11 +293,18 @@ class LandingObjects:
                 if written_version is None:
                     if before_write is not None:
                         before_write()
+                    if payload is None:
+                        payload = content_loader()
+                        if len(payload) != expected_size:
+                            raise IngestionError("SOURCE_SIZE_MISMATCH")
+                        # Confirmar lease vigente tras leer el objeto.
+                        if before_write is not None:
+                            before_write()
                     result = self.s3.put_object(
                         **self.destination,
                         Key=key,
-                        Body=content,
-                        ContentLength=len(content),
+                        Body=payload,
+                        ContentLength=expected_size,
                         ContentType=content_type,
                         IfNoneMatch="*",
                         ChecksumSHA256=checksum,
@@ -297,7 +313,7 @@ class LandingObjects:
                     written_version = result.get("VersionId")
                     if not written_version or written_version == "null":
                         raise IngestionError("MISSING_WRITE_VERSION")
-                    found = self.head(key, len(content), checksum)
+                    found = self.head(key, expected_size, checksum)
                     if found and found != written_version:
                         raise IngestionError("REMOTE_VERSION_CONFLICT")
                     if found:
@@ -357,6 +373,8 @@ def failure_status(error: Exception) -> tuple[str, str]:
         return "BLOCKED", "AWS_REQUEST_REJECTED"
     if isinstance(error, RETRYABLE_TRANSPORT):
         return "FAILED_RETRYABLE", "AWS_TRANSPORT_FAILURE"
+    if isinstance(error, ValueError):
+        return "FAILED_RETRYABLE", "SOURCE_INTEGRITY_FAILURE"
     if isinstance(error, IngestionError):
         if error.code in {"S3_RETRY_EXHAUSTED", "LEASE_MARGIN_INSUFFICIENT"}:
             return "FAILED_RETRYABLE", error.code
@@ -393,13 +411,18 @@ def publish(
             content_type = (
                 "text/csv" if source.format == "csv" else "application/x-ndjson"
             )
+            content = getattr(source, "content", None)
+            loader = getattr(source, "load_content", None)
+            size = len(content) if content is not None else source.size_bytes
             version = objects.put_or_verify(
                 key,
-                source.content,
+                content,
                 source.sha256,
                 content_type,
                 verify_only=already_published,
                 before_write=check_lease,
+                size=size,
+                content_loader=loader,
             )
             references.append(
                 {**source.metadata(), "s3_key": key, "version_id": version}
@@ -448,7 +471,7 @@ def publish(
             "status": "ALREADY_PUBLISHED" if already_published else "PUBLISHED",
             "ingested_at": item["ingested_at"],
         }
-    except (ClientError, *RETRYABLE_TRANSPORT, IngestionError) as error:
+    except (ClientError, *RETRYABLE_TRANSPORT, IngestionError, ValueError) as error:
         status, code = failure_status(error)
         if not already_published and code != "LEASE_LOST":
             try:
@@ -456,4 +479,6 @@ def publish(
             except (ClientError, *RETRYABLE_TRANSPORT, IngestionError):
                 # Preserve the original failure. The lease permits later recovery.
                 pass
+        if isinstance(error, ValueError):
+            raise
         raise IngestionError(code) from None

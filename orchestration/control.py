@@ -1,5 +1,7 @@
 """Read-only publication gates for the September Standard workflow."""
 
+import base64
+import gzip
 import json
 import time
 from os import environ
@@ -38,6 +40,10 @@ from scripts.catalog_silver_gold_athena import build_plan, verify_catalog, verif
 
 REF_FIELDS = "manifest_key manifest_version_id manifest_sha256"
 STAGES = ("bronze", "silver", "gold")
+
+
+def workflow_config(encoded):
+    return json.loads(gzip.decompress(base64.b64decode(encoded)))
 
 
 def reference(item):
@@ -389,7 +395,7 @@ def handler(event, _context):
         )
         if stage not in (*STAGES, "final"):
             raise ValueError("Unknown workflow stage")
-        cfg = json.loads(environ["WORKFLOW"])
+        cfg = workflow_config(environ["WORKFLOW"])
         service = Verifier(
             boto3.client("s3", config=CLIENT),
             boto3.client("glue", config=CLIENT),

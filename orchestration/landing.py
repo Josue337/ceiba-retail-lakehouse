@@ -1,24 +1,25 @@
 """Validate an independently approved September reception and publish Landing."""
 
+import csv
 import hashlib
+import io
 import json
 import time
+from dataclasses import dataclass
 from os import environ
 
 import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from pipelines.bronze.incremental_manifest import validate_version_id
+from pipelines.bronze.incremental_manifest import validate_sha256, validate_version_id
 from pipelines.bronze.incremental_reader import read_versioned_object
 from pipelines.common.manifest import reject_duplicate_keys, reject_nonfinite
 from pipelines.common.publication_identity import require_hex
 from pipelines.ingestion.incremental_publication import Destination, publish
 from pipelines.ingestion.incremental_source import (
     BRONZE_SCHEMA,
-    Batch,
     IngestionError,
-    Source,
     canonical_json,
     digest,
     september_authorization,
@@ -30,14 +31,306 @@ from pipelines.ingestion.september_contract import (
     SEPTEMBER_CONTRACT,
     SEPTEMBER_VERSION,
     convert_rows,
-    regional_rows,
     validate_profile,
 )
 
 ROOT = "manifests/september-workflow"
 FILES = SEPTEMBER_CONTRACT["files"]
 MAX_GATE_BYTES = 64 * 1024
+STREAM_CHUNK_BYTES = 64 * 1024
+READ_CHUNK_BYTES = 256 * 1024
 CLIENT = Config(connect_timeout=5, read_timeout=45, retries={"total_max_attempts": 1})
+
+
+class _HashedBoundedStream(io.RawIOBase):
+    """Stream acotado que calcula SHA-256 y valida BOM sin retener el archivo."""
+
+    def __init__(self, body, expected_size: int) -> None:
+        self._body = body
+        self._expected_size = expected_size
+        self._hasher = hashlib.sha256()
+        self.total = 0
+        self._prefix = bytearray()
+        self._prefix_pos = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def check_bom(self, encoding: str) -> None:
+        while len(self._prefix) < 3:
+            chunk = self._body.read(3 - len(self._prefix))
+            if not chunk:
+                break
+            self.total += len(chunk)
+            if self.total > self._expected_size:
+                raise ValueError("Incomplete S3 object content")
+            self._hasher.update(chunk)
+            self._prefix.extend(chunk)
+        has_bom = bytes(self._prefix).startswith(b"\xef\xbb\xbf")
+        if has_bom != (encoding == "UTF-8-SIG"):
+            raise ValueError("September CSV BOM mismatch")
+
+    def readinto(self, target) -> int:
+        if not target:
+            return 0
+        if self._prefix_pos < len(self._prefix):
+            available = len(self._prefix) - self._prefix_pos
+            take = min(len(target), available)
+            target[:take] = self._prefix[self._prefix_pos : self._prefix_pos + take]
+            self._prefix_pos += take
+            if self._prefix_pos == len(self._prefix):
+                self._prefix.clear()
+                self._prefix_pos = 0
+            return take
+        chunk = self._body.read(len(target))
+        if not chunk:
+            return 0
+        size = len(chunk)
+        if size > len(target):
+            raise ValueError("Unexpected stream read size")
+        self.total += size
+        if self.total > self._expected_size:
+            raise ValueError("Incomplete S3 object content")
+        self._hasher.update(chunk)
+        target[:size] = chunk
+        return size
+
+    def hexdigest(self) -> str:
+        return self._hasher.hexdigest()
+
+
+@dataclass(frozen=True)
+class _SourceReader:
+    """Lector diferido de un único objeto sin capturar buffers en closures."""
+
+    s3: object
+    bucket: str
+    owner: str
+    key: str
+    version_id: str
+    sha256: str
+    size_bytes: int
+
+    def __call__(self) -> bytearray:
+        return _read_bounded_versioned_object(
+            self.s3,
+            bucket=self.bucket,
+            owner=self.owner,
+            key=self.key,
+            version_id=self.version_id,
+            sha256=self.sha256,
+            expected_size=self.size_bytes,
+        )
+
+
+@dataclass(frozen=True)
+class _ValidatedSource:
+    """Metadatos validados de una fuente sin retener su contenido en RAM."""
+
+    name: str
+    format: str
+    size_bytes: int
+    sha256: str
+    records: int
+    encoding: str
+    load_content: _SourceReader
+
+    def metadata(self) -> dict:
+        return {
+            "name": self.name,
+            "format": self.format,
+            "encoding": self.encoding,
+            "size_bytes": self.size_bytes,
+            "records": self.records,
+            "sha256": self.sha256,
+        }
+
+
+@dataclass(frozen=True)
+class _ValidatedBatch:
+    """Descriptor de lote validado en streaming compatible con publish()."""
+
+    batch_id: str
+    source_period: str
+    contract_version: str
+    contract_sha256: str
+    files: tuple[_ValidatedSource, ...]
+    regional_profile: dict
+
+    @property
+    def number(self) -> str:
+        return self.batch_id.removeprefix("lote_")
+
+    def identity(self) -> dict:
+        return {
+            "batch_id": self.batch_id,
+            "source_period": self.source_period,
+            "contract_version": self.contract_version,
+            "contract_sha256": self.contract_sha256,
+            "files": [
+                source.metadata()
+                for source in sorted(self.files, key=lambda source: source.name)
+            ],
+            "regional_profile": self.regional_profile,
+        }
+
+    @property
+    def sha256(self) -> str:
+        return digest(canonical_json(self.identity()))
+
+    def report(self) -> dict:
+        return {
+            **self.identity(),
+            "batch_sha256": self.sha256,
+            "totals": {
+                "files": len(self.files),
+                "bytes": sum(source.size_bytes for source in self.files),
+                "records": sum(source.records for source in self.files),
+            },
+        }
+
+
+def _regional_csv_rows(text_stream, filename: str):
+    """Iterar filas CSV en streaming aplicando las reglas exactas del contrato."""
+    spec = FILES[filename]
+    try:
+        rows = csv.reader(
+            text_stream, delimiter=SEPTEMBER_CONTRACT["delimiter"], strict=True
+        )
+        if next(rows, None) != spec["headers"]:
+            raise ValueError("September CSV header mismatch")
+        for row in rows:
+            if len(row) != len(spec["headers"]) or any(
+                any(char in value for char in ("\r", "\n", "\x00")) for value in row
+            ):
+                raise ValueError("Invalid September CSV shape")
+            yield row
+    except UnicodeError:
+        raise ValueError("Invalid September CSV encoding") from None
+    except csv.Error:
+        raise ValueError("Invalid September CSV syntax") from None
+
+
+def _open_verified_object(
+    s3,
+    *,
+    bucket: str,
+    owner: str,
+    key: str,
+    version_id: str,
+    expected_size: int,
+):
+    response = s3.get_object(
+        Bucket=bucket,
+        Key=key,
+        VersionId=version_id,
+        ExpectedBucketOwner=owner,
+    )
+    body = response["Body"]
+    try:
+        if response.get("VersionId") != version_id:
+            raise ValueError("S3 object version mismatch")
+        if response.get("ServerSideEncryption") != "AES256":
+            raise ValueError("Unexpected S3 encryption")
+        size = response.get("ContentLength")
+        if type(size) is not int or not 0 <= size <= MAX_SOURCE_BYTES:
+            raise ValueError("Invalid S3 object size")
+        if size != expected_size:
+            raise ValueError("S3 object size mismatch")
+        return body, size
+    except Exception:
+        body.close()
+        raise
+
+
+def _validate_source_stream(
+    s3,
+    *,
+    bucket: str,
+    owner: str,
+    key: str,
+    version_id: str,
+    sha256: str,
+    expected_size: int,
+    name: str,
+    spec: dict,
+    fields: list[dict],
+    profile: dict,
+) -> int:
+    """Validar integridad, codificación, esquema y conteo en streaming."""
+    validate_version_id(version_id)
+    validate_sha256(sha256)
+    body, size = _open_verified_object(
+        s3,
+        bucket=bucket,
+        owner=owner,
+        key=key,
+        version_id=version_id,
+        expected_size=expected_size,
+    )
+    try:
+        raw = _HashedBoundedStream(body, size)
+        raw.check_bom(profile["encoding"])
+        count = 0
+        with io.BufferedReader(raw, buffer_size=STREAM_CHUNK_BYTES) as buffered:
+            with io.TextIOWrapper(
+                buffered, encoding=profile["encoding"], newline=""
+            ) as text:
+                for _ in convert_rows(
+                    _regional_csv_rows(text, name), spec, fields, profile
+                ):
+                    count += 1
+        if raw.total != size or body.read(1):
+            raise ValueError("Incomplete S3 object content")
+        if raw.hexdigest() != sha256:
+            raise ValueError("SHA-256 checksum mismatch")
+        return count
+    finally:
+        body.close()
+
+
+def _read_bounded_versioned_object(
+    s3,
+    *,
+    bucket: str,
+    owner: str,
+    key: str,
+    version_id: str,
+    sha256: str,
+    expected_size: int,
+) -> bytearray:
+    """Leer un único objeto en un bytearray exacto evitando picos duplicados."""
+    validate_version_id(version_id)
+    validate_sha256(sha256)
+    body, size = _open_verified_object(
+        s3,
+        bucket=bucket,
+        owner=owner,
+        key=key,
+        version_id=version_id,
+        expected_size=expected_size,
+    )
+    try:
+        buf = bytearray(size)
+        offset = 0
+        hasher = hashlib.sha256()
+        while offset < size:
+            chunk = body.read(min(READ_CHUNK_BYTES, size - offset))
+            if not chunk:
+                raise ValueError("Incomplete S3 object content")
+            end = offset + len(chunk)
+            if end > size:
+                raise ValueError("Incomplete S3 object content")
+            buf[offset:end] = chunk
+            hasher.update(chunk)
+            offset = end
+        if body.read(1):
+            raise ValueError("Incomplete S3 object content")
+        if hasher.hexdigest() != sha256:
+            raise ValueError("SHA-256 checksum mismatch")
+        return buf
+    finally:
+        body.close()
 
 
 def exact(value, fields):
@@ -135,31 +428,43 @@ def ingest(s3, table, destination, revision, execution, request, *, now=None):
     sources = []
     for name in sorted(FILES):
         item, spec = indexed[name], FILES[name]
-        content = read_versioned_object(
+        source_key = f"reception/september/{reception}/{name}"
+        source_version = approval["versions"][name]
+        count = _validate_source_stream(
             s3,
             bucket=destination.bucket,
             owner=destination.owner,
-            key=f"reception/september/{reception}/{name}",
-            version_id=approval["versions"][name],
+            key=source_key,
+            version_id=source_version,
             sha256=item["sha256"],
             expected_size=item["size_bytes"],
-            max_bytes=MAX_SOURCE_BYTES,
-        )
-        count = sum(
-            1
-            for _ in convert_rows(
-                regional_rows(content, name, profile),
-                spec,
-                schema[spec["table"]]["fields"],
-                profile,
-            )
+            name=name,
+            spec=spec,
+            fields=schema[spec["table"]]["fields"],
+            profile=profile,
         )
         if count != item["records"]:
             raise ValueError("September source count differs from approval")
         sources.append(
-            Source(name, "csv", content, item["sha256"], count, {}, profile["encoding"])
+            _ValidatedSource(
+                name=name,
+                format="csv",
+                size_bytes=item["size_bytes"],
+                sha256=item["sha256"],
+                records=count,
+                encoding=profile["encoding"],
+                load_content=_SourceReader(
+                    s3=s3,
+                    bucket=destination.bucket,
+                    owner=destination.owner,
+                    key=source_key,
+                    version_id=source_version,
+                    sha256=item["sha256"],
+                    size_bytes=item["size_bytes"],
+                ),
+            )
         )
-    batch = Batch(
+    batch = _ValidatedBatch(
         SEPTEMBER,
         SEPTEMBER_CONTRACT["source_period"],
         SEPTEMBER_VERSION,

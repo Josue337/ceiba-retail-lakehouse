@@ -399,3 +399,358 @@ def test_gold_receipt_attestation(monkeypatch):
         == current["output_manifest"]
     )
     check.assert_called_once_with("pointer", current, body)
+
+
+class _TrackedStream:
+    """Simula StreamingBody registrando cierres y leyendo trozos pequeños."""
+
+    def __init__(self, data: bytes, max_chunk: int | None = None) -> None:
+        self._data = data
+        self._pos = 0
+        self._max_chunk = max_chunk
+        self.closed = False
+
+    def read(self, amt: int = -1) -> bytes:
+        if self._pos >= len(self._data):
+            return b""
+        if amt is None or amt < 0:
+            amt = len(self._data) - self._pos
+        if self._max_chunk is not None:
+            amt = min(amt, self._max_chunk)
+        end = min(len(self._data), self._pos + amt)
+        chunk = self._data[self._pos : end]
+        self._pos = end
+        return chunk
+
+    def close(self) -> None:
+        self.closed = True
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        "truncated",
+        "overflow",
+        "sha256_mismatch",
+        "bad_utf8",
+        "bad_shape",
+        "bad_conversion",
+        "bom_unexpected",
+        "bom_missing",
+    ],
+)
+def test_streaming_validation_rejects_and_closes_streams(intake, problem):
+    s3, table, destination, approved = intake
+    opened_streams = []
+    target_name = "NOVEDADES_CAJAS_SEP2026.csv"
+    target_key = f"reception/september/{RUN}/{target_name}"
+    meta, body = s3.objects[target_key]
+
+    if problem == "bom_unexpected":
+        body = b"\xef\xbb\xbf" + body
+    elif problem == "bom_missing":
+        approved["candidate"]["regional_profile"]["encoding"] = "UTF-8-SIG"
+        for entry in approved["candidate"]["files"]:
+            entry["encoding"] = "UTF-8-SIG"
+            k = f"reception/september/{RUN}/{entry['name']}"
+            if entry["name"] == "NOVEDADES_CAJAS_SEP2026.csv":
+                continue
+            m, b = s3.objects[k]
+            utf8_body = b"\xef\xbb\xbf" + b.decode("CP1252").encode("utf-8")
+            s3.add(k, utf8_body)
+            entry.update(size_bytes=len(utf8_body), sha256=digest(utf8_body))
+    elif problem == "bad_utf8":
+        approved["candidate"]["regional_profile"]["encoding"] = "UTF-8"
+        for entry in approved["candidate"]["files"]:
+            entry["encoding"] = "UTF-8"
+        body = body + b"\xff"
+    elif problem == "bad_shape":
+        body = body + b"00025;3;POS\n"
+    elif problem == "bad_conversion":
+        body = body.replace(b";2;", b";NO_INT;")
+
+    if problem not in {"truncated", "overflow", "sha256_mismatch"}:
+        s3.add(target_key, body)
+        for entry in approved["candidate"]["files"]:
+            if entry["name"] == target_name:
+                entry.update(size_bytes=len(body), sha256=digest(body))
+
+    orig_get = s3.get_object
+
+    def tracked_get_object(**kwargs):
+        resp = orig_get(**kwargs)
+        if not kwargs["Key"].startswith("reception/september/"):
+            return resp
+        raw_bytes = resp["Body"].read()
+        if kwargs["Key"] == target_key:
+            if problem == "truncated":
+                raw_bytes = raw_bytes[:-1]
+            elif problem == "overflow":
+                raw_bytes = raw_bytes + b"X"
+            elif problem == "sha256_mismatch":
+                raw_bytes = raw_bytes[:-1] + (b"X" if raw_bytes[-1:] != b"X" else b"Y")
+        stream = _TrackedStream(raw_bytes, max_chunk=2)
+        opened_streams.append(stream)
+        return {**resp, "Body": stream}
+
+    s3.get_object = tracked_get_object
+    request = {"authorization": put_gate(s3, "start", approved)}
+
+    with pytest.raises(ValueError):
+        landing.ingest(s3, table, destination, REV, RUN, request, now=NOW)
+
+    assert opened_streams and all(stream.closed for stream in opened_streams)
+    assert table.history == [] and not s3.puts
+
+
+def test_fragmented_bom_utf8_sig_succeeds_and_closes_streams(tmp_path):
+    batch = capture(write_september_sources(tmp_path))
+    destination = Destination(BUCKET, OWNER)
+    s3 = S3(destination)
+    profile = {**batch.regional_profile, "encoding": "UTF-8-SIG"}
+    files_meta = []
+    for source in batch.files:
+        raw_sig = b"\xef\xbb\xbf" + source.content.decode("CP1252").encode("utf-8")
+        s3.add(f"reception/september/{RUN}/{source.name}", raw_sig)
+        files_meta.append(
+            {
+                "name": source.name,
+                "format": "csv",
+                "encoding": "UTF-8-SIG",
+                "size_bytes": len(raw_sig),
+                "records": source.records,
+                "sha256": digest(raw_sig),
+            }
+        )
+    identity = {
+        "batch_id": batch.batch_id,
+        "source_period": batch.source_period,
+        "contract_version": batch.contract_version,
+        "contract_sha256": batch.contract_sha256,
+        "files": files_meta,
+        "regional_profile": profile,
+    }
+    approved = {
+        "candidate": september_authorization(identity),
+        "versions": {source.name: "v1" for source in batch.files},
+        "reception": RUN,
+        "launch_bronze": True,
+    }
+    opened_streams = []
+    orig_get = s3.get_object
+
+    def tracked_get_object(**kwargs):
+        resp = orig_get(**kwargs)
+        if not kwargs["Key"].startswith("reception/september/"):
+            return resp
+        stream = _TrackedStream(resp["Body"].read(), max_chunk=1)
+        opened_streams.append(stream)
+        return {**resp, "Body": stream}
+
+    s3.get_object = tracked_get_object
+    request = {"authorization": put_gate(s3, "start", approved)}
+    table = MemoryTable(batch_id=batch.batch_id)
+    result = landing.ingest(s3, table, destination, REV, RUN, request, now=NOW)
+
+    assert result["batch_sha256"] == digest(canonical_json(identity))
+    assert opened_streams and all(stream.closed for stream in opened_streams)
+
+
+def test_deferred_readers_capture_no_buffers_or_closures():
+    import gc
+
+    reader = landing._SourceReader(
+        s3=object(),
+        bucket=BUCKET,
+        owner=OWNER,
+        key="reception/september/x/a.csv",
+        version_id="v1",
+        sha256="a" * 64,
+        size_bytes=123,
+    )
+    assert getattr(reader.__call__, "__closure__", None) is None
+    assert not any(
+        isinstance(ref_obj, (bytes, bytearray)) for ref_obj in gc.get_referents(reader)
+    )
+
+
+def test_partial_failure_recovery_skips_redownload_of_published_files(
+    intake, monkeypatch
+):
+    from pipelines.ingestion import incremental_publication as pub
+
+    monkeypatch.setattr(pub.time, "sleep", lambda _: None)
+    s3, table, destination, approved = intake
+    request = {"authorization": put_gate(s3, "start", approved)}
+
+    reception_reads = []
+    orig_get = s3.get_object
+
+    def counting_get(**kwargs):
+        if kwargs["Key"].startswith("reception/september/"):
+            reception_reads.append(kwargs["Key"].rsplit("/", 1)[-1])
+        return orig_get(**kwargs)
+
+    s3.get_object = counting_get
+    sorted_names = sorted(landing.FILES)
+    s3.failed_key = f"landing/incremental/lote=03/{sorted_names[3]}"
+
+    with pytest.raises(IngestionError, match="S3_RETRY_EXHAUSTED"):
+        landing.ingest(s3, table, destination, REV, RUN, request, now=NOW)
+
+    assert table.item["status"] == "FAILED_RETRYABLE"
+    published = sum(
+        s3.puts[f"landing/incremental/lote=03/{n}"] for n in sorted_names[:3]
+    )
+    assert published == 3
+
+    reception_reads.clear()
+    s3.failed_key = None
+    result = landing.ingest(s3, table, destination, REV, RUN, request, now=NOW)
+
+    assert table.item["status"] == "PUBLISHED"
+    assert result["landing"]["manifest_key"] == LANDING_KEY
+    # Fase 1 lee los 7 archivos (1 vez c/u), pero Fase 2 solo descarga 4..7.
+    for published_name in sorted_names[:3]:
+        assert reception_reads.count(published_name) == 1
+    for remaining_name in sorted_names[3:]:
+        assert reception_reads.count(remaining_name) == 2
+
+
+def test_lease_expiration_during_second_read_aborts_before_put(intake, monkeypatch):
+    from pipelines.ingestion import incremental_publication as pub
+
+    clock = [NOW]
+    monkeypatch.setattr(pub, "now_epoch", lambda: clock[0])
+    s3, table, destination, approved = intake
+    request = {"authorization": put_gate(s3, "start", approved)}
+
+    orig_get = s3.get_object
+    phase = {"reads": 0}
+
+    def expiring_get(**kwargs):
+        if kwargs["Key"].startswith("reception/september/"):
+            phase["reads"] += 1
+            # En lectura #8 (Fase 2), avanzar reloj más allá del lease (120s).
+            if phase["reads"] == 8:
+                clock[0] += pub.LEASE_SECONDS + 1
+        return orig_get(**kwargs)
+
+    s3.get_object = expiring_get
+    with pytest.raises(IngestionError, match="LEASE_LOST"):
+        landing.ingest(s3, table, destination, REV, RUN, request, now=NOW)
+
+    assert not s3.puts
+    assert table.item["status"] == "IN_PROGRESS"
+
+
+def test_integrity_error_on_second_read_marks_reservation_retryable(intake):
+    s3, table, destination, approved = intake
+    request = {"authorization": put_gate(s3, "start", approved)}
+    source_key = f"reception/september/{RUN}/{sorted(landing.FILES)[0]}"
+    original_get = s3.get_object
+    reads = 0
+
+    def corrupt_second_read(**kwargs):
+        nonlocal reads
+        response = original_get(**kwargs)
+        if kwargs["Key"] == source_key:
+            reads += 1
+            if reads == 2:
+                response["Body"] = BytesIO(response["Body"].read() + b"corrupt")
+        return response
+
+    s3.get_object = corrupt_second_read
+    with pytest.raises(ValueError, match="Incomplete S3 object content"):
+        landing.ingest(s3, table, destination, REV, RUN, request, now=NOW)
+
+    assert table.item["status"] == "FAILED_RETRYABLE"
+    assert table.item["owner_token"]
+    assert not s3.puts
+
+
+@pytest.mark.parametrize("fence_field", ["owner_token", "attempt"])
+def test_integrity_error_does_not_update_reclaimed_reservation(intake, fence_field):
+    s3, table, destination, approved = intake
+    request = {"authorization": put_gate(s3, "start", approved)}
+    source_key = f"reception/september/{RUN}/{sorted(landing.FILES)[0]}"
+    original_get = s3.get_object
+    reads = 0
+    original_reservation = {}
+
+    def reclaim_before_second_read(**kwargs):
+        nonlocal reads
+        response = original_get(**kwargs)
+        if kwargs["Key"] == source_key:
+            reads += 1
+            if reads == 2:
+                original_reservation.update(table.item)
+                table.item = {
+                    **table.item,
+                    "owner_token": "new-owner",
+                    "attempt": table.item["attempt"] + 1,
+                }
+                response["Body"] = BytesIO(response["Body"].read() + b"corrupt")
+        return response
+
+    s3.get_object = reclaim_before_second_read
+    with pytest.raises(ValueError, match="Incomplete S3 object content"):
+        landing.ingest(s3, table, destination, REV, RUN, request, now=NOW)
+
+    assert original_reservation[fence_field] != table.item[fence_field]
+    assert table.item["status"] == "IN_PROGRESS"
+    assert table.item["owner_token"] == "new-owner"
+
+
+def test_manifest_and_hashes_match_eager_publication(tmp_path, monkeypatch):
+    from pipelines.ingestion import incremental_publication as pub
+
+    monkeypatch.setattr(pub, "now_epoch", lambda: NOW)
+    batch = capture(write_september_sources(tmp_path))
+    destination = Destination(BUCKET, OWNER)
+    eager_s3 = S3(destination)
+    eager_table = MemoryTable(batch_id=batch.batch_id)
+    approval_doc = september_authorization(batch.identity())
+    approval_sha = digest(canonical_json(approval_doc))
+    eager_res = pub.publish(
+        batch,
+        destination,
+        eager_s3,
+        eager_table,
+        approval_sha256=approval_sha,
+        scoped_lookup=True,
+    )
+
+    stream_s3 = S3(destination)
+    stream_table = MemoryTable(batch_id=batch.batch_id)
+    for source in batch.files:
+        stream_s3.add(f"reception/september/{RUN}/{source.name}", source.content)
+    approved = {
+        "candidate": approval_doc,
+        "versions": {source.name: "v1" for source in batch.files},
+        "reception": RUN,
+        "launch_bronze": True,
+    }
+    request = {"authorization": put_gate(stream_s3, "start", approved)}
+    # Alinear VersionId asignados en landing/ para comparar el manifiesto byte a byte.
+    next_id = [0]
+    orig_put = stream_s3.put_object
+
+    def aligned_put(**kwargs):
+        orig_put(**kwargs)
+        next_id[0] += 1
+        version = f"v{next_id[0]}"
+        meta, body = stream_s3.objects[kwargs["Key"]]
+        meta["VersionId"] = version
+        return {"VersionId": version}
+
+    stream_s3.put_object = aligned_put
+    stream_res = landing.ingest(
+        stream_s3, stream_table, destination, REV, RUN, request, now=NOW
+    )
+
+    assert stream_res["batch_sha256"] == eager_res["batch_sha256"]
+    assert stream_res["authorization_sha256"] == approval_sha
+    assert stream_res["landing"]["manifest_key"] == eager_res["manifest_key"]
+    assert stream_res["landing"]["manifest_sha256"] == eager_res["manifest_sha256"]
+    assert stream_s3.objects[LANDING_KEY][1] == eager_s3.objects[LANDING_KEY][1]

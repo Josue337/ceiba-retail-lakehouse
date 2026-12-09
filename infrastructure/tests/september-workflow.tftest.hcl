@@ -14,7 +14,7 @@ mock_provider "aws" {
     }
   }
   mock_resource "aws_s3_bucket" {
-    defaults = { arn = "arn:aws:s3:::ceiba-synthetic" }
+    defaults = { id = "ceiba-synthetic", arn = "arn:aws:s3:::ceiba-synthetic" }
   }
   mock_resource "aws_cloudwatch_log_group" {
     defaults = { arn = "arn:aws:logs:us-east-2:123456789012:log-group:synthetic" }
@@ -47,6 +47,16 @@ run "disabled_by_default" {
 
 run "enabled_standard_plan" {
   command = plan
+  override_resource {
+    target          = module.security.aws_secretsmanager_secret.neon_dw
+    override_during = plan
+    values          = { arn = "arn:aws:secretsmanager:us-east-2:123456789012:secret:ceiba-retail-lakehouse/dev/neon-dw-a1b2c3" }
+  }
+  override_resource {
+    target          = module.security.aws_secretsmanager_secret.customer_hmac
+    override_during = plan
+    values          = { arn = "arn:aws:secretsmanager:us-east-2:123456789012:secret:ceiba-retail-lakehouse/dev/customer-hmac-a1b2c3" }
+  }
   variables {
     silver_gold_control_enabled = true
     silver_operations_enabled   = true
@@ -120,6 +130,14 @@ run "enabled_standard_plan" {
       local.september_gold_env == "CUSTOMER_CEIBA_SEPTEMBER_WORKFLOW=1"
     )
     error_message = "The opt-in plan must preserve the prior Bronze scope and use a Standard workflow."
+  }
+
+  assert {
+    condition = (
+      local.september_control_env_bytes <= 3500 &&
+      local.september_settings.bronze.revision == var.september_workflow.revision
+    )
+    error_message = "The control environment must fit Lambda while preserving the reviewed approval settings."
   }
 
   assert {
