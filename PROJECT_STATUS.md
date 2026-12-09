@@ -1018,3 +1018,25 @@ Glue 5.0, SDK nativo, cuatro G.1X durante 30 minutos y un prefijo de
 eventos Spark privado.
 
 [Procedimiento, validación y comandos del tercer intento](docs/architecture/d21-4-17-silver-timeout.md).
+
+
+## D23.5.3.C.4 — Validación oficial Monthly 017
+
+- Migración 017 instalada y verificada en Neon sobre Gold G1.
+- 71.767 agregados; 24 meses conciliados; cero diferencias.
+- Reconstrucción inicial: 23,696 s.
+- Idempotencia: 167 ms.
+- Almacenamiento auxiliar: 8.062 MiB de 100 MiB.
+- Benchmark SQL: 36/36 dentro de los objetivos de 5/8 s.
+- Benchmark HTTP: 36/36 dentro del presupuesto de 15 s.
+- Los objetivos HTTP de referencia no se cumplieron integralmente.
+- Auditoría local de evidencias reportada: 54/54 PASS.
+- Vercel extremo a extremo: pendiente.
+- Integración Git selectiva: pendiente.
+- Fase B: pendiente de Go/No-Go.
+- Lote 03 original: reservado hasta la sustentación;
+  carga y procesamiento no autorizados.
+- Auditoría independiente de preservación del lote 03: pendiente.
+
+[Informe oficial](docs/architecture/d23-5-3-c4-monthly-017-neon.md) |
+[Evidencia consolidada](docs/evidence/d23-5-3-c4-monthly-017-neon.json).

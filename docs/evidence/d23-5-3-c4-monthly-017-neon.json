@@ -1,0 +1,486 @@
+{
+  "intervention": "D23.5.3.C.4",
+  "consolidated_at": "2026-12-08T21:16:45-05:00",
+  "status": "PASS_WITH_HTTP_OBSERVATIONS",
+  "technical_author": "Juan David Guzman Perez",
+  "official_operator": "Josue Bustamante",
+  "environment": {
+    "warehouse": "Neon ceiba_dw",
+    "postgresql": "18.7",
+    "gold_generation": 1,
+    "work_mem": "4MB"
+  },
+  "gold": {
+    "generation": 1,
+    "fingerprint": "fe77b75c21b70fa831e15cec9863de3b063082655cb3edb30bbcc5781dbaba87",
+    "execution_id": "69c65a4fb44d4dd3ba6a35eff86220ac",
+    "receipt_sha256": "b12baed44c41e1f1ce4aea55e64fef8d7ba4fde481c039aa3415ec0d5f20cf83",
+    "recorded_counts_match": true
+  },
+  "function_sha256": "372164907fa4f005e28fe82b202ce878adb42b2f843407630f9282283aba06bb",
+  "initialization": {
+    "post_commit_verified": true,
+    "rows": 71767,
+    "months_rebuilt": 20,
+    "elapsed_seconds": 23.696,
+    "auxiliary_bytes": 8454144,
+    "auxiliary_mib": 8.062,
+    "temp_bytes_delta": 710893568,
+    "temp_files_delta": 61,
+    "neon_peak_temp_measured": false
+  },
+  "reconciliation": {
+    "status": "PASS",
+    "rows": 71767,
+    "calendar_months": 24,
+    "differences": 0,
+    "elapsed_seconds": 22.05,
+    "read_only": true
+  },
+  "idempotence": {
+    "status": "PASS",
+    "result": {
+      "rows": 71767,
+      "status": "already_current",
+      "generation": 1,
+      "months_rebuilt": 0
+    },
+    "elapsed_seconds": 0.167,
+    "mvcc_unchanged": true,
+    "test_transaction_rolled_back": true
+  },
+  "sql": {
+    "status": "PASS",
+    "samples": 36,
+    "role": "ceiba_api",
+    "read_only": true,
+    "direct_login": true,
+    "individual_max_ms": 3646.406,
+    "concurrent_max_ms": 5413.684,
+    "summary": [
+      {
+        "scope": "global",
+        "mode": "individual",
+        "endpoint": "product",
+        "runs": 3,
+        "median_ms": 81.252,
+        "max_ms": 98.834,
+        "limit_ms_exclusive": 5000,
+        "passed": true
+      },
+      {
+        "scope": "global",
+        "mode": "individual",
+        "endpoint": "payment",
+        "runs": 3,
+        "median_ms": 2927.358,
+        "max_ms": 3646.406,
+        "limit_ms_exclusive": 5000,
+        "passed": true
+      },
+      {
+        "scope": "global",
+        "mode": "concurrent",
+        "endpoint": "product",
+        "runs": 3,
+        "median_ms": 155.031,
+        "max_ms": 161.064,
+        "limit_ms_exclusive": 8000,
+        "passed": true
+      },
+      {
+        "scope": "global",
+        "mode": "concurrent",
+        "endpoint": "payment",
+        "runs": 3,
+        "median_ms": 3010.911,
+        "max_ms": 5413.684,
+        "limit_ms_exclusive": 8000,
+        "passed": true
+      },
+      {
+        "scope": "global",
+        "mode": "concurrent",
+        "endpoint": "pair",
+        "runs": 3,
+        "median_ms": 3010.911,
+        "max_ms": 5413.684,
+        "limit_ms_exclusive": 8000,
+        "passed": true
+      },
+      {
+        "scope": "months",
+        "mode": "individual",
+        "endpoint": "product",
+        "runs": 3,
+        "median_ms": 66.253,
+        "max_ms": 67.894,
+        "limit_ms_exclusive": 5000,
+        "passed": true
+      },
+      {
+        "scope": "months",
+        "mode": "individual",
+        "endpoint": "payment",
+        "runs": 3,
+        "median_ms": 2435.151,
+        "max_ms": 2511.349,
+        "limit_ms_exclusive": 5000,
+        "passed": true
+      },
+      {
+        "scope": "months",
+        "mode": "concurrent",
+        "endpoint": "product",
+        "runs": 3,
+        "median_ms": 135.545,
+        "max_ms": 151.236,
+        "limit_ms_exclusive": 8000,
+        "passed": true
+      },
+      {
+        "scope": "months",
+        "mode": "concurrent",
+        "endpoint": "payment",
+        "runs": 3,
+        "median_ms": 2449.598,
+        "max_ms": 2698.575,
+        "limit_ms_exclusive": 8000,
+        "passed": true
+      },
+      {
+        "scope": "months",
+        "mode": "concurrent",
+        "endpoint": "pair",
+        "runs": 3,
+        "median_ms": 2449.598,
+        "max_ms": 2698.575,
+        "limit_ms_exclusive": 8000,
+        "passed": true
+      },
+      {
+        "scope": "partial",
+        "mode": "individual",
+        "endpoint": "product",
+        "runs": 3,
+        "median_ms": 355.251,
+        "max_ms": 2842.322,
+        "limit_ms_exclusive": 5000,
+        "passed": true
+      },
+      {
+        "scope": "partial",
+        "mode": "individual",
+        "endpoint": "payment",
+        "runs": 3,
+        "median_ms": 91.874,
+        "max_ms": 97.374,
+        "limit_ms_exclusive": 5000,
+        "passed": true
+      },
+      {
+        "scope": "partial",
+        "mode": "concurrent",
+        "endpoint": "product",
+        "runs": 3,
+        "median_ms": 434.586,
+        "max_ms": 499.821,
+        "limit_ms_exclusive": 8000,
+        "passed": true
+      },
+      {
+        "scope": "partial",
+        "mode": "concurrent",
+        "endpoint": "payment",
+        "runs": 3,
+        "median_ms": 313.087,
+        "max_ms": 356.476,
+        "limit_ms_exclusive": 8000,
+        "passed": true
+      },
+      {
+        "scope": "partial",
+        "mode": "concurrent",
+        "endpoint": "pair",
+        "runs": 3,
+        "median_ms": 434.586,
+        "max_ms": 499.821,
+        "limit_ms_exclusive": 8000,
+        "passed": true
+      }
+    ]
+  },
+  "http": {
+    "status": "PASS",
+    "samples": 36,
+    "authentication": "AWS_IAM SigV4",
+    "max_ms": 11356.052,
+    "proxy_limit_ms": 15000,
+    "reference_targets_met": false,
+    "reference_failures": [
+      {
+        "scope": "global",
+        "endpoint": "products",
+        "mode": "individual",
+        "run": 1,
+        "http_ms": 5146.835
+      },
+      {
+        "scope": "global",
+        "endpoint": "products",
+        "mode": "individual",
+        "run": 2,
+        "http_ms": 8147.587
+      },
+      {
+        "scope": "global",
+        "endpoint": "products",
+        "mode": "concurrent",
+        "run": 3,
+        "http_ms": 11356.052
+      },
+      {
+        "scope": "partial",
+        "endpoint": "products",
+        "mode": "individual",
+        "run": 1,
+        "http_ms": 10918.747
+      },
+      {
+        "scope": "partial",
+        "endpoint": "products",
+        "mode": "individual",
+        "run": 3,
+        "http_ms": 5045.715
+      }
+    ],
+    "vercel_end_to_end_tested": false,
+    "summary": [
+      {
+        "scope": "global",
+        "mode": "individual",
+        "endpoint": "products",
+        "runs": 3,
+        "median_ms": 5146.835,
+        "max_ms": 8147.587,
+        "reference_limit_ms": 5000,
+        "reference_target_met": false,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "global",
+        "mode": "individual",
+        "endpoint": "payments",
+        "runs": 3,
+        "median_ms": 3876.224,
+        "max_ms": 4387.465,
+        "reference_limit_ms": 5000,
+        "reference_target_met": true,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "global",
+        "mode": "concurrent",
+        "endpoint": "products",
+        "runs": 3,
+        "median_ms": 5962.654,
+        "max_ms": 11356.052,
+        "reference_limit_ms": 8000,
+        "reference_target_met": false,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "global",
+        "mode": "concurrent",
+        "endpoint": "payments",
+        "runs": 3,
+        "median_ms": 6294.015,
+        "max_ms": 6482.073,
+        "reference_limit_ms": 8000,
+        "reference_target_met": true,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "global",
+        "mode": "concurrent",
+        "endpoint": "pair",
+        "runs": 3,
+        "median_ms": 6482.073,
+        "max_ms": 11356.052,
+        "reference_limit_ms": 8000,
+        "reference_target_met": false,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "months",
+        "mode": "individual",
+        "endpoint": "products",
+        "runs": 3,
+        "median_ms": 4439.798,
+        "max_ms": 4684.309,
+        "reference_limit_ms": 5000,
+        "reference_target_met": true,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "months",
+        "mode": "individual",
+        "endpoint": "payments",
+        "runs": 3,
+        "median_ms": 3020.56,
+        "max_ms": 3215.382,
+        "reference_limit_ms": 5000,
+        "reference_target_met": true,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "months",
+        "mode": "concurrent",
+        "endpoint": "products",
+        "runs": 3,
+        "median_ms": 4848.661,
+        "max_ms": 5595.208,
+        "reference_limit_ms": 8000,
+        "reference_target_met": true,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "months",
+        "mode": "concurrent",
+        "endpoint": "payments",
+        "runs": 3,
+        "median_ms": 3179.651,
+        "max_ms": 3672.423,
+        "reference_limit_ms": 8000,
+        "reference_target_met": true,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "months",
+        "mode": "concurrent",
+        "endpoint": "pair",
+        "runs": 3,
+        "median_ms": 4848.661,
+        "max_ms": 5595.208,
+        "reference_limit_ms": 8000,
+        "reference_target_met": true,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "partial",
+        "mode": "individual",
+        "endpoint": "products",
+        "runs": 3,
+        "median_ms": 5045.715,
+        "max_ms": 10918.747,
+        "reference_limit_ms": 5000,
+        "reference_target_met": false,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "partial",
+        "mode": "individual",
+        "endpoint": "payments",
+        "runs": 3,
+        "median_ms": 1128.06,
+        "max_ms": 1944.764,
+        "reference_limit_ms": 5000,
+        "reference_target_met": true,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "partial",
+        "mode": "concurrent",
+        "endpoint": "products",
+        "runs": 3,
+        "median_ms": 3114.282,
+        "max_ms": 4864.622,
+        "reference_limit_ms": 8000,
+        "reference_target_met": true,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "partial",
+        "mode": "concurrent",
+        "endpoint": "payments",
+        "runs": 3,
+        "median_ms": 1300.969,
+        "max_ms": 1796.659,
+        "reference_limit_ms": 8000,
+        "reference_target_met": true,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      },
+      {
+        "scope": "partial",
+        "mode": "concurrent",
+        "endpoint": "pair",
+        "runs": 3,
+        "median_ms": 3114.282,
+        "max_ms": 4864.622,
+        "reference_limit_ms": 8000,
+        "reference_target_met": true,
+        "proxy_limit_ms": 15000,
+        "proxy_budget_met": true
+      }
+    ]
+  },
+  "evidence_audit": {
+    "reported_checks": 54,
+    "reported_passed": 54,
+    "reported_failed": 0
+  },
+  "lot_03": {
+    "upload_authorized": false,
+    "processing_authorized": false,
+    "gold_g2_authorized": false,
+    "reserved_for_final_demonstration": true,
+    "independent_cloud_audit_pending": true
+  },
+  "pending": [
+    "Independent AWS audit of lot 03 preservation",
+    "Vercel real OIDC and end-to-end verification",
+    "Phase B Go/No-Go",
+    "Selective Git integration"
+  ],
+  "sources": {
+    "initialization": {
+      "filename": "d23-5-3-c4-monthly-g1.json",
+      "sha256": "8b30756e1ca1f4b8ad990c6ef4a899930e027f38e9193219d4585e94c5424205",
+      "bytes": 1259
+    },
+    "reconciliation": {
+      "filename": "d23-5-3-c4-monthly-reconciliation.json",
+      "sha256": "436478eb6f5bbea9b465c7ca9ec4d4ce3e657594c52af70a5e414368643ff517",
+      "bytes": 14945
+    },
+    "idempotence": {
+      "filename": "d23-5-3-c4-monthly-idempotence.json",
+      "sha256": "3e4cbc90c621a37c6b1c59b7007372d8d6ecf2c5452c3e7d3f0c44fbfb3b6b87",
+      "bytes": 845
+    },
+    "sql": {
+      "filename": "d23-5-3-c4-neon-benchmark.json",
+      "sha256": "9c25872bfb8c736e983d9ac08889ac151943d318c8ebb35da1a2e7666c68175b",
+      "bytes": 63807
+    },
+    "http": {
+      "filename": "d23-5-3-c4-http-benchmark.json",
+      "sha256": "bdf99c65cb117db944d77a375bbe1e291d21486599af952af73fff9530cef491",
+      "bytes": 21077
+    }
+  }
+}

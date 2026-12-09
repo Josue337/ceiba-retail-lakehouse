@@ -1,0 +1,412 @@
+{
+  "intervention": "D23.5.3.C.3",
+  "base_commit": "eeab4f5fab70929712cfc155c896af8d50e2b217",
+  "environment": {
+    "container": "ceiba-dw-perf",
+    "database": "ceiba_dw_monthly_017",
+    "postgresql": "17.12",
+    "cpus": 2,
+    "memory_bytes": 2147483648,
+    "network": "none",
+    "connection": "Unix socket",
+    "work_mem": "4MB",
+    "shared_buffers": "128MB",
+    "maintenance_work_mem": "64MB",
+    "max_parallel_workers_per_gather": 2,
+    "temp_file_limit": -1,
+    "temp_tablespaces": "",
+    "synthetic_fixture": {
+      "invoices": 730000,
+      "sales_lines": 2665000,
+      "dates": 730,
+      "months": 24
+    }
+  },
+  "controlled_full_g1": {
+    "method": "016 then 017, same G1, both empty following TRUNCATE, no cache flush, no other client at preflight",
+    "016": {
+      "refresh_ms": 13389.964,
+      "return": {
+        "rows": 79660,
+        "status": "rebuilt",
+        "generation": 1,
+        "months_rebuilt": 20
+      },
+      "temp_stats_before": [
+        5651973324,
+        451
+      ],
+      "temp_stats_after": [
+        6433671356,
+        468
+      ],
+      "temp_bytes_written": 781698032,
+      "temp_files_created": 17,
+      "peak_observed_temp_bytes": 658685952,
+      "peak_observed_temp_files": 15,
+      "samples": 247,
+      "sampling_interval_ms": {
+        "min": 55.272,
+        "mean": 56.249,
+        "median": 56.146,
+        "max": 59.567
+      },
+      "sample_window_seconds": 13.837260759,
+      "zero_first_and_last_sample": true,
+      "storage_by_relation_bytes": {
+        "current": 24576,
+        "dirty": 32768,
+        "monthly": 9437184
+      },
+      "storage_total_bytes": 9494528
+    },
+    "017": {
+      "refresh_ms": 17540.617,
+      "return": {
+        "rows": 79660,
+        "status": "rebuilt",
+        "generation": 1,
+        "months_rebuilt": 20
+      },
+      "temp_stats_before": [
+        6433671356,
+        468
+      ],
+      "temp_stats_after": [
+        7098681532,
+        528
+      ],
+      "temp_bytes_written": 665010176,
+      "temp_files_created": 60,
+      "peak_observed_temp_bytes": 31440896,
+      "peak_observed_temp_files": 3,
+      "samples": 320,
+      "sampling_interval_ms": {
+        "min": 55.054,
+        "mean": 56.159,
+        "median": 56.086,
+        "max": 58.085
+      },
+      "sample_window_seconds": 17.91481005,
+      "zero_first_and_last_sample": true,
+      "storage_by_relation_bytes": {
+        "current": 24576,
+        "dirty": 32768,
+        "monthly": 9117696
+      },
+      "storage_total_bytes": 9175040
+    },
+    "change_percent": {
+      "refresh_ms": 30.998,
+      "temp_bytes_written": -14.927,
+      "temp_files_created": 252.941,
+      "peak_observed_temp_bytes": -95.227,
+      "storage_total_bytes": -3.365
+    }
+  },
+  "diagnostic_pass": {
+    "016": {
+      "refresh_ms": 12935.232,
+      "return": {
+        "rows": 79660,
+        "status": "rebuilt",
+        "generation": 1,
+        "months_rebuilt": 20
+      },
+      "temp_stats_before": [
+        781698032,
+        17
+      ],
+      "temp_stats_after": [
+        1563396064,
+        34
+      ],
+      "temp_bytes_written": 781698032,
+      "temp_files_created": 17,
+      "peak_observed_temp_bytes": 661594112,
+      "peak_observed_temp_files": 15,
+      "samples": 238,
+      "sampling_interval_ms": {
+        "min": 55.038,
+        "mean": 56.175,
+        "median": 56.112,
+        "max": 58.692
+      },
+      "sample_window_seconds": 13.313579317,
+      "zero_first_and_last_sample": true,
+      "storage_by_relation_bytes": {
+        "current": 24576,
+        "dirty": 32768,
+        "monthly": 13385728
+      },
+      "storage_total_bytes": 13443072
+    },
+    "017_initial": {
+      "refresh_ms": 16271.187,
+      "return": {
+        "rows": 79660,
+        "status": "rebuilt",
+        "generation": 1,
+        "months_rebuilt": 20
+      },
+      "temp_stats_before": [
+        1563396064,
+        34
+      ],
+      "temp_stats_after": [
+        2228389856,
+        94
+      ],
+      "temp_bytes_written": 664993792,
+      "temp_files_created": 60,
+      "peak_observed_temp_bytes": 31481856,
+      "peak_observed_temp_files": 3,
+      "samples": 298,
+      "sampling_interval_ms": {
+        "min": 55.109,
+        "mean": 56.246,
+        "median": 56.126,
+        "max": 67.912
+      },
+      "sample_window_seconds": 16.704924198,
+      "zero_first_and_last_sample": true,
+      "storage_by_relation_bytes": {
+        "current": 24576,
+        "dirty": 32768,
+        "monthly": 9117696
+      },
+      "storage_total_bytes": 9175040
+    },
+    "017_indexed": {
+      "refresh_ms": 17840.882,
+      "return": {
+        "rows": 79660,
+        "status": "rebuilt",
+        "generation": 1,
+        "months_rebuilt": 20
+      },
+      "temp_stats_before": [
+        3101173728,
+        149
+      ],
+      "temp_stats_after": [
+        3766183904,
+        209
+      ],
+      "temp_bytes_written": 665010176,
+      "temp_files_created": 60,
+      "peak_observed_temp_bytes": 31473664,
+      "peak_observed_temp_files": 3,
+      "samples": 325,
+      "sampling_interval_ms": {
+        "min": 55.104,
+        "mean": 56.163,
+        "median": 56.079,
+        "max": 58.122
+      },
+      "sample_window_seconds": 18.196867314,
+      "zero_first_and_last_sample": true,
+      "storage_by_relation_bytes": {
+        "current": 24576,
+        "dirty": 32768,
+        "monthly": 9117696
+      },
+      "storage_total_bytes": 9175040
+    },
+    "initial_017_plan": [
+      "->  Seq Scan on dim_fecha d  (cost=0.00..20.60 rows=730 width=8) (actual rows=730 loops=3)",
+      "Execution Time: 13497.768 ms",
+      "Workers Launched: 2",
+      "Sort Method: external merge  Disk: 4392kB",
+      "Worker 0:  Sort Method: external merge  Disk: 3328kB",
+      "Worker 1:  Sort Method: external merge  Disk: 3344kB",
+      "->  Parallel Seq Scan on fact_factura f  (cost=0.00..13398.96 rows=304196 width=14) (actual rows=243333 loops=3)",
+      "->  Index Scan using dim_fecha_fecha_key on dim_fecha d  (cost=0.28..9.18 rows=30 width=8) (actual rows=31 loops=3)",
+      "->  Index Scan using fact_ventas_factura_id_linea_key on fact_ventas v  (cost=0.43..0.66 rows=4 width=19) (actual rows=4 loops=36895)",
+      "Execution Time: 614.550 ms"
+    ],
+    "array_alternative_plan": [
+      "Sort Method: external merge  Disk: 11056kB",
+      "->  Index Scan using dim_fecha_fecha_key on dim_fecha d  (cost=0.28..8.40 rows=4 width=8) (actual rows=31 loops=1)",
+      "->  Bitmap Heap Scan on fact_factura f  (cost=43.46..121.32 rows=20 width=14) (actual rows=1201 loops=31)",
+      "->  Bitmap Index Scan on idx_factura_fecha  (cost=0.00..43.45 rows=20 width=0) (actual rows=1202 loops=31)",
+      "->  Index Scan using fact_ventas_factura_id_linea_key on fact_ventas v  (cost=0.43..7.74 rows=4 width=19) (actual rows=4 loops=36895)",
+      "Execution Time: 1374.210 ms"
+    ],
+    "note": "Discarded as headline comparison: failed G1 assertion left physical 016 rows, and 017 was adjusted after plan review."
+  },
+  "plans": [
+    "Workers Launched: 2",
+    "Sort Method: external merge  Disk: 72992kB",
+    "Worker 0:  Sort Method: external merge  Disk: 72032kB",
+    "Worker 1:  Sort Method: external merge  Disk: 71304kB",
+    "->  Parallel Seq Scan on fact_ventas v  (cost=0.00..33313.17 rows=1110417 width=19) (actual rows=888333 loops=3)",
+    "->  Parallel Seq Scan on fact_factura f  (cost=0.00..13398.96 rows=304196 width=14) (actual rows=243333 loops=3)",
+    "->  Seq Scan on dim_fecha d  (cost=0.00..20.60 rows=730 width=8) (actual rows=730 loops=3)",
+    "Execution Time: 12286.525 ms",
+    "Sort Method: external merge  Disk: 11056kB",
+    "->  Index Scan using dim_fecha_fecha_key on dim_fecha d  (cost=0.28..8.40 rows=4 width=8) (actual rows=31 loops=1)",
+    "->  Bitmap Heap Scan on fact_factura  (cost=17.73..3448.06 rows=1201 width=10) (actual rows=1201 loops=31)",
+    "->  Bitmap Index Scan on idx_factura_fecha  (cost=0.00..17.43 rows=1201 width=0) (actual rows=1202 loops=31)",
+    "->  Index Scan using fact_ventas_factura_id_linea_key on fact_ventas v  (cost=0.43..12.71 rows=4 width=19) (actual rows=4 loops=36895)",
+    "Execution Time: 897.639 ms",
+    "Sort Method: quicksort  Memory: 25kB",
+    "->  Index Scan using dim_fecha_fecha_key on dim_fecha d  (cost=0.28..8.40 rows=4 width=8) (actual rows=31 loops=1)",
+    "->  Bitmap Heap Scan on fact_factura  (cost=17.73..3448.06 rows=1201 width=10) (actual rows=0 loops=31)",
+    "->  Bitmap Index Scan on idx_factura_fecha  (cost=0.00..17.43 rows=1201 width=0) (actual rows=0 loops=31)",
+    "->  Index Scan using fact_ventas_factura_id_linea_key on fact_ventas v  (cost=0.43..12.71 rows=4 width=19) (never executed)",
+    "Execution Time: 0.548 ms"
+  ],
+  "tests": {
+    "016_vs_017": {
+      "missing": 0,
+      "unexpected": 0,
+      "rows": 79660
+    },
+    "g1": {
+      "rows": 79660,
+      "status": "rebuilt",
+      "generation": 1,
+      "months_rebuilt": 20
+    },
+    "g2_incremental": {
+      "rows": 79671,
+      "status": "incremental",
+      "generation": 2,
+      "months_rebuilt": 3
+    },
+    "dimensions": {
+      "rows": 79691,
+      "status": "rebuilt",
+      "generation": 2,
+      "months_rebuilt": 22
+    },
+    "amount_correction_and_cancellation": {
+      "historical_line_delta": "0.01",
+      "synthetic_line_corrected_to": "4.99",
+      "canceled_status": "A",
+      "differences_in_g2": 0
+    },
+    "idempotence_and_incompatible_state": {
+      "retry_status": "already_current",
+      "retry_months": 0,
+      "rejections": [
+        "wrong fingerprint",
+        "inconsistent row count",
+        "dirty same generation",
+        "missing receipt"
+      ]
+    },
+    "atomicity": {
+      "failure_sqlstate": "P0170",
+      "completed_months_before_failure": 3,
+      "verification": "Bidirectional EXCEPT ALL including xmin, auxiliary state, Gold CURRENT, receipt and changed facts"
+    },
+    "function": {
+      "before_and_rollback": "17609|ceiba_admin|{ceiba_admin=X/ceiba_admin,ceiba_etl=X/ceiba_admin}|t|{\"search_path=pg_catalog, pg_temp\"}|3b5a5dd5fddaae991f9fe2c4ab4f2f38",
+      "candidate": "17609|ceiba_admin|{ceiba_admin=X/ceiba_admin,ceiba_etl=X/ceiba_admin}|t|{\"search_path=pg_catalog, pg_temp\"}|a9d124b6bd0401a9d98f6e3650ea68ae",
+      "enabled_triggers": 24,
+      "loader_contract": "016",
+      "locks": [
+        "NOTICE:  Gold advisory lock 2026120101 and six SHARE locks verified",
+        "NOTICE:  REPEATABLE READ rejected"
+      ],
+      "loader_validation": "SQL transaction as ceiba_etl and source inspection of Python result contract"
+    },
+    "reconciliation": {
+      "grains": [
+        3,
+        5,
+        6,
+        7
+      ],
+      "months_g1": [
+        "2025-01-01",
+        "2025-02-01",
+        "2025-03-01",
+        "2025-04-01",
+        "2025-05-01",
+        "2025-06-01",
+        "2025-07-01",
+        "2025-08-01",
+        "2025-09-01",
+        "2025-10-01",
+        "2025-11-01",
+        "2025-12-01",
+        "2026-01-01",
+        "2026-02-01",
+        "2026-03-01",
+        "2026-04-01",
+        "2026-05-01",
+        "2026-06-01",
+        "2026-07-01",
+        "2026-08-01",
+        "2026-09-01",
+        "2026-10-01",
+        "2026-11-01",
+        "2026-12-01"
+      ],
+      "months_g2": [
+        "2025-01-01",
+        "2025-02-01",
+        "2025-03-01",
+        "2025-04-01",
+        "2025-05-01",
+        "2025-06-01",
+        "2025-07-01",
+        "2025-08-01",
+        "2025-09-01",
+        "2025-10-01",
+        "2025-11-01",
+        "2025-12-01",
+        "2026-01-01",
+        "2026-02-01",
+        "2026-03-01",
+        "2026-04-01",
+        "2026-05-01",
+        "2026-06-01",
+        "2026-07-01",
+        "2026-08-01",
+        "2026-09-01",
+        "2026-10-01",
+        "2026-11-01",
+        "2026-12-01"
+      ],
+      "differences_g1": 0,
+      "differences_g2": 0
+    },
+    "notices": [
+      "NOTICE:  016 vs 017: missing=0, unexpected=0, rows=79660",
+      "NOTICE:  Permissions and 24 enabled triggers verified",
+      "NOTICE:  Idempotence and incompatible states verified",
+      "NOTICE:  Injected failure after three months and before monthly CURRENT",
+      "NOTICE:  Failed refresh restored exact aggregate MVCC rows and auxiliary CURRENT",
+      "NOTICE:  Publication rollback restored facts, receipt, both CURRENTs and dirty",
+      "NOTICE:  Dimension rebuild: {\"rows\": 79691, \"status\": \"rebuilt\", \"generation\": 2, \"months_rebuilt\": 22}",
+      "NOTICE:  RECONCILIATION PASS: months=24, differences=0"
+    ]
+  },
+  "sql_rollback": {
+    "before_and_after_state": "4d66a408520b6ba0f8ee632b710bc01d|3be2dec8bca7e78a5ada9d068165dea2|3e365859e75f7c377adedc27d09c761c|24",
+    "restored_function": "17609|ceiba_admin|{ceiba_admin=X/ceiba_admin,ceiba_etl=X/ceiba_admin}|t|{\"search_path=pg_catalog, pg_temp\"}|3b5a5dd5fddaae991f9fe2c4ab4f2f38"
+  },
+  "monitor": {
+    "nominal_interval_ms": 50,
+    "bounded_duration_trial_samples": 17,
+    "residual_processes": 0,
+    "original_residual_pid_stopped": 199
+  },
+  "final_state": "ceiba_dw_monthly_017|1|1|79660|f|{}",
+  "sha256": {
+    "sql/migrations/017_monthly_sequential_refresh.sql": "6346e35096224672f88cc75244bcd126ea1a0ca62d0e443fdaa2298dcff7c588",
+    "sql/migrations/015_optimize_product_payment_analytics.sql": "f896693f0ac75c23cc2be6ae88e7e011a553e61504c20f8d18467fadd26d77fe",
+    "sql/migrations/016_product_monthly_aggregates.sql": "5a1083498d67921aecb0061a9a0ba3525c3154f8d7160397bbe02be7df55b61b",
+    "sql/rollback/017_monthly_sequential_refresh.sql": "bf7180427a00ae95a66b003f519165d387944abe8ec28a2c985cef5cabe9d0c9",
+    "tests/unit/test_september_approval_negative.py": "fba73253b453e0b19fe5de59aa6905b8b5ae122092c05bcbb68552a24ea6bb7e"
+  },
+  "quality_gates": {
+    "ruff_check": "6 pre-existing findings in the protected September test file",
+    "ruff_format": "only the protected September test file would be reformatted",
+    "pytest": "full suite not run; SQL cases exercised in PostgreSQL"
+  }
+}
