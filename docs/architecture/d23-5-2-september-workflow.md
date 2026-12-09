@@ -221,15 +221,29 @@ independiente.
    todos los sellos anteriores y revisa el diff completo de la política
    para evitar reemplazos accidentales. Confirmar solo con autorización
    separada. La Lambda verifica el sello con lectura de política.
-3. Repetir el comando de catálogo con `--apply` para registrar la base
-   nueva. Este flag corresponde al script de Glue Catalog y requiere
-   autorización de catálogo. Ejecutar en Athena los `count(*)` de las 29
-   tablas y confrontarlos con `rows` del plan. Conciliar los hechos Gold
-   contra las fuentes Silver y el DW con sumas Decimal, usando los estados
-   aprobados y llaves de negocio. Comparar cabecera, detalle y pagos por
-   separado por factura para evitar multiplicar ventas. Mantener los
-   resultados y conteos fuera de los logs de la máquina, salvo el mapa
-   autorizado de conteos que se entrega al aprobador.
+3. Registrar primero la nueva base versionada con `--apply`.
+
+   Después, previsualizar con `--stable-layers` y revisar
+   las 29 operaciones previstas. Las bases estables Silver
+   y Gold deben conservar permisos predeterminados vacíos.
+
+   Durante una ventana sin consumidores del catálogo estable,
+   ejecutar `--apply --stable-layers` para actualizar las
+   referencias de las 17 tablas Silver y 12 Gold a G2.
+
+   Ante un fallo parcial, mantener suspendido el consumo
+   del catálogo estable y repetir la publicación autorizada
+   después de verificar las referencias oficiales.
+   No eliminar G1 ni sus sellos históricos.
+
+   Verificar las 29 definiciones estables antes del gate final.
+
+   Ejecutar en Athena los `count(*)` de las 29 tablas
+   y confrontarlos con `rows` del plan. Conciliar los
+   hechos Gold contra Silver y Neon con sumas Decimal.
+   Agregar ventas y pagos por separado para evitar
+   multiplicar registros.
+
 4. Publicar `gate --stage final` con `silver`, `gold`, `receipt` y
    `reconciled`. Los primeros dos campos son las referencias. `receipt`
    contiene la constancia de solo lectura del paso 1. `reconciled`

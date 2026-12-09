@@ -1215,3 +1215,34 @@ Fase B: no autorizada.
 
 El lote 03 original permanece reservado exclusivamente
 para la sustentacion.
+
+## D23.5.3.C.8 / C.9 - Stable catalog and monthly integration
+
+- Versioned G1 catalog verification: PASS, 14/14.
+- Stable Silver catalog: 17 tables.
+- Stable Gold catalog: 12 tables.
+- Versioned catalog: 29 tables preserved.
+- Stable catalog deployment: PASS_STABLE_CATALOG_DEPLOYED.
+- Athena Silver and Gold invoice counts: 727721 each.
+- Gold sales records: 2658236.
+- Catalog and Bronze targeted unit tests: 17 passed.
+- Stable catalog default permissions aligned with Terraform.
+- Monthly SQL migration 017 preserves integration contract 016.
+- Terraform semantic review: PASS, 15/15.
+- Monthly integration deployment:
+  PASS_MONTHLY_INTEGRATION_ENABLED.
+- Gold Glue protected monthly integration flag enabled.
+- Coordination Lambda configuration synchronized.
+- Lambda code and Silver/Gold G1 preserved.
+- Stable catalog G2 refresh documented as an operator step.
+- Stable catalog multi-table updates are not atomic.
+- Effective access audit and independent OIDC/STS/SigV4
+  verification remain pending.
+- G2 runtime execution and final reconciliation remain pending.
+- Phase B and original lot 03 processing remain unauthorized.
+
+Operational variables for subsequent authorized plans:
+`~/.local/state/ceiba/d2353-monthly-c9/monthly-enabled.tfvars.json`.
+
+Use the enabled monthly configuration instead of the
+historical C6 variables. Keep all historical publication seals.

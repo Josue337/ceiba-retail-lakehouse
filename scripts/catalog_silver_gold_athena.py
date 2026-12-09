@@ -262,6 +262,11 @@ def main():
     for arg in ("silver-reference", "gold-reference", "backfill-reference"):
         parser.add_argument(f"--{arg}", type=Path, required=arg != "backfill-reference")
     parser.add_argument("--apply", action="store_true", help="Update Glue Data Catalog")
+    parser.add_argument(
+        "--stable-layers",
+        action="store_true",
+        help="Expose verified release in stable Silver and Gold databases",
+    )
     args = parser.parse_args()
     if (
         not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", args.bucket)
@@ -303,6 +308,60 @@ def main():
                 raise ValueError("Publication changed during cataloging")
 
         publish_catalog(session.client("glue"), config.bucket_owner, plan, verify)
+    if args.stable_layers:
+        from scripts.catalog_stable_layers import (
+            preview_stable,
+            publish_stable,
+            verify_stable,
+        )
+
+        glue = session.client("glue")
+        prefix = config.bucket.removesuffix(
+            "-" + config.bucket_owner
+        ).replace("-", "_")
+
+        def verify_stable_source():
+            verify_seals(s3, config, plan)
+
+            if build_plan(
+                s3, config, silver, gold, *refs
+            ) != plan:
+                raise ValueError(
+                    "Publication changed during stable cataloging"
+                )
+
+            verify_catalog(
+                glue, config.bucket_owner, plan
+            )
+
+        verify_stable_source()
+
+        actions = preview_stable(
+            glue, config.bucket_owner, plan, prefix
+        )
+
+        if args.apply:
+            publish_stable(
+                glue,
+                config.bucket_owner,
+                plan,
+                prefix,
+                verify_stable_source,
+            )
+
+            verify_stable(
+                glue, config.bucket_owner, plan, prefix
+            )
+
+        plan = {
+            **plan,
+            "stable_catalog": {
+                "prefix": prefix,
+                "status": "ready" if args.apply else "preview",
+                "actions": actions,
+            },
+        }
+
     print(
         json.dumps({**plan, "status": "ready" if args.apply else "preview"}, indent=2)
     )
